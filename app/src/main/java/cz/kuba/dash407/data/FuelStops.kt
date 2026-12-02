@@ -17,15 +17,24 @@ data class Station(val id: String, val name: String, val lat: Double, val lon: D
 data class FuelPrompt(val station: Station, val at: Long)
 
 /**
- * Automatické tankování: když auto stojí aspoň minutu u čerpací stanice (do 70 m),
- * nabídne se zápis tankování. Okno zmizí, když se auto rozjede rychleji než 15 km/h,
- * a ještě jednou se ukáže při další zastávce (do hodiny), pokud tankování zapsané není.
- * Seznam stanic se stahuje z OpenStreetMap (Overpass) pro okruh 3 km a drží se v paměti.
+ * Automatické tankování.
+ *
+ * Zastávka u pumpy = auto je do 90 m od čerpací stanice pomalu (pod 10 km/h) a celkem tam
+ * stráví aspoň 60 s – POČÍTÁ SE I DOBA, kdy rádio spí (motor vypnutý při tankování). Dřív muselo
+ * rádio běžet celou minutu bez pohybu, takže po typickém tankování (vypnout motor → natankovat →
+ * nastartovat → hned odjet) se nic nenabídlo.
+ * - Když auto u pumpy stojí s běžícím rádiem 60 s, okno se ukáže hned.
+ * - Když odjede dřív (rádio spalo), okno se ukáže při nejbližší zastávce (semafor, parkoviště),
+ *   nejdéle do hodiny.
+ * Stanice: offline mapa ČR (bez internetu), jinak OpenStreetMap (Overpass) pro okruh 3 km –
+ * stahují se už za jízdy dopředu, ne až při zastavení. Známé stanice se pamatují.
+ * Zastávka delší než 45 min se nepočítá (parkování u pumpy přes noc).
  */
 object FuelStops {
     private const val KEY_ENABLED = "auto_fuel_enabled"
     private const val STOP_MS = 60_000L
-    private const val NEAR_M = 70.0
+    private const val NEAR_M = 90.0
+    private const val MAX_DWELL_MS = 45 * 60_000L
     private const val AREA_M = 3000
     private const val SERVER = "https://overpass-api.de/api/interpreter?data="
 
@@ -45,7 +54,6 @@ object FuelStops {
     private var loading = false
     private var lastFailAt = 0L
 
-    private var firstFix = true
     private var stillSince = 0L
     /** Nabídka skrytá při rozjezdu – ukáže se ještě jednou při další zastávce. */
     private var pending: FuelPrompt? = null
@@ -67,14 +75,22 @@ object FuelStops {
         try { Prefs.shared().edit().putBoolean(KEY_ENABLED, on).apply() } catch (e: Exception) { }
     }
 
+    // Pobyt u pumpy: která stanice, od kdy, kdy naposledy u ní.
+    private var visit: Station? = null
+    private var visitFrom = 0L
+    private var visitLast = 0L
+
     @Synchronized
     fun onFix(f: Fix) {
         loadPrefs()
         if (!_enabled.value) return
         val speed = f.speedKmh ?: 0f
+        val now = f.time
+        // Stanice v okolí stahovat už za jízdy (bez offline mapy), ať jsou při zastavení po ruce.
+        ensureArea(f.lat, f.lon)
+
         if (speed < 3f) {
-            // Po zapnutí rádia u pumpy (motor byl vypnutý) se rovnou počítá jako zastávka.
-            if (stillSince == 0L) stillSince = if (firstFix) f.time - STOP_MS else f.time
+            if (stillSince == 0L) stillSince = now
         } else {
             stillSince = 0L
             if (speed > 15f) waitForMove = false
@@ -84,27 +100,53 @@ object FuelStops {
                 _prompt.value = null
             }
         }
-        firstFix = false
-        if (stillSince == 0L || _prompt.value != null) return
-        val still = f.time - stillSince
-        if (still >= 20_000) ensureArea(f.lat, f.lon)
 
-        // Skrytá nabídka z pumpy: ukázat ještě jednou při další zastávce (nejdéle hodinu).
-        val p = pending
-        if (p != null) {
-            if (System.currentTimeMillis() - p.at > 3_600_000L || recentlyRefueled(p.at)) pending = null
-            else if (still >= 15_000 && !waitForMove) {
-                pending = null
-                _prompt.value = p
-                return
+        // --- Pobyt u pumpy (včetně doby, kdy rádio spalo) ---
+        val st = if (speed < 10f) nearest(f.lat, f.lon) else null
+        val v = visit
+        if (st != null) {
+            if (v == null || v.id != st.id || now - visitLast > MAX_DWELL_MS) {
+                visit = st; visitFrom = now
+            }
+            visitLast = now
+        } else if (v != null && (speed > 15f || nearest(f.lat, f.lon)?.id != v.id)) {
+            // Odjezd od pumpy: stál tu dost dlouho → nabídnout při další zastávce.
+            // Mezera bez polohy (rádio spalo) a první poloha po probuzení kousek od pumpy
+            // = auto celou dobu stálo u pumpy (GPS chytí polohu až za jízdy).
+            val slept = now - visitLast > 45_000L && Gps.distance(f.lat, f.lon, v.lat, v.lon) < 600.0
+            val dwell = (if (slept) now else visitLast) - visitFrom
+            visit = null
+            if (dwell >= STOP_MS && dwell <= MAX_DWELL_MS && _prompt.value == null && offer(v) != null) {
+                pending = FuelPrompt(v, System.currentTimeMillis())
+                waitForMove = false
             }
         }
-        if (still < STOP_MS || waitForMove) return
-        val st = nearest(f.lat, f.lon) ?: return
+
+        if (_prompt.value != null) return
+
+        // Stojí u pumpy s běžícím rádiem minutu (nebo spalo a teď je zas u ní) → ukázat hned.
+        val cur = visit
+        if (cur != null && speed < 3f && now - visitFrom >= STOP_MS && now - visitFrom <= MAX_DWELL_MS && !waitForMove) {
+            offer(cur)?.let { _prompt.value = it; pending = null; return }
+        }
+
+        // Nabídka z pumpy, od které odjel: ukázat při další zastávce (nejdéle hodinu).
+        val p = pending
+        if (p != null && stillSince != 0L) {
+            if (System.currentTimeMillis() - p.at > 3_600_000L || recentlyRefueled(p.at - 15 * 60_000L)) pending = null
+            else if (now - stillSince >= 8_000 && !waitForMove) {
+                pending = null
+                _prompt.value = p
+            }
+        }
+    }
+
+    /** Nabídka pro stanici, nebo null, když ji Kuba nedávno odmítl / už tankování zapsal. */
+    private fun offer(st: Station): FuelPrompt? {
         val now = System.currentTimeMillis()
-        if ((declined[st.id] ?: 0L) > now - 3 * 3_600_000L) return
-        if (recentlyRefueled(now - 2 * 3_600_000L)) return
-        _prompt.value = FuelPrompt(st, now)
+        if ((declined[st.id] ?: 0L) > now - 3 * 3_600_000L) return null
+        if (recentlyRefueled(now - 2 * 3_600_000L)) return null
+        return FuelPrompt(st, now)
     }
 
     /** Tankování zapsané po daném čase – pak se už nic nenabízí. */
@@ -169,15 +211,17 @@ object FuelStops {
     }
 
     private fun nearest(lat: Double, lon: Double): Station? =
-        (stations + known().values.filter { k -> stations.none { it.id == k.id } })
+        (OfflineRoads.fuelStations(lat, lon) + stations + known().values.filter { k -> stations.none { it.id == k.id } })
             .map { it to Gps.distance(lat, lon, it.lat, it.lon) }
             .filter { it.second <= NEAR_M }
             .minByOrNull { it.second }?.first
 
     private fun ensureArea(lat: Double, lon: Double) {
         if (loading) return
+        // S offline mapou ČR se server nepotřebuje.
+        if (OfflineRoads.covers(lat, lon)) return
         if (areaLoaded && Gps.distance(lat, lon, areaLat, areaLon) < AREA_M - 1000) return
-        if (System.currentTimeMillis() - lastFailAt < 120_000L) return
+        if (System.currentTimeMillis() - lastFailAt < 60_000L) return
         // Bez internetu se použijí stanice známé z dřívějška.
         if (!NetQueue.online.value) return
         loading = true

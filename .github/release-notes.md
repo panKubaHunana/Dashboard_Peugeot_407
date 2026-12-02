@@ -2,6 +2,7 @@
 
 - Rychloměr: offline mapa silnic celé ČR – typ silnice (v obci / mimo obec / dálnice) bez internetu; stáhneš ji v Nastavení › Offline mapa silnic ČR, jednou měsíčně vychází nová
 - Rychloměr: lépe pozná obec (i centra měst a průtahy) a na silnici s jiným limitem (třeba 60 nebo 70) se barví podle něj
+- Tankování: automatické rozpoznání pumpy funguje i s vypnutým motorem při tankování; stanice jsou v offline mapě ČR
 
 Stáhni `Dash407-3.2.apk` (nabídne se samo).
 

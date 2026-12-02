@@ -103,6 +103,40 @@ object OfflineRoads {
         } catch (e: Exception) { null }
     }
 
+    // Čerpací stanice z offline mapy (poslední čtverec v paměti).
+    private var fuelKey: String? = null
+    private var fuelList: List<Station> = emptyList()
+
+    @Volatile private var fuelLoading: String? = null
+
+    /**
+     * Čerpací stanice ve čtverci polohy (s přesahem ~250 m); bez offline mapy prázdné.
+     * Nový čtverec se načte na pozadí – do té doby vrací stanice předchozího (volá se z hlavního vlákna).
+     */
+    fun fuelStations(lat: Double, lon: Double): List<Station> {
+        if (!covers(lat, lon)) return emptyList()
+        val key = "${Math.floor(lat / 0.01).toLong()}_${Math.floor(lon / 0.015).toLong()}"
+        synchronized(this) {
+            if (key == fuelKey) return fuelList
+            if (fuelLoading == key) return fuelList
+            fuelLoading = key
+        }
+        scope.launch {
+            val list = ArrayList<Station>()
+            try {
+                val a = cell(key)?.let { JSONObject(it).optJSONArray("fuel") }
+                if (a != null) for (i in 0 until a.length()) {
+                    val e = a.getJSONArray(i)
+                    val la = e.getLong(0) / 1e6
+                    val lo = e.getLong(1) / 1e6
+                    list.add(Station("osm%.5f,%.5f".format(java.util.Locale.US, la, lo), e.optString(2, "Čerpací stanice"), la, lo))
+                }
+            } catch (e: Exception) { }
+            synchronized(this@OfflineRoads) { fuelKey = key; fuelList = list; fuelLoading = null }
+        }
+        return fuelList
+    }
+
     private fun unmetered(): Boolean {
         val cm = ctx?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
@@ -141,6 +175,7 @@ object OfflineRoads {
             }
             open()
             SpeedLimit.clearCache()
+            synchronized(this) { fuelKey = null; fuelList = emptyList() }
             _state.value = _state.value.copy(progress = null, remoteDate = meta?.optString("date") ?: _state.value.remoteDate)
         } catch (e: Exception) {
             tmp.delete()
@@ -213,6 +248,7 @@ object OfflineRoads {
             file?.delete()
         }
         SpeedLimit.clearCache()
+        synchronized(this) { fuelKey = null; fuelList = emptyList() }
         _state.value = _state.value.copy(installedDate = null, sizeBytes = 0)
     }
 }
