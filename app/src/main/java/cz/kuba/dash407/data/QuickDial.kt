@@ -195,11 +195,33 @@ object QuickDial {
         return false
     }
 
-    fun call(context: Context, number: String, direct: Boolean) {
-        val uri = Uri.parse("tel:" + Uri.encode(number))
+    /**
+     * Číslo pro volání: jen číslice a „+“ na začátku („+420 777 123 456“, „777-123-456“ i čísla
+     * s nezlomitelnou mezerou z kontaktů v mobilu). Aplikace Bluetooth telefonu v rádiu číslo
+     * s mezerami nebo zakódovaným „%2B“ nevytočí – proto dřív fungovala jen ručně zadaná volba.
+     */
+    fun normalize(number: String): String {
+        val t = number.trim()
+        val digits = t.filter { it.isDigit() }
+        return when {
+            t.startsWith("+") -> "+$digits"
+            digits.startsWith("00") && digits.length > 9 -> "+" + digits.drop(2)
+            else -> digits
+        }
+    }
+
+    fun call(context: Context, number: String, direct: Boolean, name: String? = null) {
+        val clean = normalize(number)
+        if (clean.isEmpty()) {
+            Toast.makeText(context, "Kontakt nemá platné číslo", Toast.LENGTH_LONG).show()
+            return
+        }
+        // Bez Uri.encode: „+“ musí zůstat „+“, jinak ho aplikace telefonu v rádiu nepřečte.
+        val uri = Uri.parse("tel:$clean")
         val action = if (direct && canCall(context)) Intent.ACTION_CALL else Intent.ACTION_DIAL
         try {
             context.startActivity(Intent(action, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            CallState.dialed(name, clean)
         } catch (e: Exception) {
             Toast.makeText(context, "Rádio nemá aplikaci pro volání", Toast.LENGTH_LONG).show()
         }

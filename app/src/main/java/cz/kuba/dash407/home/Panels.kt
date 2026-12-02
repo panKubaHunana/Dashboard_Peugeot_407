@@ -295,13 +295,14 @@ fun AppearancePanel() {
                 SwitchRow("Nadpisy widgetů", a.titles) { v -> AppearanceStore.update { it.copy(titles = v) } }
                 SwitchRow("Animace při přechodu mezi plochami", a.animations) { v -> AppearanceStore.update { it.copy(animations = v) } }
                 SwitchRow("Sekundy v hodinách", a.seconds) { v -> AppearanceStore.update { it.copy(seconds = v) } }
-                Section("Motiv")
+                Section("Denní / noční režim")
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((id, name) in listOf("dark" to "Tmavý", "light" to "Světlý", "auto" to "Podle systému")) {
+                    for ((id, name) in listOf("light" to "Den", "dark" to "Noc", "auto" to "Automaticky", "system" to "Podle systému")) {
                         Pill(name, a.theme == id) { AppearanceStore.update { it.copy(theme = id) } }
                     }
                 }
-                Text("Světlý motiv je pro den; v noci oslňuje, proto je výchozí tmavý. „Podle systému“ se řídí nastavením Androidu v rádiu.", color = Palette.Muted, fontSize = 13.sp)
+                Text("Den = světlé barvy a světlá mapa, Noc = tmavé barvy (neoslňuje). Automaticky přepíná podle západu a východu slunce v místě auta. " +
+                    "Rychlé přepnutí je i na ploše Menu.", color = Palette.Muted, fontSize = 13.sp)
                 Section("Písmo")
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((id, name) in FontChoices) {

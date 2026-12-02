@@ -13,6 +13,8 @@
     <!-- Widget Rychlá volba: oblíbené kontakty a volání jedním klepnutím. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- Zavěšení hovoru z lišty hovoru (TelecomManager.endCall). -->
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <!-- Služba Jízda: GPS i ve chvíli, kdy je vpředu navigace. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

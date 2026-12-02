@@ -119,6 +119,11 @@ fun SettingsScreen() {
             "Otevřít nastavení OBD"
         ) { UiBus.open(Panel.OBD) }
 
+        Card("Světla a ruční brzda", "Rádio hlásí světla a ruční brzdu z vodičů ILL a BRAKE. Když údaj neodpovídá (vodič brzdy bývá při montáži natrvalo na kostře), " +
+            "klepni na Naučit: Dash 407 porovná data z rádia a CAN boxu ve dvou stavech a najde, kde se signál skutečně mění. Obrátit prohodí zapnuto/vypnuto.") {
+            SignalsContent()
+        }
+
         SettingCard(
             "Servisní knížka", "SPZ, VIN, motorizace, olej, filtry a brzdy s upozorněním na termín.",
             "Otevřít servisní knížku"
@@ -412,4 +417,82 @@ private fun open(context: Context, action: String) {
         } catch (ignored: Exception) {
         }
     }
+}
+
+/**
+ * Nastavení světel a ruční brzdy: aktuální stav a surová hodnota, obrácení, skrytí
+ * a učení ve dvou krocích (zapnuto → vypnuto).
+ */
+@Composable
+private fun SignalsContent() {
+    val car by cz.kuba.dash407.car.CarRepo.state.collectAsState()
+    val ver by cz.kuba.dash407.car.CarSignals.version.collectAsState()
+    var learning by remember { mutableStateOf<cz.kuba.dash407.car.CarSignal?>(null) }
+    var result by remember { mutableStateOf<String?>(null) }
+    // Surová hodnota se obnovuje se stavem auta.
+    car.lastMessageAt
+    ver
+    for (s in cz.kuba.dash407.car.CarSignal.entries) {
+        val m = cz.kuba.dash407.car.CarSignals.map(s)
+        val value = when (s) {
+            cz.kuba.dash407.car.CarSignal.LIGHTS -> car.headlights
+            cz.kuba.dash407.car.CarSignal.HANDBRAKE -> car.handbrake
+        }
+        val raw = cz.kuba.dash407.car.CarSignals.rawValue(s)
+        Text(
+            s.title + ": " + when (value) { true -> s.onText; false -> s.offText; null -> "bez údaje" } +
+                (raw?.let { " · surová hodnota $it" } ?: ""),
+            color = Palette.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold
+        )
+        Text("Zdroj: " + m.describe() + if (m.learned) " (naučeno)" else " (výchozí)", color = Palette.Muted, fontSize = 13.sp)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { result = null; learning = s }, shape = RoundedCornerShape(16.dp)) { Text("Naučit") }
+            OutlinedButton(onClick = { cz.kuba.dash407.car.CarSignals.setInverted(s, !m.invert) }, shape = RoundedCornerShape(16.dp)) { Text("Obrátit") }
+            OutlinedButton(onClick = { cz.kuba.dash407.car.CarSignals.reset(s) }, shape = RoundedCornerShape(16.dp)) { Text("Výchozí") }
+        }
+        SwitchLine("Zobrazovat ${s.title.lowercase()}", !m.hidden) { cz.kuba.dash407.car.CarSignals.setHidden(s, !it) }
+        Spacer(Modifier.height(8.dp))
+    }
+    result?.let { Text(it, color = Palette.Amber, fontSize = 14.sp) }
+    learning?.let { s -> SignalLearnDialog(s, onDone = { result = it; learning = null }, onClose = { learning = null }) }
+}
+
+@Composable
+private fun SignalLearnDialog(s: cz.kuba.dash407.car.CarSignal, onDone: (String) -> Unit, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var step by remember { mutableStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+    var on by remember { mutableStateOf<cz.kuba.dash407.car.CarSignals.Snapshot?>(null) }
+    val (doOn, doOff) = when (s) {
+        cz.kuba.dash407.car.CarSignal.LIGHTS -> "Zapni potkávací světla" to "Vypni světla"
+        cz.kuba.dash407.car.CarSignal.HANDBRAKE -> "Zatáhni ruční brzdu" to "Povol ruční brzdu (nohu drž na brzdovém pedálu)"
+    }
+    fun grab(then: (cz.kuba.dash407.car.CarSignals.Snapshot) -> Unit) {
+        busy = true
+        cz.kuba.dash407.car.CarSignals.startCapture()
+        scope.launch {
+            kotlinx.coroutines.delay(3_000)
+            val snap = cz.kuba.dash407.car.CarSignals.stopCapture()
+            busy = false
+            then(snap)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onClose() },
+        title = { Text("Naučit: ${s.title}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Zapalování musí být zapnuté. Každý krok zachytí 3 sekundy dat z rádia a CAN boxu.", color = Palette.Muted, fontSize = 14.sp)
+                Text((if (step == 0) "1. " + doOn else "2. " + doOff) + " a klepni na Zachytit.", color = Palette.Text, fontSize = 17.sp)
+                if (busy) Text("Zachytávám…", color = Palette.Amber, fontSize = 15.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                if (step == 0) grab { on = it; step = 1 }
+                else grab { off -> onDone(cz.kuba.dash407.car.CarSignals.learn(s, on!!, off)) }
+            }) { Text("Zachytit") }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text("Zrušit") } }
+    )
 }

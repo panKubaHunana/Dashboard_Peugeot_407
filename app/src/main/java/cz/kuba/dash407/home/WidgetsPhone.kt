@@ -79,19 +79,19 @@ fun QuickDialWidget(modifier: Modifier, preview: Boolean) {
     val context = LocalContext.current
     val look = LocalLook.current
     val slots by QuickDial.slots.collectAsState()
-    var pending by remember { mutableStateOf<String?>(null) }
+    var pending by remember { mutableStateOf<DialContact?>(null) }
     var editing by remember { mutableStateOf<Int?>(null) }
     var choosingApp by remember { mutableStateOf(false) }
 
     val askCall = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        pending?.let { QuickDial.call(context, it, granted) }
+        pending?.let { QuickDial.call(context, it.number, granted, it.name) }
         pending = null
     }
-    fun dial(number: String) {
+    fun dial(c: DialContact) {
         if (preview) return
-        if (QuickDial.canCall(context)) QuickDial.call(context, number, true)
+        if (QuickDial.canCall(context)) QuickDial.call(context, c.number, true, c.name)
         else {
-            pending = number
+            pending = c
             askCall.launch(Manifest.permission.CALL_PHONE)
         }
     }
@@ -137,7 +137,7 @@ fun QuickDialWidget(modifier: Modifier, preview: Boolean) {
                                 .background(if (c != null) DialGreen else Palette.Text.copy(alpha = 0.08f))
                                 .combinedClickable(
                                     enabled = !preview,
-                                    onClick = { if (c != null) dial(c.number) else editing = i },
+                                    onClick = { if (c != null) dial(c) else editing = i },
                                     onLongClick = { editing = i }
                                 ),
                             contentAlignment = Alignment.Center

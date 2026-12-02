@@ -19,7 +19,7 @@ data class Appearance(
     val mapStyle: String = "carto_voyager",
     val seconds: Boolean = false,
     val cardTint: Boolean = false,
-    /** dark, light, auto (podle světlometů a času – zatím podle systému). */
+    /** dark = Noc, light = Den, auto = Automaticky (podle západu/východu slunce), system = podle Androidu. */
     val theme: String = "dark",
     val font: String = "default",
     val intro: Boolean = true,

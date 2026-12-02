@@ -12,15 +12,26 @@ enum class RoadZone(val label: String, val orangeFrom: Int, val redFrom: Int) {
     MOTORWAY("dálnice", 130, 145);
 
     companion object {
-        /** Typ silnice z OSM: podle povolené rychlosti, a když chybí, podle druhu silnice (highway). */
-        fun of(limitKmh: Int?, highway: String?): RoadZone? = when {
-            highway == "motorway" || highway == "motorway_link" -> MOTORWAY
-            highway !in CAR_ROADS -> null
-            limitKmh != null && limitKmh <= 50 -> TOWN
-            limitKmh != null && limitKmh >= 130 -> MOTORWAY
-            limitKmh != null -> RURAL
-            highway == "residential" || highway == "living_street" -> TOWN
-            else -> RURAL
+        /**
+         * Typ silnice z OSM. Pořadí: dálnice podle druhu silnice → výslovná značka obce/mimo obec
+         * (maxspeed:type, zone:traffic, např. CZ:urban) → povolená rychlost → zastavěné území
+         * (auto je uvnitř landuse=residential…) → druh silnice.
+         */
+        fun of(limitKmh: Int?, highway: String?, hint: String? = null, builtUp: Boolean = false): RoadZone? {
+            if (highway == "motorway" || highway == "motorway_link") return MOTORWAY
+            if (highway !in CAR_ROADS) return null
+            val h = hint?.lowercase().orEmpty()
+            return when {
+                "motorway" in h -> MOTORWAY
+                "urban" in h || "living_street" in h || "zone" in h -> TOWN
+                "rural" in h || "trunk" in h -> RURAL
+                limitKmh != null && limitKmh >= 130 -> MOTORWAY
+                limitKmh != null && limitKmh <= 50 -> TOWN
+                limitKmh != null -> RURAL
+                builtUp -> TOWN
+                highway == "residential" || highway == "living_street" -> TOWN
+                else -> RURAL
+            }
         }
 
         /** Silnice pro auta (chodníky, cyklostezky a polní cesty se nepočítají). */

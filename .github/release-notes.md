@@ -1,3 +1,13 @@
+## Dash 407 – verze 3.1
+
+- Rychloměr: barva rychlosti konečně rozlišuje obec, mimo obec a dálnici (pod rychlostí je vidět typ silnice)
+- Telefon: opraveno vytáčení všech kontaktů rychlé volby, nejen prvního
+- Telefon: lišta hovoru s délkou hovoru a červeným sluchátkem pro zavěšení
+- Auto: světla a ruční brzdu jde v Nastavení naučit, obrátit nebo skrýt
+- Vzhled: denní a noční režim, včetně automatického přepínání podle západu slunce a tlačítka v Menu
+
+Stáhni `Dash407-3.1.apk` (nabídne se samo).
+
 ## Dash 407 – verze 3.0.2
 
 - Tankování a servisní knížka: data se ukládají bezpečně a výpadek proudu je už nesmaže
