@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -118,6 +120,11 @@ fun SettingsScreen() {
             "OBD adaptér", "Bluetooth nebo Wi-Fi adaptér ELM327: otáčky, teplota motoru, tlak v sání a další data z řídicí jednotky.",
             "Otevřít nastavení OBD"
         ) { UiBus.open(Panel.OBD) }
+
+        Card("Offline mapa silnic ČR", "Pro barvu rychloměru (v obci / mimo obec / dálnice). Stáhne se jednou celá ČR z OpenStreetMap, pak typ silnice " +
+            "funguje bez internetu. Nová data vycházejí jednou měsíčně; na Wi-Fi se obnoví sama. Mimo ČR se data berou ze serveru jako dřív.") {
+            OfflineRoadsContent()
+        }
 
         Card("Světla a ruční brzda", "Rádio hlásí světla a ruční brzdu z vodičů ILL a BRAKE. Když údaj neodpovídá (vodič brzdy bývá při montáži natrvalo na kostře), " +
             "klepni na Naučit: Dash 407 porovná data z rádia a CAN boxu ve dvou stavech a najde, kde se signál skutečně mění. Obrátit prohodí zapnuto/vypnuto.") {
@@ -504,4 +511,48 @@ private fun SignalLearnDialog(s: cz.kuba.dash407.car.CarSignal, onDone: (String)
         },
         dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text("Zrušit") } }
     )
+}
+
+
+@Composable
+private fun OfflineRoadsContent() {
+    val st by cz.kuba.dash407.data.OfflineRoads.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        if (st.remoteDate == null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cz.kuba.dash407.data.OfflineRoads.checkRemote() }
+    }
+    fun mb(b: Long) = String.format(java.util.Locale("cs"), "%.0f MB", b / 1_048_576.0)
+    Text(
+        if (st.installedDate != null) "Staženo: data z ${st.installedDate} (${mb(st.sizeBytes)})" else "Zatím nestaženo",
+        color = Palette.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold
+    )
+    st.remoteDate?.let { r ->
+        val newer = st.installedDate == null || r > st.installedDate!!
+        Text(
+            "Na GitHubu: data z $r" + (if (st.remoteSize > 0) " (${mb(st.remoteSize)})" else "") + if (newer && st.installedDate != null) " – novější" else "",
+            color = if (newer) Palette.Amber else Palette.Muted, fontSize = 14.sp
+        )
+    }
+    st.progress?.let { p ->
+        Text(if (p >= 0f) "Stahuji… ${(p * 100).toInt()} %" else "Stahuji…", color = Palette.Amber, fontSize = 15.sp)
+        if (p >= 0f) LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+    }
+    st.error?.let { Text(it, color = Palette.Amber, fontSize = 14.sp) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(
+            enabled = st.progress == null,
+            onClick = { cz.kuba.dash407.data.OfflineRoads.startDownload() },
+            shape = RoundedCornerShape(16.dp)
+        ) { Text(if (st.installedDate == null) "Stáhnout" else "Aktualizovat") }
+        OutlinedButton(
+            enabled = st.progress == null,
+            onClick = { scope.launch(kotlinx.coroutines.Dispatchers.IO) { cz.kuba.dash407.data.OfflineRoads.checkRemote() } },
+            shape = RoundedCornerShape(16.dp)
+        ) { Text("Zkontrolovat") }
+        if (st.installedDate != null) OutlinedButton(
+            enabled = st.progress == null,
+            onClick = { cz.kuba.dash407.data.OfflineRoads.remove() },
+            shape = RoundedCornerShape(16.dp)
+        ) { Text("Smazat") }
+    }
 }

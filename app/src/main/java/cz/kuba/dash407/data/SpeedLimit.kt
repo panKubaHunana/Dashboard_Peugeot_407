@@ -30,7 +30,8 @@ data class LimitState(
  *
  * Verze 3.1 se ptala serveru Overpass každých 8 s; přes mobilní data to často neprošlo
  * (přetížený server, výpadky signálu) a typ silnice zůstal „viset“ – proto třeba „dálnice“ i v obci.
- * Teď se stáhne najednou celé okolí (čtverec cca 1 × 1 km: silnice s tvarem + zastavěná území),
+ * Nejdřív se bere offline mapa ČR (OfflineRoads, soubor z GitHubu), mimo ČR / bez ní se
+ * stáhne najednou celé okolí (čtverec cca 1 × 1 km: silnice s tvarem + zastavěná území),
  * uloží se do rádia (příště i bez internetu) a typ silnice se určuje přímo v rádiu při každé poloze GPS.
  * Dopředu se stahuje i sousední čtverec ve směru jízdy.
  *
@@ -239,7 +240,7 @@ object SpeedLimit {
         }
         scope.launch {
             try {
-                val cell = readDisk(key) ?: download(key)
+                val cell = offline(key) ?: readDisk(key) ?: download(key)
                 synchronized(cells) { cells[key] = cell; failedAt.remove(key) }
                 lastError = null
             } catch (e: Exception) {
@@ -250,6 +251,20 @@ object SpeedLimit {
                 synchronized(cells) { loading.remove(key) }
             }
         }
+    }
+
+    /** Čtverec z offline mapy ČR (prázdný čtverec = žádná silnice); mimo ČR / bez mapy null. */
+    private fun offline(key: Long): Cell? {
+        val lat = (yOf(key) + 0.5) * CELL_LAT
+        val lon = (xOf(key) + 0.5) * CELL_LON
+        if (!OfflineRoads.covers(lat, lon)) return null
+        val text = OfflineRoads.cell("${yOf(key)}_${xOf(key)}") ?: return Cell(emptyList(), emptyList())
+        return parse(JSONObject(text))
+    }
+
+    /** Po stažení / smazání offline mapy načíst čtverce znovu. */
+    fun clearCache() {
+        synchronized(cells) { cells.clear(); failedAt.clear() }
     }
 
     private fun file(key: Long) = dir?.let { File(it, "${yOf(key)}_${xOf(key)}.json") }
@@ -323,10 +338,21 @@ object SpeedLimit {
     }
 
     private fun parse(o: JSONObject): Cell {
+        // v1 = souřadnice celé (mezipaměť ze serveru), v2 = rozdíly od předchozího bodu (offline mapa ČR).
+        val delta = o.optInt("v", 1) >= 2
         fun arr(p: JSONArray): Pair<DoubleArray, DoubleArray> {
             val n = p.length() / 2
-            val la = DoubleArray(n) { p.getLong(it * 2) / 1e6 }
-            val lo = DoubleArray(n) { p.getLong(it * 2 + 1) / 1e6 }
+            val la = DoubleArray(n)
+            val lo = DoubleArray(n)
+            var a = 0L
+            var b = 0L
+            for (i in 0 until n) {
+                val x = p.getLong(i * 2)
+                val y = p.getLong(i * 2 + 1)
+                if (delta && i > 0) { a += x; b += y } else { a = x; b = y }
+                la[i] = a / 1e6
+                lo[i] = b / 1e6
+            }
             return la to lo
         }
         val roads = ArrayList<Road>()

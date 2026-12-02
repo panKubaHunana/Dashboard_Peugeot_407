@@ -1,3 +1,9 @@
+## Dash 407 – verze 3.2
+
+- Rychloměr: offline mapa silnic celé ČR – typ silnice (v obci / mimo obec / dálnice) bez internetu; stáhneš ji v Nastavení › Offline mapa silnic ČR, jednou měsíčně vychází nová
+
+Stáhni `Dash407-3.2.apk` (nabídne se samo).
+
 ## Dash 407 – verze 3.1.1
 
 - Rychloměr: typ silnice se určuje přímo v rádiu z mapy okolí stažené dopředu (funguje i při slabém signálu, už nezůstane „viset“)
