@@ -1,0 +1,66 @@
+name: Offline mapa silnic ČR
+
+# Jednou měsíčně (a ručně) vyrobí z OpenStreetMap soubor osm-cz.zip pro barvu rychloměru
+# (typ silnice: v obci / mimo obec / dálnice) a vydá ho jako předběžné vydání „osm-cz“.
+# Aplikace ho bere z releases/download/osm-cz/; aktualizace aplikace (releases/latest) se to netýká.
+on:
+  schedule:
+    - cron: '23 2 3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: osm-cz
+  cancel-in-progress: false
+
+jobs:
+  osm:
+    name: Vyrobit osm-cz.zip
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Nástroje
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q osmium-tool
+          pip install -q osmium
+
+      - name: Stažení dat ČR (Geofabrik)
+        run: curl -fsSL --retry 3 -o cz.osm.pbf https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf && ls -lh cz.osm.pbf
+
+      - name: Výběr silnic a zastavěných území
+        run: |
+          osmium tags-filter cz.osm.pbf \
+            w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential,living_street \
+            wr/landuse=residential,retail,commercial \
+            -o vyber.osm.pbf --overwrite
+          ls -lh vyber.osm.pbf
+          rm cz.osm.pbf
+
+      - name: Převod na čtverce
+        run: |
+          python3 tools/osm_cz.py vyber.osm.pbf osm-cz.zip
+          ls -lh osm-cz.zip
+          unzip -p osm-cz.zip meta.json > osm-cz.json
+          python3 - <<'EOF'
+          import json, os, hashlib
+          m = json.load(open("osm-cz.json"))
+          m["size"] = os.path.getsize("osm-cz.zip")
+          m["sha256"] = hashlib.sha256(open("osm-cz.zip", "rb").read()).hexdigest()
+          json.dump(m, open("osm-cz.json", "w"), ensure_ascii=False)
+          print(m)
+          EOF
+
+      - name: Vydání osm-cz
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view osm-cz >/dev/null 2>&1; then
+            gh release create osm-cz --prerelease --latest=false --title "Offline mapa silnic ČR" \
+              --notes "Data pro barvu rychloměru v Dash 407 (typ silnice). Obnovuje se jednou měsíčně. © OpenStreetMap contributors, ODbL."
+          fi
+          gh release upload osm-cz osm-cz.zip osm-cz.json --clobber
