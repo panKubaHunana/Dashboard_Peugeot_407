@@ -151,8 +151,19 @@ object SpeedLimit {
             if (f.lat < a.minLat - near || f.lat > a.maxLat + near || f.lon < a.minLon - near * 1.5 || f.lon > a.maxLon + near * 1.5) continue
             if (inside(a, f.lat, f.lon) || edgeDistance(a, f.lat, f.lon, kLat, kLon) < 35.0) { builtUp = true; break }
         }
-        val now = System.currentTimeMillis()
         val road = if (bestScore <= 45.0) best else null
+        // Hustá síť ulic (aspoň 4 další silnice do 120 m, bez dálnic) = obec, i když v mapě chybí
+        // zastavěné území (centra měst, průtahy vesnicí).
+        if (!builtUp && road != null) {
+            var others = 0
+            val pad2 = 0.0011
+            for (r in cell.roads) {
+                if (r === road || r.highway.startsWith("motorway") || r.highway.startsWith("trunk")) continue
+                if (f.lat < r.minLat - pad2 || f.lat > r.maxLat + pad2 || f.lon < r.minLon - pad2 * 1.5 || f.lon > r.maxLon + pad2 * 1.5) continue
+                if (distance(r, f, kLat, kLon) < 120.0 && ++others >= 4) { builtUp = true; break }
+            }
+        }
+        val now = System.currentTimeMillis()
         val zone = if (road != null) RoadZone.of(road.kmh, road.highway, road.hint, builtUp)
             else if (builtUp) RoadZone.TOWN else null
         // Ustálení: přepnout až po 3 shodných polohách (u neznámého typu nechat poslední).
@@ -167,6 +178,21 @@ object SpeedLimit {
             road?.kmh, road?.name, road?.kmh != null, now, shown,
             if (shown == null) "silnice nenalezena" else null
         )
+    }
+
+    private fun distance(r: Road, f: Fix, kLat: Double, kLon: Double): Double {
+        var best = Double.MAX_VALUE
+        for (i in 0 until r.lat.size - 1) {
+            val ax = (r.lon[i] - f.lon) * kLon
+            val ay = (r.lat[i] - f.lat) * kLat
+            val dx = (r.lon[i + 1] - f.lon) * kLon - ax
+            val dy = (r.lat[i + 1] - f.lat) * kLat - ay
+            val len2 = dx * dx + dy * dy
+            val t = if (len2 > 0) (-(ax * dx + ay * dy) / len2).coerceIn(0.0, 1.0) else 0.0
+            val d = sqrt((ax + t * dx) * (ax + t * dx) + (ay + t * dy) * (ay + t * dy))
+            if (d < best) best = d
+        }
+        return best
     }
 
     private fun score(r: Road, f: Fix, kLat: Double, kLon: Double): Double {

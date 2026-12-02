@@ -27,8 +27,9 @@ enum class RoadZone(val label: String, val orangeFrom: Int, val redFrom: Int) {
                 "rural" in h || "trunk" in h -> RURAL
                 limitKmh != null && limitKmh >= 130 -> MOTORWAY
                 limitKmh != null && limitKmh <= 50 -> TOWN
-                limitKmh != null -> RURAL
+                // Zastavěné území / hustá síť ulic: obec i u průtahu s limitem 60–80.
                 builtUp -> TOWN
+                limitKmh != null -> RURAL
                 highway == "residential" || highway == "living_street" -> TOWN
                 else -> RURAL
             }
@@ -47,13 +48,21 @@ object SpeedZone {
     val Orange = Color(0xFFD1E308)
     val Red = Color(0xFFC00404)
 
-    /** Bez známého typu silnice platí pravidlo „mimo obec“. */
-    fun color(speedKmh: Int?, zone: RoadZone?, fallback: Color): Color {
+    /**
+     * Barva rychlosti. Hranice podle typu silnice (v obci 50/54, mimo obec 90/99, dálnice 130/145);
+     * když má silnice v mapě jiný povolený limit (třeba 60 nebo 70 na průtahu městem), oranžová
+     * je od limitu a červená o 10 % výš (aspoň o 4 km/h). Bez známého typu platí „mimo obec“.
+     */
+    fun color(speedKmh: Int?, zone: RoadZone?, fallback: Color, limitKmh: Int? = null): Color {
         val v = speedKmh ?: return fallback
         val z = zone ?: RoadZone.RURAL
+        val (orange, red) = when {
+            limitKmh == null || limitKmh == z.orangeFrom || limitKmh < 20 -> z.orangeFrom to z.redFrom
+            else -> limitKmh to limitKmh + maxOf(4, Math.round(limitKmh * 0.1f))
+        }
         return when {
-            v >= z.redFrom -> Red
-            v >= z.orangeFrom -> Orange
+            v >= red -> Red
+            v >= orange -> Orange
             else -> Green
         }
     }
