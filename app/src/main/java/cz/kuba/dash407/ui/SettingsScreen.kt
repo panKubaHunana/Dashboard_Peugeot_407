@@ -209,6 +209,15 @@ fun SettingsScreen() {
                         " · Volání obslouží: " + (h ?: "žádná aplikace")
                 }, shape = RoundedCornerShape(16.dp)) { Text("Zkontrolovat") }
             }
+            // Tvar čísla: když hovor hned spadne, zkus jiný.
+            val fmt by cz.kuba.dash407.data.QuickDial.format.collectAsState()
+            Text("Tvar čísla pro volání (když hovor hned spadne, zkus jiný):", color = Palette.Text, fontSize = 15.sp)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((id, name) in cz.kuba.dash407.data.QuickDial.FORMATS) {
+                    if (fmt == id) Button(onClick = {}, shape = RoundedCornerShape(16.dp)) { Text(name) }
+                    else OutlinedButton(onClick = { cz.kuba.dash407.data.QuickDial.setFormat(id) }, shape = RoundedCornerShape(16.dp)) { Text(name) }
+                }
+            }
         }
         if (choosePhone) PhoneAppDialog { choosePhone = false }
 

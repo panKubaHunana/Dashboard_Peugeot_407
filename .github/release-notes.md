@@ -1,3 +1,11 @@
+## Dash 407 – verze 3.1.1
+
+- Rychloměr: typ silnice se určuje přímo v rádiu z mapy okolí stažené dopředu (funguje i při slabém signálu, už nezůstane „viset“)
+- Rychloměr: rychlost po vypnutí a zapnutí motoru znovu naskočí (GPS se samo obnoví), bez signálu je vidět stav GPS
+- Telefon: číslo se volá bez „+420“; když hovor hned spadne, jde v Nastavení přepnout tvar čísla
+
+Stáhni `Dash407-3.1.1.apk` (nabídne se samo).
+
 ## Dash 407 – verze 3.1
 
 - Rychloměr: barva rychlosti konečně rozlišuje obec, mimo obec a dálnici (pod rychlostí je vidět typ silnice)

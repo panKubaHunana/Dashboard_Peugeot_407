@@ -152,7 +152,9 @@ fun SpeedGaugeWidget(modifier: Modifier) {
     val speed by Gps.speedKmh.collectAsState()
     val car by CarRepo.state.collectAsState()
     val speedColor = rememberSpeedColor(speed)
-    val zone = SpeedLimit.state.collectAsState().value.zone
+    val limitState = SpeedLimit.state.collectAsState().value
+    val zone = limitState.zone
+    val gpsInfo by Gps.status.collectAsState()
     WidgetCard(null, modifier, padding = 12.dp, onClick = { UiBus.open(Panel.CAR) }) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val showCar = maxHeight > 170.dp && maxWidth > 160.dp
@@ -181,7 +183,13 @@ fun SpeedGaugeWidget(modifier: Modifier) {
                         )
                         Text("km/h", color = Palette.Muted, fontSize = (side.value * 0.065f).coerceIn(12f, 18f).sp)
                         // Typ silnice, podle kterého se barví rychlost (ověření v provozu).
-                        Text(zone?.label ?: "typ silnice ?", color = Palette.Muted, fontSize = (side.value * 0.05f).coerceIn(11f, 15f).sp, maxLines = 1)
+                        // Bez rychlosti: proč (GPS hledá / bez signálu), jinak typ silnice nebo proč chybí.
+                        val info = when {
+                            speed == null -> gpsInfo
+                            zone != null -> zone.label
+                            else -> limitState.status ?: "typ silnice ?"
+                        }
+                        Text(info, color = Palette.Muted, fontSize = (side.value * 0.05f).coerceIn(11f, 15f).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 if (showCar) {

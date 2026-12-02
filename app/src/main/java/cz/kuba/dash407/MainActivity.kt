@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
         cz.kuba.dash407.car.Obd.init()
         cz.kuba.dash407.data.QuickDial.init()
         cz.kuba.dash407.data.CallState.init(this)
+        cz.kuba.dash407.data.SpeedLimit.init(this)
         cz.kuba.dash407.data.CarApps.init()
         McuLink.start(packageName)
         AppsRepo.reload(this)
