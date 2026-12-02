@@ -37,6 +37,7 @@ jobs:
           osmium tags-filter cz.osm.pbf \
             w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential,living_street \
             wr/landuse=residential,retail,commercial \
+            nwr/amenity=fuel \
             -o vyber.osm.pbf --overwrite
           ls -lh vyber.osm.pbf
           rm cz.osm.pbf

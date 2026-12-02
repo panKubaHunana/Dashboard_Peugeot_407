@@ -8,7 +8,8 @@ SpeedLimit.kt v rádiu), název `<y>_<x>.json`, y = floor(lat/0,01), x = floor(l
 
 Formát čtverce (v2):
   {"v":2,"roads":[{"h":highway,"m":maxspeed,"t":maxspeed:type…,"n":ref/název,"p":[lat,lon,dlat,dlon,…]}],
-   "areas":[[lat,lon,dlat,dlon,…], …]}
+   "areas":[[lat,lon,dlat,dlon,…], …],
+   "fuel":[[lat,lon,"název"], …]}   – čerpací stanice (amenity=fuel), pro automatické tankování
   Souřadnice v milióntinách stupně; první bod celý, další jako rozdíl od předchozího (menší soubor).
 Silnice se rozdělí po čtvercích (s přesahem, aby nechyběly na okraji), obrys zastavěného území
 se vloží celý do každého čtverce, kterého se dotkne (kvůli testu „bod uvnitř“).
@@ -101,11 +102,12 @@ class Handler(osmium.SimpleHandler):
         self.cells = {}
         self.ways = 0
         self.areas = 0
+        self.fuel = 0
 
     def cell(self, key):
         c = self.cells.get(key)
         if c is None:
-            c = self.cells[key] = {"roads": [], "areas": []}
+            c = self.cells[key] = {"roads": [], "areas": [], "fuel": []}
         return c
 
     def way(self, w):
@@ -139,7 +141,26 @@ class Handler(osmium.SimpleHandler):
                 c["roads"].append(dict(base, p=encode(seg)))
         self.ways += 1
 
+    def add_fuel(self, tags, lat, lon):
+        brand = tags.get("brand") or tags.get("name") or "Čerpací stanice"
+        place = tags.get("addr:street") or tags.get("addr:city")
+        name = f"{brand}, {place}" if place else brand
+        for key in cells_for_box(lat, lon, lat, lon):
+            self.cell(key)["fuel"].append([round(lat * 1e6), round(lon * 1e6), name])
+        self.fuel += 1
+
+    def node(self, n):
+        if n.tags.get("amenity") == "fuel" and n.location.valid():
+            self.add_fuel(n.tags, n.location.lat, n.location.lon)
+
     def area(self, a):
+        if a.tags.get("amenity") == "fuel":
+            for ring in a.outer_rings():
+                pts = [(n.location.lat, n.location.lon) for n in ring if n.location.valid()]
+                if pts:
+                    self.add_fuel(a.tags, sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
+                break
+            return
         if a.tags.get("landuse") not in BUILT_UP:
             return
         for ring in a.outer_rings():
@@ -164,9 +185,9 @@ def main(src, dst):
     today = time.strftime("%Y-%m-%d")
     with zipfile.ZipFile(dst, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for (y, x), c in sorted(h.cells.items()):
-            body = {"v": 2, "roads": c["roads"], "areas": c["areas"]}
+            body = {"v": 2, "roads": c["roads"], "areas": c["areas"], "fuel": c["fuel"]}
             z.writestr(f"{y}_{x}.json", json.dumps(body, ensure_ascii=False, separators=(",", ":")))
-        meta = {"date": today, "cells": len(h.cells), "ways": h.ways, "areas": h.areas,
+        meta = {"date": today, "cells": len(h.cells), "ways": h.ways, "areas": h.areas, "fuel": h.fuel,
                 "grid": [CELL_LAT, CELL_LON], "source": "© OpenStreetMap contributors (ODbL)"}
         z.writestr("meta.json", json.dumps(meta, ensure_ascii=False))
     print(json.dumps(meta, ensure_ascii=False), f"{time.time() - t0:.0f} s", file=sys.stderr)
