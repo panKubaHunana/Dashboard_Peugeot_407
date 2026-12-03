@@ -31,9 +31,6 @@ class MediaListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        if (sbn != null && sbn.packageName != Mapy.APP) {
-            try { CallState.onNotification(sbn) } catch (e: Exception) { }
-        }
         if (sbn == null || sbn.packageName != Mapy.APP) return
         val n = sbn.notification ?: return
         val extras = n.extras ?: return
@@ -51,7 +48,6 @@ class MediaListener : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
-        if (sbn != null) try { CallState.onNotificationRemoved(sbn) } catch (e: Exception) { }
         if (sbn != null && sbn.packageName == Mapy.APP) NavNotice.clear(sbn.key)
     }
 }

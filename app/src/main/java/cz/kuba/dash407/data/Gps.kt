@@ -56,70 +56,14 @@ object Gps {
     private val users = HashSet<String>()
     @Volatile private var demo = false
 
-    private val _status = MutableStateFlow("GPS hledá polohu")
-    /** Stav GPS pro popisek pod rychlostí, když rychlost chybí. */
-    val status: StateFlow<String> = _status
-
-    private var lastRealFix = 0L
-    private var lastLoc: Location? = null
-    private var appCtx: Context? = null
-    private val watchdog = Handler(Looper.getMainLooper())
-    private var restarts = 0
-
-    /**
-     * Hlídač GPS: rychlost starší než 4 s zmizí (nesvítí stará hodnota), a když poloha nepřijde
-     * 20 s, přihlásí se GPS znovu – po probuzení rádia ze spánku přestává jednotka polohy posílat.
-     */
-    private val tick = object : Runnable {
-        override fun run() {
-            if (!running || demo) return
-            val now = System.currentTimeMillis()
-            val age = now - lastRealFix
-            val sat = _satellites.value
-            if (lastRealFix == 0L || age > 4_000) {
-                _speedKmh.value = null
-                _status.value = (if (lastRealFix == 0L) "GPS hledá polohu" else "GPS bez signálu") +
-                    " (${sat.used}/${sat.visible} sat.)"
-            }
-            if (age > 20_000 && (lastRealFix != 0L || restarts == 0 || age > 60_000)) reRegister()
-            watchdog.postDelayed(this, 2_000)
-        }
-    }
-
-    @SuppressLint("MissingPermission")
-    @Synchronized
-    private fun reRegister() {
-        val m = manager ?: return
-        try {
-            m.removeUpdates(listener)
-            m.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, listener, Looper.getMainLooper())
-            restarts++
-            lastRealFix = System.currentTimeMillis() - 4_001 // další pokus nejdřív za 16 s
-        } catch (e: Exception) { }
-    }
-
-    /** Rychlost z GPS; když ji přijímač neposílá, spočítá se ze dvou posledních poloh. */
-    private fun speedOf(location: Location): Float? {
-        if (location.hasSpeed()) return location.speed * 3.6f
-        val prev = lastLoc ?: return null
-        val dt = (location.time - prev.time) / 1000.0
-        if (dt <= 0.5 || dt > 5.0) return null
-        if (location.hasAccuracy() && location.accuracy > 30f) return null
-        val d = distance(prev.latitude, prev.longitude, location.latitude, location.longitude)
-        return (d / dt * 3.6).toFloat()
-    }
-
     private val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
             if (demo) return
-            val speed = speedOf(location)
-            lastLoc = location
-            lastRealFix = System.currentTimeMillis()
             publish(
                 Fix(
                     lat = location.latitude,
                     lon = location.longitude,
-                    speedKmh = speed,
+                    speedKmh = if (location.hasSpeed()) location.speed * 3.6f else null,
                     bearing = if (location.hasBearing()) location.bearing else null,
                     altitude = if (location.hasAltitude()) location.altitude else null,
                     accuracy = if (location.hasAccuracy()) location.accuracy else null,
@@ -178,18 +122,12 @@ object Gps {
             if (m.allProviders.contains(LocationManager.GPS_PROVIDER)) {
                 m.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, listener, Looper.getMainLooper())
                 running = true
-                restarts = 0
-                watchdog.removeCallbacks(tick)
-                watchdog.postDelayed(tick, 2_000)
             }
             @Suppress("DEPRECATION")
             m.registerGnssStatusCallback(gnss, Handler(Looper.getMainLooper()))
             // Poslední známá poloha, aby mapa a počasí nečekaly na první fix.
             if (_fix.value == null) {
-                // Jen poloha, bez rychlosti – stará rychlost by po startu svítila jako skutečná.
-                m.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let {
-                    if (!demo) publish(Fix(it.latitude, it.longitude, null, null, null, if (it.hasAccuracy()) it.accuracy else null, System.currentTimeMillis()))
-                }
+                m.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { listener.onLocationChanged(it) }
             }
         } catch (e: Exception) {
             running = false
@@ -201,7 +139,6 @@ object Gps {
         users.remove(who)
         if (!running || users.isNotEmpty()) return
         try {
-            watchdog.removeCallbacks(tick)
             manager?.removeUpdates(listener)
             manager?.unregisterGnssStatusCallback(gnss)
         } catch (e: Exception) {

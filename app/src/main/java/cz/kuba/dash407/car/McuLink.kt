@@ -24,6 +24,8 @@ object McuLink {
     private const val CALL_SEND = 29
     private const val CALLBACK_MESSAGE = 1
 
+    private const val MSG_HEADLIGHTS = 34
+    private const val MSG_HANDBRAKE = 35
     private const val MSG_VOLTAGE = 41
     private const val MSG_CAN = 65
     private const val SEND_TO_CAN = 0x40
@@ -132,10 +134,16 @@ object McuLink {
         }
         CarRepo.logRaw(key, m)
         CarRepo.update { it.copy(lastMessageAt = System.currentTimeMillis()) }
-        // Světla a ruční brzda: podle nastavení / naučeného signálu (výchozí MCU 34 a 35).
-        CarSignals.onMessage(key, m)
         when (cmd) {
             MSG_CAN -> assembler.accept(m, 1)
+            MSG_HEADLIGHTS -> if (m.size > 1) {
+                val on = m[1].toInt() == 0
+                CarRepo.update { it.copy(headlights = on) }
+            }
+            MSG_HANDBRAKE -> if (m.size > 1) {
+                val on = m[1].toInt() == 1
+                CarRepo.update { it.copy(handbrake = on) }
+            }
             MSG_VOLTAGE -> if (m.size > 1) {
                 val volts = (m[1].toInt() and 0xFF) / 10.0
                 CarRepo.update { it.copy(volts = volts) }

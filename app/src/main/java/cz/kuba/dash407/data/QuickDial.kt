@@ -34,7 +34,6 @@ object QuickDial {
     fun init() {
         if (loaded) return
         loaded = true
-        loadFormat()
         val raw = try { Prefs.shared().getString(KEY, null) } catch (e: Exception) { null } ?: return
         try {
             val o = JSONObject(raw)
@@ -196,64 +195,11 @@ object QuickDial {
         return false
     }
 
-    private const val FORMAT_KEY = "quickdial_format_v1"
-    /** Tvar čísla pro aplikaci telefonu v rádiu – lze přepnout v Nastavení › Telefon a kontakty. */
-    val FORMATS = listOf(
-        "national" to "777 123 456",
-        "plus" to "+420 777…",
-        "zero" to "00420 777…",
-        "raw" to "jak je uložené",
-    )
-    private val _format = MutableStateFlow("national")
-    val format: StateFlow<String> = _format
-
-    fun loadFormat() {
-        _format.value = try { Prefs.shared().getString(FORMAT_KEY, "national") } catch (e: Exception) { null } ?: "national"
-    }
-
-    fun setFormat(f: String) {
-        _format.value = f
-        try { Prefs.shared().edit().putString(FORMAT_KEY, f).apply() } catch (e: Exception) { }
-    }
-
-    /**
-     * Číslo pro volání. Ve 3.1 se posílalo „+420…“ a hovor po 2 s spadl – aplikace Bluetooth
-     * telefonu v rádiu „+“ zřejmě nepřijme. Výchozí je proto národní tvar: české číslo
-     * bez předvolby (777123456), zahraniční s 00. Jen číslice, bez mezer a pomlček.
-     */
-    fun normalize(number: String, format: String = _format.value): String {
-        val t = number.trim()
-        if (format == "raw") return t
-        val digits = t.filter { it.isDigit() }
-        // Mezinárodní tvar čísla jako číslice bez „+“ / „00“.
-        val intl = when {
-            t.startsWith("+") -> digits
-            digits.startsWith("00") -> digits.drop(2)
-            digits.length == 9 -> "420$digits"
-            else -> null
-        }
-        return when (format) {
-            "plus" -> intl?.let { "+$it" } ?: digits
-            "zero" -> intl?.let { "00$it" } ?: digits
-            else -> when {
-                intl == null -> digits
-                intl.startsWith("420") && intl.length == 12 -> intl.drop(3)
-                else -> "00$intl"
-            }
-        }
-    }
-
-    fun call(context: Context, number: String, direct: Boolean, name: String? = null) {
-        val clean = normalize(number)
-        if (clean.isEmpty()) {
-            Toast.makeText(context, "Kontakt nemá platné číslo", Toast.LENGTH_LONG).show()
-            return
-        }
-        val uri = if (_format.value == "raw") Uri.parse("tel:" + Uri.encode(number)) else Uri.parse("tel:$clean")
+    fun call(context: Context, number: String, direct: Boolean) {
+        val uri = Uri.parse("tel:" + Uri.encode(number))
         val action = if (direct && canCall(context)) Intent.ACTION_CALL else Intent.ACTION_DIAL
         try {
             context.startActivity(Intent(action, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            CallState.dialed(name, clean)
         } catch (e: Exception) {
             Toast.makeText(context, "Rádio nemá aplikaci pro volání", Toast.LENGTH_LONG).show()
         }

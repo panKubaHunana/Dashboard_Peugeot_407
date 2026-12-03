@@ -22,10 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.GridView
@@ -62,7 +59,6 @@ fun MenuPage(pages: List<Page>) {
     val look = LocalLook.current
     val now by rememberNow()
     val car by CarRepo.state.collectAsState()
-    val theme = cz.kuba.dash407.data.AppearanceStore.state.collectAsState().value.theme
     val items = listOf(
         MenuItem(Icons.Filled.Apps, "Aplikace") { UiBus.open(Panel.APPS) },
         MenuItem(Icons.Filled.AutoAwesome, "Vzhled") { UiBus.open(Panel.APPEARANCE) },
@@ -74,16 +70,7 @@ fun MenuPage(pages: List<Page>) {
         MenuItem(Icons.Filled.Build, "Servisní knížka") { UiBus.open(Panel.SERVICE) },
         MenuItem(Icons.Filled.Tune, "Zvuk, volant, klima") { UiBus.open(Panel.CARAPPS) },
         MenuItem(Icons.Filled.Bluetooth, "OBD adaptér") { UiBus.open(Panel.OBD) },
-        MenuItem(Icons.Filled.GridView, "Plochy") { UiBus.open(Panel.PAGES) },
-        // Rychlé přepnutí Den → Noc → Automaticky.
-        MenuItem(
-            when (theme) {
-                "light" -> Icons.Filled.LightMode
-                "dark" -> Icons.Filled.DarkMode
-                else -> Icons.Filled.BrightnessAuto
-            },
-            "Režim: " + cz.kuba.dash407.data.DayNight.label(theme)
-        ) { cz.kuba.dash407.data.AppearanceStore.update { it.copy(theme = cz.kuba.dash407.data.DayNight.next(it.theme)) } }
+        MenuItem(Icons.Filled.GridView, "Plochy") { UiBus.open(Panel.PAGES) }
     )
     val shape = RoundedCornerShape(look.corner.coerceAtMost(28.dp))
 

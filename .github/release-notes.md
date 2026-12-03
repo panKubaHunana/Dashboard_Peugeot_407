@@ -1,3 +1,9 @@
+## Dash 407 – verze 3.1.2
+
+- Návrat: rádio je zpět ve stavu verze 3.0.2 (funkční rychloměr); změny z 3.1 a 3.1.1 jsou dočasně vrácené
+
+Stáhni `Dash407-3.1.2.apk` (nabídne se samo).
+
 ## Dash 407 – verze 3.1.1
 
 - Rychloměr: typ silnice se určuje přímo v rádiu z mapy okolí stažené dopředu (funguje i při slabém signálu, už nezůstane „viset“)

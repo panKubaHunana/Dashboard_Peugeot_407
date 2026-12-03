@@ -75,11 +75,10 @@ data class Look(
     val light: Boolean = false
 )
 
-/** Vyhodnotí volbu Den (světlý) / Noc (tmavý) / Automaticky (podle slunce) / Podle systému. */
-fun isLightTheme(a: Appearance, systemDark: Boolean, dayNow: Boolean = true): Boolean = when (a.theme) {
+/** Vyhodnotí volbu Tmavý / Světlý / Podle systému. */
+fun isLightTheme(a: Appearance, systemDark: Boolean): Boolean = when (a.theme) {
     "light" -> true
-    "auto" -> dayNow
-    "system" -> !systemDark
+    "auto" -> !systemDark
     else -> false
 }
 
@@ -104,8 +103,7 @@ fun lookOf(a: Appearance, light: Boolean = a.theme == "light"): Look {
         gap = a.gap.dp,
         titles = a.titles,
         animations = a.animations,
-        // Ve dne (světlý motiv) světlá mapa, v noci podle volby Tmavá mapa.
-        darkMap = a.darkMap && !light,
+        darkMap = a.darkMap,
         mapStyle = a.mapStyle,
         seconds = a.seconds,
         background = a.background,
@@ -187,14 +185,7 @@ private fun typographyOf(f: FontFamily): Typography {
 fun Dash407Theme(content: @Composable () -> Unit) {
     val appearance by AppearanceStore.state.collectAsState()
     val systemDark = isSystemInDarkTheme()
-    // Režim Automaticky: den/noc podle výšky slunce, přepočet každou minutu.
-    val dayNow by androidx.compose.runtime.produceState(cz.kuba.dash407.data.DayNight.isDayNow(), appearance.theme) {
-        while (appearance.theme == "auto") {
-            value = cz.kuba.dash407.data.DayNight.isDayNow()
-            kotlinx.coroutines.delay(60_000)
-        }
-    }
-    val light = isLightTheme(appearance, systemDark, dayNow)
+    val light = isLightTheme(appearance, systemDark)
     // Palette se čte při kreslení, proto se přepne ještě před složením obsahu.
     Palette.lightState.value = light
     val look = remember(appearance, light) { lookOf(appearance, light) }

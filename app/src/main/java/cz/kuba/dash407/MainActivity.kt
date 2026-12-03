@@ -19,7 +19,6 @@ import cz.kuba.dash407.data.NowPlaying
 import cz.kuba.dash407.data.Prefs
 import cz.kuba.dash407.data.Trip
 import cz.kuba.dash407.home.HomeRoot
-import cz.kuba.dash407.ui.CallBar
 import cz.kuba.dash407.home.LayoutStore
 import cz.kuba.dash407.home.PanelHost
 import cz.kuba.dash407.home.UiBus
@@ -65,8 +64,6 @@ class MainActivity : ComponentActivity() {
         cz.kuba.dash407.data.ServiceBook.init(this)
         cz.kuba.dash407.car.Obd.init()
         cz.kuba.dash407.data.QuickDial.init()
-        cz.kuba.dash407.data.CallState.init(this)
-        cz.kuba.dash407.data.SpeedLimit.init(this)
         cz.kuba.dash407.data.CarApps.init()
         McuLink.start(packageName)
         AppsRepo.reload(this)
@@ -168,8 +165,6 @@ private fun AppRoot() {
         if (!intro && !IntroState.preview) cz.kuba.dash407.ui.FuelPromptDialog()
         // Minule aplikace spadla: nabídka odeslání hlášení.
         if (!intro && !IntroState.preview) cz.kuba.dash407.ui.CrashDialog()
-        // Probíhající hovor: délka hovoru a červené sluchátko pro zavěšení.
-        if (!intro) CallBar()
         if (intro || IntroState.preview) {
             IntroOverlay {
                 IntroState.playedThisProcess = true
