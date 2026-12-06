@@ -1,0 +1,196 @@
+package cz.kuba.dash407.home
+
+import android.graphics.Rect
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import cz.kuba.dash407.nav.Mapy
+import cz.kuba.dash407.nav.MapyWindow
+import cz.kuba.dash407.ui.LocalLook
+import cz.kuba.dash407.ui.Palette
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+private val NavBlue = Color(0xFF3D9BFF)
+private val OnGreen = Color(0xFF3DDC84)
+private val OffRed = Color(0xFFFF4B4B)
+
+/**
+ * Plocha Navigace podle Meridianu: nahoře nadpis, uprostřed okno a dole velký vypínač.
+ * Po zapnutí se do okna otevře plnohodnotná aplikace Mapy.com (plovoucí okno freeform).
+ */
+@Composable
+fun MapyWindowWidget(modifier: Modifier, preview: Boolean) {
+    val look = LocalLook.current
+    val context = LocalContext.current
+    val view = LocalView.current
+    val density = LocalDensity.current
+    val on by MapyWindow.on
+    val status by MapyWindow.status
+    // Poloha okna na obrazovce v pixelech (kam se otevře Mapy.com).
+    val bounds = remember { mutableStateOf<Rect?>(null) }
+    val inset = with(density) { 8.dp.toPx() }.roundToInt()
+
+    fun open() {
+        val b = bounds.value ?: return
+        MapyWindow.open(context, b)
+    }
+
+    fun toggle() {
+        if (preview) return
+        if (!on) {
+            MapyWindow.on.value = true
+            if (!MapyWindow.supported(context) && MapyWindow.hasPermission(context)) {
+                MapyWindow.status.value = MapyWindow.enable(context)
+                return
+            }
+            open()
+        } else {
+            MapyWindow.on.value = false
+            MapyWindow.status.value = null
+            MapyWindow.hide(context)
+        }
+    }
+
+    if (!preview) {
+        // Návrat na plochu Navigace se zapnutou navigací: okno se znovu ukáže.
+        LaunchedEffect(Unit) {
+            delay(450) // dokončení animace přechodu mezi plochami a změření okna
+            if (MapyWindow.on.value && MapyWindow.supported(context)) open()
+        }
+        // Odchod na jinou plochu: okno se schová, Mapy.com běží dál na pozadí.
+        DisposableEffect(Unit) {
+            onDispose { if (MapyWindow.on.value) MapyWindow.hide(context) }
+        }
+    }
+
+    val ring by animateColorAsState(if (on) OnGreen else OffRed, tween(400), label = "vypínač")
+    val frame by animateColorAsState(if (on) NavBlue.copy(alpha = 0.75f) else Palette.Line, tween(400), label = "okno")
+
+    BoxWithConstraints(modifier.fillMaxSize().clip(RoundedCornerShape(look.corner)).background(look.card)) {
+        val small = maxHeight < 420.dp
+        val btn = if (small) 64.dp else 104.dp
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            // Nadpis
+            Text("NAVIGACE", color = Palette.Text, fontSize = if (small) 18.sp else 26.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.sp)
+            Text(
+                "Mapy.com · " + if (on) "zapnuto" else "vypnuto",
+                color = Palette.Muted, fontSize = if (small) 12.sp else 15.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            // Okno, do kterého se otevře Mapy.com
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(Color(0xEB080C12))
+                    .border(BorderStroke(if (on) 2.dp else 1.dp, frame), RoundedCornerShape(30.dp))
+                    .onGloballyPositioned { c ->
+                        val p = c.positionInWindow()
+                        val loc = IntArray(2)
+                        view.rootView.getLocationOnScreen(loc)
+                        val l = loc[0] + p.x.roundToInt()
+                        val t = loc[1] + p.y.roundToInt()
+                        bounds.value = Rect(l + inset, t + inset, l + c.size.width - inset, t + c.size.height - inset)
+                    }
+                    .clickable(enabled = on && !preview) { open() },
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        Icons.Outlined.Place, null,
+                        Modifier.size(if (small) 56.dp else 120.dp),
+                        tint = (if (on) NavBlue else Color(0xFFA9D2FF)).copy(alpha = if (on) 0.6f else 0.35f)
+                    )
+                    Text(
+                        if (on) "Mapy.com běží v okně" else "Navigace je vypnutá",
+                        color = Palette.Text, fontSize = if (small) 17.sp else 26.sp, fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        status ?: if (on) "Klepnutím okno znovu ukážeš" else "Zapni ji tlačítkem dole",
+                        color = if (status != null) Palette.Amber else Palette.Muted,
+                        fontSize = if (small) 12.sp else 15.sp, textAlign = TextAlign.Center
+                    )
+                    if (on && status != null && !preview) {
+                        Row(
+                            Modifier.clip(RoundedCornerShape(16.dp)).background(Palette.Text.copy(alpha = 0.10f))
+                                .clickable { Mapy.openApp(context) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Filled.Fullscreen, null, Modifier.size(22.dp), tint = Palette.Text)
+                            Spacer(Modifier.size(8.dp))
+                            Text("Otevřít na celou obrazovku", color = Palette.Text, fontSize = 15.sp)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(if (small) 8.dp else 18.dp))
+            // Vypínač
+            Box(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .size(btn)
+                    .clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(ring.copy(alpha = 0.18f), ring.copy(alpha = 0.03f))))
+                    .border(2.dp, ring, CircleShape)
+                    .clickable(enabled = !preview) { toggle() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.PowerSettingsNew, if (on) "Vypnout navigaci" else "Zapnout navigaci", Modifier.size(btn * 0.4f), tint = ring)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (on) "ZAPNUTO" else "VYPNUTO",
+                Modifier.fillMaxWidth(), color = Palette.Muted, fontSize = 12.sp, letterSpacing = 1.6.sp, textAlign = TextAlign.Center
+            )
+        }
+    }
+}

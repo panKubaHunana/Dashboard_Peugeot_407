@@ -67,6 +67,8 @@ object LayoutStore {
     private const val HOME_FLAG = "layout_home_v211"
     /** Všechny plochy jednorázově podle Kubova rozložení ze sandboxu (2.13). */
     private const val ALL_FLAG = "layout_all_v213"
+    /** Plocha nahoře jednorázově jako Navigace podle Meridianu – okno s aplikací Mapy.com (3.3). */
+    private const val NAV_FLAG = "layout_nav_v33"
     /** Rozložení už je ve čtverečkové mřížce 16 × 32. */
     private const val SQUARE_FLAG = "layout_grid_16x32"
     private const val KEY = "layout_v1"
@@ -85,7 +87,7 @@ object LayoutStore {
             _pages.value = defaults()
             try {
                 Prefs.shared().edit().putBoolean(GRID_FLAG, true).putBoolean(SQUARE_FLAG, true)
-                    .putBoolean(COLS24_FLAG, true).putBoolean(HOME_FLAG, true).putBoolean(ALL_FLAG, true).apply()
+                    .putBoolean(COLS24_FLAG, true).putBoolean(HOME_FLAG, true).putBoolean(ALL_FLAG, true).putBoolean(NAV_FLAG, true).apply()
             } catch (e: Exception) { }
             return
         }
@@ -115,6 +117,7 @@ object LayoutStore {
             migrate24()
             migrateHome()
             migrateAll213()
+            migrateNav33()
         } catch (e: Exception) {
             _pages.value = defaults()
         }
@@ -173,6 +176,17 @@ object LayoutStore {
         _pages.value = _pages.value.map { p -> d.firstOrNull { it.slot == p.slot }?.let { p.copy(cells = it.cells) } ?: p }
         save()
         Prefs.shared().edit().putBoolean(ALL_FLAG, true).apply()
+    }
+
+    /** 3.3: plocha nahoře = Navigace (vypínač a okno s Mapy.com). Ostatní widgety zůstanou v nabídce. */
+    private fun migrateNav33() {
+        if (Prefs.shared().getBoolean(NAV_FLAG, false)) return
+        val nav = defaults().first { it.slot == Slot.UP }
+        _pages.value = _pages.value.map {
+            if (it.slot == Slot.UP) it.copy(cells = nav.cells, name = if (it.name == "Mapa") nav.name else it.name, enabled = true) else it
+        }
+        save()
+        Prefs.shared().edit().putBoolean(NAV_FLAG, true).apply()
     }
 
     private fun migrateHome() {
@@ -284,10 +298,8 @@ object LayoutStore {
             )
         ),
         Page(
-            Slot.UP, "Mapa", true, listOf(
-                f(WidgetType.MAP, 0, 0, 24, 14),
-                f(WidgetType.SPEED, 0, 14, 12, 7),
-                f(WidgetType.MEDIA, 12, 14, 12, 7)
+            Slot.UP, "Navigace", true, listOf(
+                f(WidgetType.MAPY_WINDOW, 0, 0, 24, 21)
             )
         ),
         Page(

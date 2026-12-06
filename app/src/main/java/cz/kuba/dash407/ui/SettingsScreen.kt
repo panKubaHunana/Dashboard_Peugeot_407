@@ -185,6 +185,24 @@ fun SettingsScreen() {
             }
         }
 
+        var winInfo by remember { mutableStateOf<String?>(null) }
+        Card("Navigace – okno Mapy.com", "Vypínač na ploše Navigace otevře plnohodnotnou aplikaci Mapy.com v plovoucím okně nad plochou. Rádio musí mít zapnutá okna (freeform); po jejich zapnutí je potřeba rádio restartovat.") {
+            Text(cz.kuba.dash407.nav.MapyWindow.diagnostics(context), color = Palette.Muted, fontSize = 13.sp)
+            winInfo?.let { Text(it, color = Palette.Amber, fontSize = 13.sp) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { winInfo = cz.kuba.dash407.nav.MapyWindow.enable(context) }, shape = RoundedCornerShape(16.dp)) { Text("Zapnout okna") }
+            }
+            if (!cz.kuba.dash407.nav.MapyWindow.hasPermission(context)) {
+                Text(
+                    "Bez oprávnění zapni okna jednou z počítače přes ADB a restartuj rádio: " +
+                        "adb shell settings put global enable_freeform_support 1 a " +
+                        "adb shell settings put global force_resizable_activities 1 " +
+                        "(nebo jednou: adb shell pm grant cz.kuba.dash407 android.permission.WRITE_SECURE_SETTINGS)",
+                    color = Palette.Amber, fontSize = 13.sp
+                )
+            }
+        }
+
         var phoneInfo by remember { mutableStateOf<String?>(null) }
         var choosePhone by remember { mutableStateOf(false) }
         Card("Telefon a kontakty", "Rychlá volba čte kontakty uložené v rádiu. Telefonní seznam z mobilu má rádio jen ve své aplikaci pro Bluetooth – tu otevírá tlačítko Kontakty.") {

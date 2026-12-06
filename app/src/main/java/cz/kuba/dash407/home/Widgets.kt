@@ -27,6 +27,7 @@ enum class WidgetType(
     private val baseMinW: Int = 1,
     private val baseMinH: Int = 1
 ) {
+    MAPY_WINDOW("Navigace Mapy.com", "Vypínač a okno s plnohodnotnou aplikací Mapy.com nad plochou (jako v Meridianu)", Category.NAVIGATION, 4, 12, 2, 4),
     MAP("Mapa", "Mapa Mapy.com s polohou auta a naplánovanou trasou", Category.NAVIGATION, 4, 4, 2, 2),
     DIRECTIONS("Navigační pokyny", "Další manévr z Mapy.com, cíl a příjezd, rychlé cíle Domů a Práce", Category.NAVIGATION, 2, 3, 2, 2),
     SPEED_LIMIT("Povolená rychlost", "Omezení na silnici, kde jedeš (OpenStreetMap)", Category.NAVIGATION, 1, 2, 1, 2),
@@ -70,6 +71,7 @@ enum class WidgetType(
 @Composable
 fun WidgetContent(type: WidgetType, cell: Cell?, modifier: Modifier = Modifier, preview: Boolean = false) {
     when (type) {
+        WidgetType.MAPY_WINDOW -> MapyWindowWidget(modifier, preview)
         WidgetType.MAP -> MapWidget(modifier, preview)
         WidgetType.DIRECTIONS -> DirectionsWidget(modifier, preview)
         WidgetType.SPEED_LIMIT -> SpeedLimitWidget(modifier, preview)

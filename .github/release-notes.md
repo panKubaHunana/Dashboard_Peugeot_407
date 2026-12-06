@@ -1,3 +1,11 @@
+## Dash 407 – verze 3.3
+
+- Navigace: nová plocha podle Meridianu – vypínač dole a okno nad plochou
+- Navigace: po zapnutí se v okně spustí plnohodnotná aplikace Mapy.com (plovoucí okno)
+- Nastavení: Navigace – okno Mapy.com, zapnutí oken v rádiu a diagnostika
+
+Stáhni `Dash407-3.3.apk` (nabídne se samo).
+
 ## Dash 407 – verze 3.1.2
 
 - Návrat: rádio je zpět ve stavu verze 3.0.2 (funkční rychloměr); změny z 3.1 a 3.1.1 jsou dočasně vrácené
