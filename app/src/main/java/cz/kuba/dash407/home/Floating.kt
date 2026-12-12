@@ -264,6 +264,7 @@ fun QuickDial4Widget(modifier: Modifier, preview: Boolean) {
     }
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val vertical = maxHeight >= maxWidth
+        val fullW = maxWidth
         val label = 18.dp
         val cell = if (vertical) maxHeight / DIAL4_COUNT else maxWidth / DIAL4_COUNT
         val disc = minOf(if (vertical) maxWidth * 0.86f else maxHeight - label - 6.dp, cell - label - 8.dp, 96.dp).coerceAtLeast(28.dp)
@@ -291,7 +292,7 @@ fun QuickDial4Widget(modifier: Modifier, preview: Boolean) {
                 Text(
                     c?.name ?: "Volné", color = if (c != null) Color(0xFFD6E3DB) else GlassMuted, fontSize = 13.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                    modifier = Modifier.width(if (vertical) maxWidth else cell)
+                    modifier = Modifier.width(if (vertical) fullW else cell)
                 )
             }
         }
