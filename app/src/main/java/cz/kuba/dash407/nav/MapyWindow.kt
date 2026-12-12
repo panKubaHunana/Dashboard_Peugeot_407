@@ -125,6 +125,32 @@ object MapyWindow {
         }
     }
 
+    /** Výchozí plovoucí okno nad plochou (pod horní lištou, nad spodní lištou rádia), v pixelech. */
+    fun defaultBounds(context: Context): Rect {
+        val dm = context.resources.displayMetrics
+        val w = dm.widthPixels
+        val h = dm.heightPixels
+        val top = (h * 0.19f).toInt()
+        val bottom = (h * 0.82f).toInt()
+        return Rect((w * 0.04f).toInt(), top, w - (w * 0.04f).toInt(), bottom)
+    }
+
+    /**
+     * 4.0: libovolná aplikace v plovoucím okně (seznam Aplikace, horní lišta).
+     * Vrací false, když rádio okna neumí – pak se má aplikace spustit normálně.
+     */
+    fun openPackage(context: Context, pkg: String, bounds: Rect = defaultBounds(context)): Boolean {
+        if (!supported(context)) return false
+        val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            context.startActivity(intent, options(bounds).toBundle())
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     /** Schová okno Mapy.com: Dash 407 se vrátí dopředu přes celou obrazovku (Mapy.com běží dál). */
     fun hide(context: Context) {
         try {

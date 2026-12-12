@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridOn
@@ -122,7 +123,10 @@ fun HomeRoot() {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(backgroundBrush(look.background, look.accent))) {
+    androidx.compose.runtime.LaunchedEffect(slot, editing) { if (slot != Slot.CENTER || editing) UiBus.float = null }
+    Box(Modifier.fillMaxSize()) {
+    cz.kuba.dash407.ui.BackgroundLayer(look.background, look.accent, Modifier.fillMaxSize())
+    Column(Modifier.fillMaxSize()) {
         Box(
             Modifier.weight(1f).fillMaxWidth().then(
                 if (editing) Modifier else Modifier.pointerInput(Unit) {
@@ -158,9 +162,12 @@ fun HomeRoot() {
                 }
             }
             if (!editing) PageHint(pages, slot, Modifier.align(Alignment.BottomCenter))
+            // 4.0: plovoucí okna doku a rychlé nastavení nad plochou Domů.
+            FloatHost()
         }
         // Spodní lišta zmizela (místo pro widgety); její tlačítka jsou na ploše Menu. Zůstává jen lišta úprav.
         if (editing && slot != Slot.MENU) EditBar(pages, undo)
+    }
     }
 
     when (UiBus.panel) {
@@ -216,12 +223,28 @@ fun PageGrid(page: Page, editing: Boolean, undo: MutableList<Pair<Slot, List<Cel
         if (editing) {
             // Klepnutí do prázdna zruší výběr.
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { UiBus.selected = null } })
+        } else {
+            // 4.0: plochy jsou odemčené – podržením prstu na volném místě začne úprava plochy.
+            // Na Domů klepnutí do volného místa otevře okno rychlého nastavení.
+            Box(Modifier.fillMaxSize().pointerInput(page.slot) {
+                detectTapGestures(
+                    onTap = {
+                        if (page.slot == Slot.CENTER) UiBus.float = if (UiBus.float == FloatWin.QUICK) null else FloatWin.QUICK
+                        else UiBus.float = null
+                    },
+                    onLongPress = {
+                        UiBus.float = null
+                        UiBus.selected = null
+                        UiBus.editing = true
+                    }
+                )
+            })
         }
         if (page.cells.isEmpty()) {
             Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Plocha „${page.name}“ je prázdná", color = Palette.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (editing) "Klepni na + a přidej widget" else "V Menu klepni na Rozložení a přidej widgety",
+                    if (editing) "Klepni na + a přidej widget" else "Podrž prst na ploše a přidej widgety",
                     color = Palette.Muted, fontSize = 15.sp
                 )
             }
@@ -453,6 +476,20 @@ fun EditBar(pages: List<Page>, undo: MutableList<Pair<Slot, List<Cell>>>) {
                     undo.add(slot to page.cells)
                     LayoutStore.setCells(slot, page.cells.map { if (it.id == selected.id) it.copy(scale = next) else it })
                     toast(context, "Velikost textu ${(next * 100).roundToInt()} %")
+                }
+            }
+            // 4.0: vzhled widgetu – Původní a styly A–E, klepnutím dokola.
+            BarButton(Icons.Filled.Palette, if (selected != null && WidgetType.of(selected.type)?.let { WidgetLooks.has(it) } == true) "Vzhled" else null) {
+                val type = selected?.let { WidgetType.of(it.type) }
+                when {
+                    selected == null || type == null -> toast(context, "Nejdřív klepni na widget")
+                    !WidgetLooks.has(type) -> toast(context, "Styly A–E má rychloměr, počasí, stav vozu, hodiny a palubní počítač")
+                    else -> {
+                        val next = (selected.look + 1) % WidgetLooks.COUNT
+                        undo.add(slot to page.cells)
+                        LayoutStore.setCells(slot, page.cells.map { if (it.id == selected.id) it.copy(look = next) else it })
+                        toast(context, "Vzhled: ${WidgetLooks.names[next]}")
+                    }
                 }
             }
             BarButton(Icons.Filled.Delete, null) {

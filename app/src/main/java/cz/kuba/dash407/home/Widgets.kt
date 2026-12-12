@@ -10,7 +10,8 @@ enum class Category(val label: String) {
     VEHICLE("Vozidlo"),
     INFO("Info"),
     MEDIA("Média"),
-    PHONE("Telefon")
+    PHONE("Telefon"),
+    DOCK("Dok a okna")
 }
 
 /** Všechny widgety, které jdou dát na plochu, s výchozí a nejmenší velikostí v mřížce 4 × 12. */
@@ -49,7 +50,21 @@ enum class WidgetType(
     WEATHER("Počasí", "Aktuální teplota a předpověď na 5 dní v místě, kde jsi", Category.INFO, 2, 3, 2, 2),
     MEDIA("Právě hraje", "Skladba, obal alba a ovládání přehrávání", Category.MEDIA, 2, 3, 2, 2),
     PHONE_DIAL("Rychlá volba", "Pět kontaktů v zelených kolečkách se jménem a seznam kontaktů, volání jedním klepnutím", Category.PHONE, 1, 7, 1, 1),
-    DOCK("Dok aplikací", "Oblíbené aplikace na jedno klepnutí", Category.MEDIA, 4, 2, 1, 1);
+    DOCK("Dok aplikací", "Oblíbené aplikace na jedno klepnutí", Category.MEDIA, 4, 2, 1, 1),
+    PHONE_DIAL4("Rychlá volba 4×", "Čtyři kontakty v zelených kruzích (jako v Meridianu), volání jedním klepnutím", Category.PHONE, 1, 7, 1, 2),
+    DOCK_PHONE("Dok: Telefon", "Ikona, která otevře plovoucí okno s rychlou volbou a kontakty", Category.DOCK, 1, 3, 1, 1),
+    DOCK_MUSIC("Dok: YouTube Music", "Ikona, která otevře plovoucí okno přehrávače", Category.DOCK, 1, 3, 1, 1),
+    DOCK_NAV("Dok: Navigace", "Ikona, která otevře Mapy.com v plovoucím okně (podržením zavřeš)", Category.DOCK, 1, 3, 1, 1),
+    DOCK_WEATHER("Dok: Počasí", "Ikona, která otevře plovoucí okno s předpovědí", Category.DOCK, 1, 3, 1, 1),
+    OBD_ALL("Motor (OBD)", "Otáčky, teploty, zatížení, plyn a tlak v sání najednou", Category.VEHICLE, 2, 4, 2, 2),
+    M_RPM("Otáčky", "Otáčky motoru z OBD na oblouku", Category.VEHICLE, 1, 3, 1, 2),
+    M_COOLANT("Teplota motoru", "Teplota chladicí kapaliny z OBD", Category.VEHICLE, 1, 3, 1, 2),
+    M_INTAKE("Teplota sání", "Teplota nasávaného vzduchu z OBD", Category.VEHICLE, 1, 3, 1, 2),
+    M_LOAD("Zatížení motoru", "Vypočtené zatížení motoru z OBD", Category.VEHICLE, 1, 3, 1, 2),
+    M_THROTTLE("Plyn", "Poloha škrticí klapky z OBD", Category.VEHICLE, 1, 3, 1, 2),
+    M_BOOST("Tlak v sání", "Absolutní tlak v sání (plnicí tlak) z OBD", Category.VEHICLE, 1, 3, 1, 2),
+    M_INSTANT("Okamžitá spotřeba", "Okamžitá spotřeba z palubního počítače (CAN box)", Category.VEHICLE, 1, 3, 1, 2),
+    M_RANGE("Dojezd", "Dojezd z palubního počítače (CAN box)", Category.VEHICLE, 1, 3, 1, 2);
 
     // Velikosti se počítají z aktuální mřížky (24 sloupců, řádků podle tvaru plochy).
     val w: Int get() = Grid.col(baseW)
@@ -70,6 +85,11 @@ enum class WidgetType(
 /** Vykreslí obsah widgetu. V náhledu (výběr widgetů) jsou tlačítka vypnutá. */
 @Composable
 fun WidgetContent(type: WidgetType, cell: Cell?, modifier: Modifier = Modifier, preview: Boolean = false) {
+    val look = cell?.look ?: 0
+    if (look in 1 until WidgetLooks.COUNT && WidgetLooks.has(type)) {
+        StyledWidget(type, look, modifier, preview)
+        return
+    }
     when (type) {
         WidgetType.MAPY_WINDOW -> MapyWindowWidget(modifier, preview)
         WidgetType.MAP -> MapWidget(modifier, preview)
@@ -94,5 +114,19 @@ fun WidgetContent(type: WidgetType, cell: Cell?, modifier: Modifier = Modifier, 
         WidgetType.MEDIA -> MediaWidget(modifier, preview)
         WidgetType.DOCK -> DockWidget(modifier, preview)
         WidgetType.PHONE_DIAL -> QuickDialWidget(modifier, preview)
+        WidgetType.PHONE_DIAL4 -> QuickDial4Widget(modifier, preview)
+        WidgetType.DOCK_PHONE -> DockIconWidget(DockKind.PHONE, modifier, preview)
+        WidgetType.DOCK_MUSIC -> DockIconWidget(DockKind.MUSIC, modifier, preview)
+        WidgetType.DOCK_NAV -> DockIconWidget(DockKind.NAV, modifier, preview)
+        WidgetType.DOCK_WEATHER -> DockIconWidget(DockKind.WEATHER, modifier, preview)
+        WidgetType.OBD_ALL -> ObdAllWidget(modifier, preview)
+        WidgetType.M_RPM -> MetricWidget(Metric.RPM, modifier, preview)
+        WidgetType.M_COOLANT -> MetricWidget(Metric.COOLANT, modifier, preview)
+        WidgetType.M_INTAKE -> MetricWidget(Metric.INTAKE, modifier, preview)
+        WidgetType.M_LOAD -> MetricWidget(Metric.LOAD, modifier, preview)
+        WidgetType.M_THROTTLE -> MetricWidget(Metric.THROTTLE, modifier, preview)
+        WidgetType.M_BOOST -> MetricWidget(Metric.BOOST, modifier, preview)
+        WidgetType.M_INSTANT -> MetricWidget(Metric.INSTANT, modifier, preview)
+        WidgetType.M_RANGE -> MetricWidget(Metric.RANGE, modifier, preview)
     }
 }

@@ -188,15 +188,15 @@ fun QuickDialWidget(modifier: Modifier, preview: Boolean) {
 }
 
 /** Výrazná zelená kolečka kontaktů. */
-private val DialGreen = Color(0xFF10E01A)
+internal val DialGreen = Color(0xFF10E01A)
 
 /** Iniciály do kolečka: „Honza Novák“ → „HN“, „Máma“ → „M“. */
-private fun initials(name: String): String =
+internal fun initials(name: String): String =
     name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1).uppercase() }.ifEmpty { "?" }
 
 /** Úprava jednoho ze slotů: ručně, nebo výběrem z kontaktů v rádiu. */
 @Composable
-private fun SlotDialog(index: Int, current: DialContact?, onClose: () -> Unit) {
+internal fun SlotDialog(index: Int, current: DialContact?, onClose: () -> Unit) {
     val context = LocalContext.current
     var name by remember { mutableStateOf(current?.name ?: "") }
     var number by remember { mutableStateOf(current?.number ?: "") }

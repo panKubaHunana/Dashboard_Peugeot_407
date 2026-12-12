@@ -1,5 +1,7 @@
 package cz.kuba.dash407.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -120,7 +122,10 @@ val AccentChoices = listOf(
 )
 
 /** Pozadí ploch. */
-val BackgroundNames = listOf("Noc", "Polární záře", "Grafit", "Černá", "Půlnoční modrá", "Západ slunce", "Les")
+val BackgroundNames = listOf("Noc", "Polární záře", "Grafit", "Černá", "Půlnoční modrá", "Západ slunce", "Les", "Kartáčovaný kov")
+
+/** 4.0: pozadí z fotografie kartáčovaného kovu (jako Meridian). */
+const val BG_METAL = 7
 
 fun backgroundBrush(index: Int, accent: Color, light: Boolean = Palette.lightState.value): Brush = if (light) when (index) {
     1 -> Brush.linearGradient(
@@ -143,7 +148,24 @@ fun backgroundBrush(index: Int, accent: Color, light: Boolean = Palette.lightSta
     4 -> Brush.verticalGradient(listOf(Color(0xFF0A2540), Color(0xFF050B18)))
     5 -> Brush.verticalGradient(listOf(Color(0xFF2B1530), Color(0xFF3A1E12), Color(0xFF0B0B10)))
     6 -> Brush.verticalGradient(listOf(Color(0xFF0E2A22), Color(0xFF06110E)))
+    BG_METAL -> Brush.verticalGradient(listOf(Color(0xFF232A33), Color(0xFF0E1115)))
     else -> Brush.verticalGradient(listOf(lerp(Color(0xFF0E1726), accent, 0.06f), Color(0xFF070A10)))
+}
+
+/** Pozadí plochy: přechod, nebo u Kartáčovaného kovu fotografie (ve světlém motivu zesvětlená). */
+@Composable
+fun BackgroundLayer(index: Int, accent: Color, modifier: Modifier = Modifier) {
+    if (index == BG_METAL) {
+        Box(modifier) {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(cz.kuba.dash407.R.drawable.brushed_metal), null,
+                Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop
+            )
+            if (Palette.lightState.value) Box(Modifier.matchParentSize().background(Color.White.copy(alpha = 0.55f)))
+        }
+    } else {
+        Box(modifier.background(backgroundBrush(index, accent)))
+    }
 }
 
 /** Rodiny písma: systémová písma Androidu, takže nic nepřibývá do APK. */

@@ -151,6 +151,7 @@ fun PickerPanel() {
     val look = LocalLook.current
     var category by remember { mutableStateOf<Category?>(null) }
     var query by remember { mutableStateOf("") }
+    var styles by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Pill("Widgety", UiBus.pickerTab == 0) { UiBus.pickerTab = 0 }
@@ -173,14 +174,19 @@ fun PickerPanel() {
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Pill("Vše", category == null) { category = null }
-            for (c in Category.values()) Pill(c.label, category == c) { category = c }
+            Pill("Vše", category == null && !styles) { category = null; styles = false }
+            Pill("Styly A–E", styles) { styles = true; category = null }
+            for (c in Category.values()) Pill(c.label, category == c && !styles) { category = c; styles = false }
         }
-        val list = WidgetType.values().filter {
+        // Každý widget jako dvojice (typ, vzhled); v záložce Styly všech pět variant hlavních widgetů.
+        val list: List<Pair<WidgetType, Int>> = if (styles) {
+            WidgetLooks.supported.flatMap { t -> (1 until WidgetLooks.COUNT).map { t to it } }
+                .filter { (t, k) -> query.isBlank() || t.title.contains(query, true) || WidgetLooks.names[k].contains(query, true) }
+        } else WidgetType.values().filter {
             it !in WidgetType.retired &&
             (category == null || it.category == category) &&
                 (query.isBlank() || it.title.contains(query, true) || it.description.contains(query, true))
-        }
+        }.map { it to 0 }
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             contentPadding = PaddingValues(12.dp),
@@ -188,19 +194,19 @@ fun PickerPanel() {
             verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            items(list, key = { it.name }) { type ->
+            items(list, key = { it.first.name + it.second }) { (type, lk) ->
                 Column(
-                    Modifier.clip(RoundedCornerShape(18.dp)).clickable { addWidget(context, type) }
+                    Modifier.clip(RoundedCornerShape(18.dp)).clickable { addWidget(context, type, lk) }
                 ) {
                     // Živý náhled widgetu; klepnutí kamkoli ho přidá na aktuální plochu.
                     val ratio = type.h.toFloat() / type.w.toFloat() // buňky mřížky jsou čtverce
                     val height = (170f * ratio.coerceIn(0.45f, 1.6f)).dp
                     Box(Modifier.fillMaxWidth().height(height)) {
-                        WidgetContent(type, null, Modifier.fillMaxSize(), preview = true)
-                        Box(Modifier.fillMaxSize().clickable { addWidget(context, type) })
+                        WidgetContent(type, if (lk == 0) null else Cell("_", type.name, 0, 0, type.w, type.h, look = lk), Modifier.fillMaxSize(), preview = true)
+                        Box(Modifier.fillMaxSize().clickable { addWidget(context, type, lk) })
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(type.title, color = Palette.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (lk == 0) type.title else "${type.title} · ${WidgetLooks.names[lk]}", color = Palette.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Text(type.description, color = Palette.Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text("${type.w} × ${type.h} · ${type.category.label}", color = look.accent, fontSize = 12.sp)
                 }
@@ -209,7 +215,7 @@ fun PickerPanel() {
     }
 }
 
-private fun addWidget(context: android.content.Context, type: WidgetType) {
+private fun addWidget(context: android.content.Context, type: WidgetType, look: Int = 0) {
     val slot = UiBus.slot
     val page = LayoutStore.page(slot)
     var w = type.w
@@ -223,7 +229,7 @@ private fun addWidget(context: android.content.Context, type: WidgetType) {
         toast(context, "Na ploše „${page.name}“ není místo. Zmenši nebo smaž jiný widget.")
         return
     }
-    val cell = Cell(LayoutStore.newId(), type.name, spot.first, spot.second, w, h)
+    val cell = Cell(LayoutStore.newId(), type.name, spot.first, spot.second, w, h, look = look)
     LayoutStore.setCells(slot, page.cells + cell)
     UiBus.editing = true
     UiBus.selected = cell.id
@@ -277,9 +283,9 @@ fun AppearancePanel() {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     BackgroundNames.forEachIndexed { i, name ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { AppearanceStore.update { it.copy(background = i) } }) {
-                            Box(
+                            cz.kuba.dash407.ui.BackgroundLayer(
+                                i, look.accent,
                                 Modifier.size(64.dp, 86.dp).clip(RoundedCornerShape(12.dp))
-                                    .background(backgroundBrush(i, look.accent))
                                     .border(if (a.background == i) 3.dp else 1.dp, if (a.background == i) look.accent else Palette.Text.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
                             )
                             Text(name, color = Palette.Muted, fontSize = 12.sp, maxLines = 1)

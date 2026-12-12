@@ -163,6 +163,24 @@ fun SettingsScreen() {
             SwitchLine("Nabízet zápis tankování u pumpy", autoFuel) { cz.kuba.dash407.data.FuelStops.setEnabled(it) }
         }
 
+        val topBar by cz.kuba.dash407.bar.TopBar.wanted.collectAsState()
+        val topBarErr by cz.kuba.dash407.bar.TopBar.error.collectAsState()
+        val topBarRun by cz.kuba.dash407.bar.TopBarService.running.collectAsState()
+        Card("Horní lišta Dash 407", "Místo lišty rádia nahoře vlastní lišta se šesti tlačítky: Aplikace, Domů, předchozí a další skladba, Nastavení Androidu a Zpět. Lišta je vidět i nad ostatními aplikacemi, spodní lišta s klimatizací zůstává. Pojistka: podržením Domů na 3 s se lišta vypne.") {
+            SwitchLine("Zapnout horní lištu Dash 407", topBar) { cz.kuba.dash407.bar.TopBar.setWanted(context, it) }
+            val topBarDiag = remember(topBar, topBarRun, topBarErr) { cz.kuba.dash407.bar.TopBar.diagnostics(context) }
+            Text(topBarDiag, color = Palette.Muted, fontSize = 13.sp)
+            if (topBarErr.isNotBlank()) Text("Poslední chyba: $topBarErr", color = Palette.Amber, fontSize = 13.sp)
+            if (!cz.kuba.dash407.bar.TopBar.hasPermission(context)) {
+                Text(
+                    "Lišta potřebuje jednorázové povolení z počítače přes ADB: " +
+                        "adb shell pm grant cz.kuba.dash407 android.permission.WRITE_SECURE_SETTINGS",
+                    color = Palette.Amber, fontSize = 13.sp
+                )
+            }
+            Text("Lištu Meridianu Dash při zapnutí vypne, aby nebyly dvě lišty přes sebe.", color = Palette.Muted, fontSize = 13.sp)
+        }
+
         Card("Lišty rádia (zkušebně)", "Skryje lišty jednotky, dokud je Dash 407 vpředu, a uvolní tak místo pro widgety. Funguje jen tehdy, když je rádio kreslí jako systémové lišty Androidu. Tahem prstem od horního (dolního) okraje se lišta na chvíli ukáže.") {
             SwitchLine("Skrýt horní lištu (napětí, hlasitost, ikony aplikací)", hideTop) { Prefs.setHideTopBar(it) }
             SwitchLine("Skrýt spodní lištu (klimatizace, hlasitost, Domů)", hideBottom) { Prefs.setHideBottomBar(it) }
