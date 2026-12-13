@@ -130,6 +130,7 @@ object MapyWindow {
      * v plovoucím okně nad plochou; bez podpory oken na celou obrazovku.
      */
     fun navigate(context: Context, query: String) {
+        NavTrip.start(query) // 4.1: vlastní trasa pro údaje pod oknem, když je Mapy.com v oznámení neukazují
         val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("google.navigation:q=" + android.net.Uri.encode(query)))
             .setPackage(Mapy.APP).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         on.value = true
