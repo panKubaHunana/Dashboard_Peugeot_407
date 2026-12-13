@@ -668,9 +668,9 @@ fun EconWidget(modifier: Modifier, preview: Boolean) {
 // Kontrola vozu, Chybové kódy, Monitory
 // ---------------------------------------------------------------------------------------------
 
-private enum class Lv { OK, WARN, BAD, NONE }
+private enum class ChkLv { OK, WARN, BAD, NONE }
 
-private fun Lv.color(): Color = when (this) { Lv.OK -> POk; Lv.WARN -> PAmber; Lv.BAD -> PBad; Lv.NONE -> POff }
+private fun ChkLv.color(): Color = when (this) { ChkLv.OK -> POk; ChkLv.WARN -> PAmber; ChkLv.BAD -> PBad; ChkLv.NONE -> POff }
 
 @Composable
 private fun PrimaryButton(text: String, enabled: Boolean, modifier: Modifier, dark: Boolean = false, onClick: () -> Unit) {
@@ -700,31 +700,31 @@ fun CarCheckWidget(modifier: Modifier, preview: Boolean) {
     val cool = o.coolantC?.let { "$it °C" } ?: "–"
     val rows = listOf(
         when {
-            !o.connected -> Triple("Motor", "OBD odpojeno", Lv.NONE)
-            codes.isNotEmpty() -> Triple("Motor", "Chladivo $cool · kódy závad: ${codes.joinToString()}", Lv.WARN)
-            (o.coolantC ?: 0) >= 108 -> Triple("Motor", "Přehřátí: $cool", Lv.BAD)
-            else -> Triple("Motor", "Chladivo $cool · ${if (dtc.codes == null) "kódy nenačteny" else "bez závad"}", Lv.OK)
+            !o.connected -> Triple("Motor", "OBD odpojeno", ChkLv.NONE)
+            codes.isNotEmpty() -> Triple("Motor", "Chladivo $cool · kódy závad: ${codes.joinToString()}", ChkLv.WARN)
+            (o.coolantC ?: 0) >= 108 -> Triple("Motor", "Přehřátí: $cool", ChkLv.BAD)
+            else -> Triple("Motor", "Chladivo $cool · ${if (dtc.codes == null) "kódy nenačteny" else "bez závad"}", ChkLv.OK)
         },
         when {
-            v == null -> Triple("Dobíjení", "bez dat", Lv.NONE)
-            v < 12.2 -> Triple("Dobíjení", "Napětí ${decimal(v)} V${o.rpm?.let { " při $it ot/min" } ?: ""} (běžně 13,5–14,6 V)", Lv.WARN)
-            else -> Triple("Dobíjení", "Napětí ${decimal(v)} V", Lv.OK)
+            v == null -> Triple("Dobíjení", "bez dat", ChkLv.NONE)
+            v < 12.2 -> Triple("Dobíjení", "Napětí ${decimal(v)} V${o.rpm?.let { " při $it ot/min" } ?: ""} (běžně 13,5–14,6 V)", ChkLv.WARN)
+            else -> Triple("Dobíjení", "Napětí ${decimal(v)} V", ChkLv.OK)
         },
         run {
             val d = car.doors
-            if (!car.linked || d == null) Triple("Dveře a víka", "bez dat z auta", Lv.NONE)
+            if (!car.linked || d == null) Triple("Dveře a víka", "bez dat z auta", ChkLv.NONE)
             else {
                 val open = DoorNames.filter { (k, _) -> when (k) { "frontLeft" -> d.frontLeft; "frontRight" -> d.frontRight; "rearLeft" -> d.rearLeft; "rearRight" -> d.rearRight; "tailgate" -> d.tailgate; else -> d.bonnet } }.map { it.second }
-                if (open.isEmpty()) Triple("Dveře a víka", "Vše zavřeno", Lv.OK) else Triple("Dveře a víka", "Otevřeno: ${open.joinToString()}", Lv.WARN)
+                if (open.isEmpty()) Triple("Dveře a víka", "Vše zavřeno", ChkLv.OK) else Triple("Dveře a víka", "Otevřeno: ${open.joinToString()}", ChkLv.WARN)
             }
         },
         when {
-            !car.linked -> Triple("Výstrahy", "bez dat z auta", Lv.NONE)
-            car.warnings.isEmpty() -> Triple("Výstrahy", "Žádné", Lv.OK)
-            else -> Triple("Výstrahy", car.warnings.joinToString { labels[it] ?: "výstraha $it" }, Lv.BAD)
+            !car.linked -> Triple("Výstrahy", "bez dat z auta", ChkLv.NONE)
+            car.warnings.isEmpty() -> Triple("Výstrahy", "Žádné", ChkLv.OK)
+            else -> Triple("Výstrahy", car.warnings.joinToString { labels[it] ?: "výstraha $it" }, ChkLv.BAD)
         }
     )
-    val bad = rows.count { it.third == Lv.WARN || it.third == Lv.BAD }
+    val bad = rows.count { it.third == ChkLv.WARN || it.third == ChkLv.BAD }
     Column(modifier.premium().padding(horizontal = 20.dp, vertical = 18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PCaption("Kontrola vozu", Modifier.weight(1f))
@@ -738,7 +738,7 @@ fun CarCheckWidget(modifier: Modifier, preview: Boolean) {
                 Spacer(Modifier.width(14.dp))
                 Column {
                     Text(title, color = PText, fontSize = 20.sp, maxLines = 1)
-                    Text(text, color = if (lv == Lv.OK || lv == Lv.NONE) PSub else lv.color(), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(text, color = if (lv == ChkLv.OK || lv == ChkLv.NONE) PSub else lv.color(), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
