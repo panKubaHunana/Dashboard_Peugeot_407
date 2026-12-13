@@ -101,7 +101,15 @@ fun MapyWindowWidget(modifier: Modifier, preview: Boolean) {
         // 4.3: příchod na plochu Navigace nic nespouští – Mapy.com se otevřou jen vypínačem (nebo klepnutím do okna).
         // Odchod na jinou plochu: okno se schová, Mapy.com běží dál na pozadí.
         DisposableEffect(Unit) {
-            onDispose { if (MapyWindow.on.value) MapyWindow.hide(context) }
+            // 4.6: výchozí stav plochy Navigace je vždy „Vypnuto“ – po odchodu se vypínač vrátí do vypnuto
+            // (Mapy.com i s trasou běží dál na pozadí, vypínačem se otevřou znovu).
+            onDispose {
+                if (MapyWindow.on.value) {
+                    MapyWindow.hide(context)
+                    MapyWindow.on.value = false
+                    MapyWindow.status.value = null
+                }
+            }
         }
     }
 
