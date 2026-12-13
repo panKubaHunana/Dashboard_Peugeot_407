@@ -1,3 +1,9 @@
+## Dash 407 – verze 4.6
+
+- Navigace: tlačítko Zapnout/Vypnout je vždy ve výchozím stavu „Vypnuto“, i po návratu na plochu
+
+Stáhni `Dash407-4.6.apk` (nabídne se samo).
+
 ## Dash 407 – verze 4.5
 
 - Start: Dash 407 se po zapnutí rádia otevře sám (po restartu i po probuzení displeje), zapíná se v Nastavení › Chování aplikace
