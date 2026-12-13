@@ -125,7 +125,7 @@ fun HomeRoot() {
 
     androidx.compose.runtime.LaunchedEffect(slot, editing) { if (slot != Slot.CENTER || editing) UiBus.float = null }
     Box(Modifier.fillMaxSize()) {
-    cz.kuba.dash407.ui.BackgroundLayer(look.background, look.accent, Modifier.fillMaxSize())
+    cz.kuba.dash407.ui.ScreenBackgroundLayer(look.background, look.accent, Modifier.fillMaxSize())
     Column(Modifier.fillMaxSize()) {
         Box(
             Modifier.weight(1f).fillMaxWidth().then(

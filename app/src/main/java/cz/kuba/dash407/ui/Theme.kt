@@ -30,6 +30,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
@@ -178,6 +183,49 @@ fun backgroundColors(index: Int, accent: Long, light: Boolean): Pair<IntArray, B
         BG_METAL -> intArrayOf(c(0xFF232A33), c(0xFF0E1115)) to false
         else -> intArrayOf(lerp(Color(0xFF0E1726), acc, 0.06f).toArgb(), c(0xFF070A10)) to false
     }
+}
+
+/**
+ * Pozadí přes celou obrazovku (jeden celek s horní lištou Dash 407): obraz i přechod se počítají
+ * pro celý displej a každá vrstva ukáže jen svůj výřez. Lišta kreslí stejný výpočet (TopBarView).
+ */
+@Composable
+fun ScreenBackgroundLayer(index: Int, accent: Color, modifier: Modifier = Modifier) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val dm = view.resources.displayMetrics
+    var top by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val light = Palette.lightState.value
+    val bmp = if (index == BG_METAL) androidx.compose.ui.graphics.ImageBitmap.imageResource(cz.kuba.dash407.R.drawable.brushed_metal) else null
+    androidx.compose.foundation.Canvas(
+        modifier.onGloballyPositioned { c ->
+            val loc = IntArray(2); view.getLocationOnScreen(loc)
+            top = loc[1] + c.positionInWindow().y
+        }
+    ) {
+        val sw = dm.widthPixels.toFloat(); val sh = dm.heightPixels.toFloat()
+        translate(0f, -top) {
+            if (bmp != null) {
+                val (sc, dx, dy) = coverFit(bmp.width.toFloat(), bmp.height.toFloat(), sw, sh)
+                drawImage(
+                    bmp, dstOffset = androidx.compose.ui.unit.IntOffset(dx.toInt(), dy.toInt()),
+                    dstSize = androidx.compose.ui.unit.IntSize((bmp.width * sc).toInt(), (bmp.height * sc).toInt())
+                )
+                if (light) drawRect(Color.White.copy(alpha = 0.55f), size = androidx.compose.ui.geometry.Size(sw, sh))
+            } else {
+                val (cols, diagonal) = backgroundColors(index, accent.toArgb().toLong() and 0xFFFFFFFFL, light)
+                val list = cols.map { Color(it) }
+                val brush = if (diagonal) Brush.linearGradient(list, start = Offset(0f, 0f), end = Offset(900f, 1400f))
+                else Brush.verticalGradient(list, startY = 0f, endY = sh)
+                drawRect(brush, size = androidx.compose.ui.geometry.Size(sw, sh))
+            }
+        }
+    }
+}
+
+/** Obraz „cover“ přes obrazovku: měřítko a posun (stejné v aplikaci i v liště). */
+fun coverFit(bw: Float, bh: Float, sw: Float, sh: Float): Triple<Float, Float, Float> {
+    val sc = maxOf(sw / bw, sh / bh)
+    return Triple(sc, (sw - bw * sc) / 2f, (sh - bh * sc) / 2f)
 }
 
 /** Pozadí plochy: přechod, nebo u Kartáčovaného kovu fotografie (ve světlém motivu zesvětlená). */
