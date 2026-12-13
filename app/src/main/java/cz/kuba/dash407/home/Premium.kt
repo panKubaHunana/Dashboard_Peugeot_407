@@ -50,6 +50,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -154,7 +155,7 @@ fun SpeedPremium(modifier: Modifier, preview: Boolean) {
         }
         val txt = d.speed?.toString() ?: "–"
         val bars = h >= 200.dp
-        Column(Modifier.align(Alignment.CenterStart).offset(y = if (bars) -(h * 0.1f) else 0.dp).padding(start = w * 0.18f)) {
+        Column(Modifier.align(Alignment.CenterStart).offset(y = if (bars) -(h * 0.17f) else 0.dp).padding(start = w * 0.18f)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     txt, color = Color.White, fontSize = fs.sp, fontWeight = FontWeight.Bold, maxLines = 1,
@@ -185,9 +186,9 @@ fun SpeedPremium(modifier: Modifier, preview: Boolean) {
             val inst = car.instantL100
             val range = car.rangeKm
             val standing = (d.speed ?: 0) == 0
-            Row(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = w * 0.08f, end = w * 0.08f, bottom = h * 0.11f),
-                horizontalArrangement = Arrangement.spacedBy(w * 0.08f)
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = w * 0.08f, end = w * 0.08f, bottom = h * 0.08f),
+                verticalArrangement = Arrangement.spacedBy(h * 0.035f)
             ) {
                 SpeedBar(
                     "SPOTŘEBA", if (standing) "stojí" else inst?.let { decimal(it) + " l/100" } ?: "–",
@@ -204,9 +205,9 @@ fun SpeedPremium(modifier: Modifier, preview: Boolean) {
 }
 
 @Composable
-private fun RowScope.SpeedBar(label: String, value: String, frac: Float, colors: List<Color>, fs: Float, bh: Dp) {
+private fun SpeedBar(label: String, value: String, frac: Float, colors: List<Color>, fs: Float, bh: Dp) {
     val barH = maxOf(bh, 4.dp)
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(barH)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(barH)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Text(label, color = Color(0xFFC9D1DA), fontSize = fs.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (fs * 0.06f).sp, modifier = Modifier.weight(1f), maxLines = 1)
             Text(value, color = Color.White, fontSize = (fs * 1.15f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -228,58 +229,40 @@ private val DoorNames = listOf("frontLeft" to "levé přední dveře", "frontRig
 
 @Composable
 fun CarPremium(modifier: Modifier, preview: Boolean) {
+    // Připomínky 13. 12.: jen model vozu, u každých dveří jemná záře – zelená zavřeno, červená otevřeno.
     val car by CarRepo.state.collectAsState()
     val d = if (car.linked) car.doors else null
-    val open = d?.let { x ->
-        DoorNames.filter { (k, _) ->
-            when (k) { "frontLeft" -> x.frontLeft; "frontRight" -> x.frontRight; "rearLeft" -> x.rearLeft; "rearRight" -> x.rearRight; "tailgate" -> x.tailgate; else -> x.bonnet }
-        }.map { it.second }
-    } ?: emptyList()
-    val (status, color) = when {
-        !car.linked -> "Bez dat z auta" to PSub
-        open.size == 1 -> "Otevřeno: ${open[0]}" to PBad
-        open.isNotEmpty() -> "Otevřeno: ${open.size}×" to PBad
-        else -> "Vše zavřeno" to POk
-    }
-    val hb = when (car.handbrake) { true -> "zatažená"; false -> "uvolněná"; null -> "–" }
-    val li = when (car.headlights) { true -> "zapnutá"; false -> "vypnutá"; null -> "–" }
     BoxWithConstraints(modifier.premium().then(if (preview) Modifier else Modifier.clickable { UiBus.open(Panel.CAR) })) {
-        val w = maxWidth; val h = maxHeight
-        val head = (w.value * 0.07f).coerceIn(13f, 22f)
-        val big = (w.value * 0.1f).coerceIn(17f, 34f)
-        Column(Modifier.padding(start = w * 0.08f, top = h * 0.045f)) {
-            Text("STAV VOZU", color = Color(0xFFAEB8C4), fontSize = head.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-            Text(status, color = color, fontSize = big.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        val ih = h * 0.62f
+        val h = maxHeight
+        val ih = h * 0.9f
         val iw = ih * (439f / 973f)
-        Box(Modifier.align(Alignment.TopCenter).offset(y = h * 0.19f).size(iw, ih)) {
-            Image(
-                painterResource(R.drawable.car_407sw), "Peugeot 407 SW shora", Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds
-            )
-            if (d != null) Canvas(Modifier.fillMaxSize()) {
-                val spots = listOf(
-                    Triple(d.bonnet, 0.5f, 0.085f), Triple(d.frontLeft, 0.03f, 0.39f), Triple(d.frontRight, 0.97f, 0.39f),
-                    Triple(d.rearLeft, 0.03f, 0.61f), Triple(d.rearRight, 0.97f, 0.61f), Triple(d.tailgate, 0.5f, 0.91f)
+        val spots = listOf(
+            Triple(d?.frontLeft, 0.03f, 0.39f), Triple(d?.frontRight, 0.97f, 0.39f),
+            Triple(d?.rearLeft, 0.03f, 0.61f), Triple(d?.rearRight, 0.97f, 0.61f), Triple(d?.tailgate, 0.5f, 0.91f)
+        )
+        @Composable
+        fun Glow(blend: Boolean) = Canvas(
+            Modifier.fillMaxSize().then(if (blend) Modifier.graphicsLayer { alpha = 0.6f; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen } else Modifier)
+        ) {
+            val cw = iw.toPx(); val chh = ih.toPx()
+            val left = (size.width - cw) / 2f; val top = (size.height - chh) / 2f
+            val g = (cw * 0.42f).coerceIn(30.dp.toPx(), 90.dp.toPx())
+            for ((open, fx, fy) in spots) {
+                val (col, a) = when (open) { null -> Color(0xFF8C96A5) to 0.25f; true -> Color(0xFFFF463C) to 0.85f; false -> Color(0xFF34D06B) to 0.55f }
+                val o = Offset(left + cw * fx, top + chh * fy)
+                val r = if (fy > 0.8f) g * 0.6f else g * 0.62f
+                drawCircle(
+                    Brush.radialGradient(listOf(col.copy(alpha = a), col.copy(alpha = a * 0.35f), col.copy(alpha = 0f)), center = o, radius = r),
+                    radius = r, center = o, blendMode = if (blend) androidx.compose.ui.graphics.BlendMode.Screen else androidx.compose.ui.graphics.BlendMode.SrcOver
                 )
-                for ((isOpen, fx, fy) in spots) {
-                    val c = if (isOpen) PBad else DotBlue
-                    val o = Offset(size.width * fx, size.height * fy)
-                    drawCircle(c.copy(alpha = 0.2f), 12.dp.toPx(), o)
-                    drawCircle(c, 7.dp.toPx(), o)
-                }
             }
         }
-        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = w * 0.08f, vertical = h * 0.04f)) {
-            Column(Modifier.weight(1f)) {
-                Text("RUČNÍ BRZDA", color = Color(0xFFAEB8C4), fontSize = head.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, maxLines = 1)
-                Text(hb, color = PText, fontSize = (head * 1.15f).sp)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("SVĚTLA", color = Color(0xFFAEB8C4), fontSize = head.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-                Text(li, color = PText, fontSize = (head * 1.15f).sp)
-            }
-        }
+        Glow(false)
+        Image(
+            painterResource(R.drawable.car_407sw), "Peugeot 407 SW shora",
+            Modifier.align(Alignment.Center).size(iw, ih), contentScale = ContentScale.FillBounds
+        )
+        Glow(true)
     }
 }
 

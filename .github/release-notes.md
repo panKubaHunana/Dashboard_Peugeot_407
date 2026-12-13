@@ -1,6 +1,8 @@
 ## Dash 407 – verze 4.0
 
-- Domů: nový vzhled podle Meridianu – rychloměr, hodiny, stav vozu a widgety bez rámečků se stínem
+- Domů: nový vzhled podle Meridianu – widgety bez rámečků se stínem
+- Rychloměr: pod rychlostí proužky spotřeby a dojezdu
+- Stav vozu: model auta, u dveří záře – zelená zavřeno, červená otevřeno
 - Lišta: vlastní horní lišta se stříbrnými tlačítky, s plochou tvoří jeden celek (stejné pozadí)
 - Rychlá volba: volné tlačítko šedé, kontakt barevné kolečko s písmenem jako v Androidu
 - Dok: jeden pruh s pěti tlačítky včetně nového Hlasového asistenta, okna se otevírají nad plochou
