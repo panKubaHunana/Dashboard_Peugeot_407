@@ -381,7 +381,10 @@ object DriveLog {
             }
         }
 
-        val sheets = listOf(drives, fuel, stat)
+        pack(out, listOf(drives, fuel, stat))
+    }
+
+    private fun pack(out: OutputStream, sheets: List<Sheet>) {
         ZipOutputStream(out).use { zip ->
             fun put(path: String, text: String) {
                 zip.putNextEntry(ZipEntry(path))
@@ -401,6 +404,30 @@ object DriveLog {
             put("xl/styles.xml", STYLES)
             sheets.forEachIndexed { i, sh -> put("xl/worksheets/sheet${i + 1}.xml", sh.xml()) }
         }
+    }
+
+    /**
+     * Jednoduchý sešit s jedním listem (např. servisní knížka): záhlaví + řádky; Number = číslo, ostatní text.
+     * Uloží do Stažených souborů/Dash407 a vrátí adresu pro sdílení. Volat mimo hlavní vlákno.
+     */
+    fun exportTable(context: Context, name: String, sheetName: String, widths: List<Int>, header: List<String>, rows: List<List<Any?>>): Uri {
+        val sh = Sheet(sheetName, widths)
+        sh.header(*header.toTypedArray())
+        for (r in rows) {
+            sh.begin()
+            for (v in r) if (v is Number) sh.num(v.toDouble(), 3) else sh.text(v?.toString())
+            sh.end()
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.MIME_TYPE, XLSX_MIME)
+            put(MediaStore.Downloads.RELATIVE_PATH, "Download/Dash407")
+        }
+        val resolver = context.contentResolver
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: throw IllegalStateException("Do Stažených souborů nejde zapisovat")
+        resolver.openOutputStream(uri)?.use { pack(it, listOf(sh)) } ?: throw IllegalStateException("Soubor nejde otevřít")
+        return uri
     }
 
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")

@@ -71,6 +71,7 @@ object Engine {
 
     /** Volat po [Trip.init]: zaregistruje sledování obrazovky a hned vyhodnotí stav. */
     fun init(context: Context) {
+        Alerts.init(context)
         synchronized(this) {
             if (!registered) {
                 registered = true
@@ -185,5 +186,6 @@ object Engine {
             _state.value = EngineState(running, source, since)
         }
         Trip.onEngine(running, since)
+        Alerts.onEngine(running)
     }
 }

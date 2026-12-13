@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -157,24 +158,22 @@ private fun Skin(
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(if (look == 4) 18.dp else 20.dp)
-    var m = modifier.fillMaxSize()
+    // 4.0: bez rámečků, místo nich stín (lehký 3D efekt); rám zůstává jen chromu (D) a karbonu (B).
+    var m = modifier.fillMaxSize().shadow(12.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
     m = when (look) {
         1 -> m.clip(shape)
             .background(fill ?: Brush.verticalGradient(listOf(Color(0xC7222A34), Color(0xD112171E))))
-            .border(1.dp, Color.White.copy(alpha = 0.09f), shape)
         2 -> m.clip(shape)
             .background(fill ?: Brush.linearGradient(listOf(Color(0xFF17181B), Color(0xFF0C0D0F))))
             .drawBehind { carbonWeave() }
             .border(1.dp, Color(0xFF2A2B2F), shape)
         3 -> m.clip(shape).background(fill ?: Brush.verticalGradient(listOf(Color(0xFF0C0D0F), Color(0xFF0C0D0F))))
-            .border(1.dp, Color(0xFF17191C), shape)
         4 -> m.clip(shape)
             .background(fill ?: Brush.radialGradient(listOf(Color(0xFF24272B), Color(0xFF121416))))
             .border(4.dp, Brush.verticalGradient(*chromeStops), shape)
         else -> m.clip(shape)
             .background(fill ?: Brush.linearGradient(listOf(Color(0x24FFFFFF), Color(0x0AFFFFFF))))
             .drawBehind { if (fill == null) auroraGlow() }
-            .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
     }
     if (onClick != null) m = m.clickable { onClick() }
     Box(m) {
@@ -355,10 +354,10 @@ private fun WxIcon(kind: Wx, size: Float, mono: Color? = null, modifier: Modifie
 // RYCHLOMĚR
 // =============================================================================================
 
-private data class SpeedData(val speed: Int?, val limit: Int?, val rpm: Int?)
+internal data class SpeedData(val speed: Int?, val limit: Int?, val rpm: Int?)
 
 @Composable
-private fun rememberSpeedData(): SpeedData {
+internal fun rememberSpeedData(): SpeedData {
     DisposableEffect(Unit) {
         SpeedLimit.acquire()
         onDispose { SpeedLimit.release() }

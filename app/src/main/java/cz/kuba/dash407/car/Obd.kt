@@ -52,6 +52,11 @@ data class ObdLive(
     val loadPct: Int? = null,
     val throttlePct: Int? = null,
     val volts: Double? = null,
+    /** 4.0: venkovní teplota (PID 46), průtok vzduchu g/s (10), tlak v railu bar (23), atmosférický tlak kPa (33). */
+    val ambientC: Int? = null,
+    val mafGs: Double? = null,
+    val railBar: Int? = null,
+    val baroKpa: Int? = null,
     val updatedAt: Long = 0L
 )
 
@@ -249,7 +254,10 @@ object Obd {
                 } else {
                     _live.value = _live.value.copy(status = "Čtu data z auta")
                 }
+                // Protokol: u CAN (ISO 15765, čísla 6–9) má odpověď režimu 03 navíc bajt s počtem kódů.
+                can = clean(port.ask("ATDPN", 1500)).trimStart('A').firstOrNull()?.let { it in '6'..'9' } ?: false
                 var silent = 0
+                var round = 0
                 while (isActive) {
                     var l = _live.value
                     val rpmNow = pid(port, "010C", 2)?.let { (it[0] * 256 + it[1]) / 4 }
@@ -263,6 +271,7 @@ object Obd {
                         mapKpa = pid(port, "010B", 1)?.get(0) ?: l.mapKpa,
                         loadPct = pid(port, "0104", 1)?.let { it[0] * 100 / 255 } ?: l.loadPct,
                         throttlePct = pid(port, "0111", 1)?.let { it[0] * 100 / 255 } ?: l.throttlePct,
+                        mafGs = pid(port, "0110", 2)?.let { (it[0] * 256 + it[1]) / 100.0 } ?: l.mafGs,
                         volts = l.volts,
                         updatedAt = System.currentTimeMillis()
                     )
@@ -272,7 +281,22 @@ object Obd {
                     if (clean(rv).isEmpty()) silent++ else { silent = 0; retries = 0 }
                     if (silent >= SILENT_ROUNDS) throw java.io.IOException("adaptér neodpovídá")
                     l = l.copy(volts = parseVolts(rv) ?: l.volts)
+                    // Pomalé hodnoty jen každé páté kolo (adaptér ELM327 je pomalý).
+                    if (round % 5 == 0) {
+                        l = l.copy(
+                            ambientC = pid(port, "0146", 1)?.let { it[0] - 40 } ?: l.ambientC,
+                            railBar = pid(port, "0123", 2)?.let { (it[0] * 256 + it[1]) * 10 / 100 } ?: l.railBar,
+                            baroKpa = pid(port, "0133", 1)?.get(0) ?: l.baroKpa
+                        )
+                    }
+                    round++
                     _live.value = l.copy(status = "Čtu data z auta")
+                    ObdHistory.add(_live.value)
+                    // Diagnostika na požádání (widget Chybové kódy, Kontrola vozu, automaticky po nastartování).
+                    when (diagRequest.getAndSet(null)) {
+                        "read" -> readDiagnostics(port)
+                        "clear" -> { val ok = clean(port.ask("04", 5000)).replace(" ", "").contains("44"); Dtc.cleared(ok); if (ok) readDiagnostics(port) }
+                    }
                     delay(cfg.intervalMs.toLong())
                 }
             } catch (e: SecurityException) {
@@ -307,6 +331,26 @@ object Obd {
     private fun fail(message: String) {
         log(message)
         _live.value = ObdLive(status = message)
+    }
+
+    @Volatile private var can = false
+    private val diagRequest = java.util.concurrent.atomic.AtomicReference<String?>(null)
+
+    /** Požádá o načtení ("read") nebo vymazání ("clear") chybových kódů; provede se v dalším kole čtení. */
+    fun requestDiag(what: String): Boolean {
+        if (!_live.value.connected) return false
+        diagRequest.set(what)
+        Dtc.busy(what)
+        return true
+    }
+
+    /** Režim 03 (uložené kódy) a režim 01 PID 01 (kontrolka a monitory emisí). */
+    private fun readDiagnostics(port: Port) {
+        val raw = port.ask("03", 6000)
+        val codes = Dtc.parseMode03(raw, can)
+        val mon = pid(port, "0101", 4)
+        log("03 → ${clean(raw)}")
+        Dtc.result(codes, mon)
     }
 
     private fun clean(s: String) = s.replace("\r", " ").replace("\n", " ").replace(">", "").trim().replace(Regex("\\s+"), " ")

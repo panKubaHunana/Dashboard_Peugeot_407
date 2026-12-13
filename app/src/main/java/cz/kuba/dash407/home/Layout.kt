@@ -72,7 +72,7 @@ object LayoutStore {
     /** Plocha nahoře jednorázově jako Navigace podle Meridianu – okno s aplikací Mapy.com (3.3). */
     private const val NAV_FLAG = "layout_nav_v33"
     /** Domů jednorázově podle Meridianu 6.0 – rychlá volba 4×, styly A, dok 4 ikon (4.0). */
-    private const val HOME40_FLAG = "layout_home_v40"
+    private const val HOME40_FLAG = "layout_home_v40b"
     /** Rozložení už je ve čtverečkové mřížce 16 × 32. */
     private const val SQUARE_FLAG = "layout_grid_16x32"
     private const val KEY = "layout_v1"
@@ -198,16 +198,34 @@ object LayoutStore {
     /** 4.0: plocha Domů podle Meridianu. Původní widgety zůstanou v nabídce a na ostatních plochách. */
     private fun migrateHome40() {
         if (Prefs.shared().getBoolean(HOME40_FLAG, false)) return
-        val home = defaults().first { it.slot == Slot.CENTER }
-        _pages.value = _pages.value.map { if (it.slot == Slot.CENTER) it.copy(cells = home.cells) else it }
+        // Domů a Diagnostika (dole) dostanou rozložení verze 4.0.
+        val d = defaults()
+        val home = d.first { it.slot == Slot.CENTER }
+        val down = d.first { it.slot == Slot.DOWN }
+        _pages.value = _pages.value.map {
+            when (it.slot) {
+                Slot.CENTER -> it.copy(cells = home.cells)
+                Slot.DOWN -> it.copy(name = down.name, cells = down.cells)
+                else -> it
+            }
+        }
         save()
         Prefs.shared().edit().putBoolean(HOME40_FLAG, true).apply()
     }
 
     private fun migrateHome() {
         if (Prefs.shared().getBoolean(HOME_FLAG, false)) return
-        val home = defaults().first { it.slot == Slot.CENTER }
-        _pages.value = _pages.value.map { if (it.slot == Slot.CENTER) it.copy(cells = home.cells) else it }
+        // Domů a Diagnostika (dole) dostanou rozložení verze 4.0.
+        val d = defaults()
+        val home = d.first { it.slot == Slot.CENTER }
+        val down = d.first { it.slot == Slot.DOWN }
+        _pages.value = _pages.value.map {
+            when (it.slot) {
+                Slot.CENTER -> it.copy(cells = home.cells)
+                Slot.DOWN -> it.copy(name = down.name, cells = down.cells)
+                else -> it
+            }
+        }
         save()
         Prefs.shared().edit().putBoolean(HOME_FLAG, true).apply()
     }
@@ -304,16 +322,17 @@ object LayoutStore {
     // Rozložení všech ploch podle Kubových obrázků ze sandboxu (15. 11. 2026), mřížka 24 × 21.
     fun defaults(): List<Page> = listOf(
         Page(
-            // 4.0 podle Meridianu: vlevo rychlá volba 4×, uprostřed rychloměr a hodiny, vpravo stav vozu, dole dok.
+            // 4.0 podle Meridianu a Kubových připomínek (13. 12.): rychlá volba 3 × 12, rychloměr, hodiny,
+            // stav vozu, rychlá navigace, spotřeba | dojezd, venkovní teplota a dok s pěti tlačítky.
             Slot.CENTER, "Domů", true, listOf(
-                f(WidgetType.PHONE_DIAL4, 0, 0, 4, 16),
-                f(WidgetType.SPEED_GAUGE, 4, 0, 11, 10, look = 1),
-                f(WidgetType.CLOCK, 4, 10, 11, 6, look = 1),
-                f(WidgetType.DOORS, 15, 0, 9, 16, look = 1),
-                f(WidgetType.DOCK_PHONE, 2, 16, 5, 5),
-                f(WidgetType.DOCK_MUSIC, 7, 16, 5, 5),
-                f(WidgetType.DOCK_NAV, 12, 16, 5, 5),
-                f(WidgetType.DOCK_WEATHER, 17, 16, 5, 5)
+                f(WidgetType.PHONE_DIAL4, 0, 0, 3, 12),
+                f(WidgetType.SPEED_GAUGE, 3, 0, 12, 7, look = 1),
+                f(WidgetType.CLOCK, 3, 7, 12, 5, look = 1),
+                f(WidgetType.DOORS, 15, 0, 9, 12, look = 1),
+                f(WidgetType.QUICK_NAV, 0, 12, 18, 5),
+                f(WidgetType.ECON, 18, 12, 6, 2),
+                f(WidgetType.M_AMBIENT, 18, 14, 6, 3),
+                f(WidgetType.DOCK_BAR, 1, 18, 21, 3)
             )
         ),
         Page(
@@ -339,12 +358,17 @@ object LayoutStore {
             )
         ),
         Page(
-            Slot.DOWN, "Jízda", true, listOf(
-                f(WidgetType.PERF, 0, 0, 24, 5),
-                f(WidgetType.GPS, 0, 5, 12, 7),
-                f(WidgetType.VOLTAGE, 12, 5, 12, 7),
-                f(WidgetType.DOORS, 0, 12, 12, 9),
-                f(WidgetType.TRIP_COMPUTER, 12, 12, 12, 9)
+            // 4.0: plocha Diagnostika (dřív Jízda) – kontrola vozu, monitory, chybové kódy a hodnoty z OBD.
+            Slot.DOWN, "Diagnostika", true, listOf(
+                f(WidgetType.CAR_CHECK, 0, 0, 9, 12),
+                f(WidgetType.MONITORS, 9, 0, 15, 5),
+                f(WidgetType.DTC, 9, 5, 15, 7),
+                f(WidgetType.M_RPM, 0, 12, 8, 6),
+                f(WidgetType.M_COOLANT, 8, 12, 8, 6),
+                f(WidgetType.M_BATTERY, 16, 12, 8, 6),
+                f(WidgetType.M_BOOST, 0, 18, 8, 3),
+                f(WidgetType.M_RAIL, 8, 18, 8, 3),
+                f(WidgetType.M_MAF, 16, 18, 8, 3)
             )
         )
     )

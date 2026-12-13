@@ -125,6 +125,25 @@ object MapyWindow {
         }
     }
 
+    /**
+     * 4.0: Rychlá navigace – Mapy.com spustí navigaci na adresu (nebo hledání, např. „čerpací stanice“)
+     * v plovoucím okně nad plochou; bez podpory oken na celou obrazovku.
+     */
+    fun navigate(context: Context, query: String) {
+        val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("google.navigation:q=" + android.net.Uri.encode(query)))
+            .setPackage(Mapy.APP).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        on.value = true
+        try {
+            if (supported(context)) context.startActivity(intent, options(defaultBounds(context)).toBundle())
+            else context.startActivity(intent)
+            status.value = null
+        } catch (e: Exception) {
+            on.value = false
+            status.value = "Aplikace Mapy.com není v rádiu nainstalovaná"
+            android.widget.Toast.makeText(context, "Aplikace Mapy.com není v rádiu nainstalovaná", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     /** Výchozí plovoucí okno nad plochou (pod horní lištou, nad spodní lištou rádia), v pixelech. */
     fun defaultBounds(context: Context): Rect {
         val dm = context.resources.displayMetrics

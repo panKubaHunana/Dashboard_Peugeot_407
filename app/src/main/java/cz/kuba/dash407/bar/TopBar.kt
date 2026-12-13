@@ -233,49 +233,33 @@ object TopBar {
 }
 
 /**
- * Lišta kreslená ručně (768 × 160 px): pozadí z kartáčovaného kovu a šest kulatých tlačítek
- * s barevným svítícím prstencem (fialová, šedá, růžová, růžová, tyrkysová, modrá).
+ * Lišta kreslená ručně (768 × 160 px): tmavý panel a šest stejně rozmístěných kulatých tlačítek
+ * se stříbrným prstencem a bílou ikonou (připomínky 13. 12. 2026). Nastavení = ozubené kolo.
  */
 @SuppressLint("ViewConstructor")
 class TopBarView(private val svc: TopBarService) : View(svc) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private var pressed = -1
     private var downAt = 0L
-    private val metal: Bitmap? = try { BitmapFactory.decodeResource(resources, R.drawable.brushed_metal) } catch (e: Throwable) { null }
-    private val rings = intArrayOf(0xFFA86BFF.toInt(), 0xFFAAB2BC.toInt(), 0xFFFF3D6E.toInt(), 0xFFFF3D6E.toInt(), 0xFF21D1B0.toInt(), 0xFF3D8BFF.toInt())
-    private val r = 48f
+    private val r = 43f
 
-    init { setLayerType(LAYER_TYPE_SOFTWARE, null) } // software kvůli záři (setShadowLayer)
+    init { setLayerType(LAYER_TYPE_SOFTWARE, null) } // software kvůli stínům (setShadowLayer)
 
-    /** Středy tlačítek: 4 vlevo, 2 vpravo jako na Kubově obrázku. */
+    /** Středy tlačítek: rovnoměrně přes celou šířku. */
     private fun centers(w: Float): FloatArray {
-        val step = 120f
-        val left = 70f
-        return floatArrayOf(left, left + step, left + 2 * step, left + 3 * step, w - 70f - step, w - 70f)
+        val left = 30f + r
+        val step = (w - 2 * left) / 5f
+        return FloatArray(6) { left + it * step }
     }
 
     private fun drawBg(c: Canvas, w: Float, h: Float) {
         p.style = Paint.Style.FILL
-        c.drawColor(Color.rgb(0x0B, 0x0E, 0x12))
-        val panel = RectF(10f, 0f, w - 10f, h - 8f)
+        c.drawColor(Color.rgb(0x07, 0x09, 0x0D))
+        val panel = RectF(0f, 0f, w, h - 8f)
         val path = Path().apply { addRoundRect(panel, floatArrayOf(0f, 0f, 0f, 0f, 30f, 30f, 30f, 30f), Path.Direction.CW) }
-        c.save()
-        c.clipPath(path)
-        val m = metal
-        if (m != null) {
-            // Horní část tapety přes celou šířku panelu.
-            val srcH = (m.width * panel.height() / panel.width()).toInt().coerceAtMost(m.height)
-            c.drawBitmap(m, Rect(0, 0, m.width, srcH), panel, p)
-        } else {
-            p.shader = LinearGradient(0f, 0f, 0f, h, Color.rgb(0x3A, 0x42, 0x4C), Color.rgb(0x1A, 0x1F, 0x25), Shader.TileMode.CLAMP)
-            c.drawRect(panel, p); p.shader = null
-        }
-        // Ztmavení dolů a lesk nahoře.
-        p.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(Color.argb(40, 255, 255, 255), Color.argb(30, 0, 0, 0), Color.argb(120, 0, 0, 0)), floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
-        c.drawRect(panel, p); p.shader = null
-        c.restore()
-        // Jemný světlý lem panelu.
-        p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f; p.color = Color.argb(60, 255, 255, 255)
+        p.shader = LinearGradient(0f, 0f, 0f, h, Color.rgb(0x1C, 0x23, 0x31), Color.rgb(0x0B, 0x0F, 0x17), Shader.TileMode.CLAMP)
+        c.drawPath(path, p); p.shader = null
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f; p.color = Color.argb(28, 255, 255, 255)
         c.drawPath(path, p)
         p.style = Paint.Style.FILL
     }
@@ -285,25 +269,49 @@ class TopBarView(private val svc: TopBarService) : View(svc) {
         drawBg(c, w, h)
         centers(w).forEachIndexed { i, x ->
             val on = pressed == i
-            val col = rings[i]
+            val s = if (on) 0.94f else 1f
+            val rr = r * s
             // stín pod tlačítkem
             p.style = Paint.Style.FILL
-            p.setShadowLayer(14f, 0f, 7f, Color.argb(200, 0, 0, 0))
-            p.color = Color.rgb(0x0C, 0x0F, 0x13)
-            c.drawCircle(x, cy, r + 4f, p); p.clearShadowLayer()
-            // barevný prstenec se září
-            p.style = Paint.Style.STROKE; p.strokeWidth = 5f; p.color = col
-            p.setShadowLayer(if (on) 22f else 14f, 0f, 0f, (col and 0x00FFFFFF) or ((if (on) 230 else 160) shl 24))
-            c.drawCircle(x, cy, r - 2f, p); p.clearShadowLayer()
+            p.setShadowLayer(16f, 0f, 9f, Color.argb(210, 0, 0, 0))
+            p.color = Color.rgb(0x10, 0x12, 0x15)
+            c.drawCircle(x, cy, rr, p); p.clearShadowLayer()
+            // stříbrný prstenec (kartáčovaný kov dokola)
+            val silver = intArrayOf(0xFFF7F8FA.toInt(), 0xFF8B929B.toInt(), 0xFFE6E9ED.toInt(), 0xFF5F656D.toInt(), 0xFFEEF0F3.toInt(), 0xFF7C838C.toInt(), 0xFFF7F8FA.toInt())
+            p.shader = android.graphics.SweepGradient(x, cy, silver, null)
+            c.drawCircle(x, cy, rr, p); p.shader = null
             // tmavý lesklý střed
-            p.style = Paint.Style.FILL
-            p.shader = RadialGradient(x, cy - r * 0.35f, r, intArrayOf(if (on) Color.rgb(0x3A, 0x41, 0x4B) else Color.rgb(0x2A, 0x30, 0x38), Color.rgb(0x11, 0x15, 0x1A), Color.rgb(0x07, 0x09, 0x0C)), floatArrayOf(0f, .6f, 1f), Shader.TileMode.CLAMP)
-            c.drawCircle(x, cy, r - 6f, p); p.shader = null
-            // barevná ikona
-            p.style = Paint.Style.STROKE; p.strokeWidth = 3.6f; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
-            p.color = col; p.setShadowLayer(6f, 0f, 0f, (col and 0x00FFFFFF) or (150 shl 24))
-            c.drawPath(icon(i, x, cy), p); p.clearShadowLayer()
+            p.shader = RadialGradient(x, cy - rr * 0.4f, rr, intArrayOf(if (on) Color.rgb(0x40, 0x46, 0x4E) else Color.rgb(0x30, 0x35, 0x3C), Color.rgb(0x12, 0x14, 0x17), Color.rgb(0x0A, 0x0B, 0x0D)), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
+            c.drawCircle(x, cy, rr - 6.5f, p); p.shader = null
+            // bílá ikona
+            p.color = Color.WHITE
+            p.setShadowLayer(3f, 0f, 1f, Color.argb(200, 0, 0, 0))
+            if (i == 4) {
+                p.style = Paint.Style.FILL
+                c.drawPath(gear(x, cy), p)
+            } else {
+                p.style = Paint.Style.STROKE; p.strokeWidth = 3.4f; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
+                c.drawPath(icon(i, x, cy), p)
+            }
+            p.clearShadowLayer()
         }
+    }
+
+    /** Ozubené kolo: 8 zubů a otvor uprostřed. */
+    private fun gear(x: Float, cy: Float): Path {
+        val g = Path()
+        val teeth = 8
+        val ro = 17f; val ri = 13f
+        for (k in 0 until teeth * 4) {
+            val a = Math.toRadians(k * 360.0 / (teeth * 4) - 90.0 + 360.0 / (teeth * 8))
+            val rad = if (k % 4 == 0 || k % 4 == 1) ro else ri
+            val px = x + (Math.cos(a) * rad).toFloat(); val py = cy + (Math.sin(a) * rad).toFloat()
+            if (k == 0) g.moveTo(px, py) else g.lineTo(px, py)
+        }
+        g.close()
+        g.addCircle(x, cy, 5.5f, Path.Direction.CCW)
+        g.fillType = Path.FillType.EVEN_ODD
+        return g
     }
 
     private fun icon(i: Int, x: Float, cy: Float): Path {

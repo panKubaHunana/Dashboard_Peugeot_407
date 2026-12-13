@@ -479,10 +479,22 @@ fun EditBar(pages: List<Page>, undo: MutableList<Pair<Slot, List<Cell>>>) {
                 }
             }
             // 4.0: vzhled widgetu – Původní a styly A–E, klepnutím dokola.
-            BarButton(Icons.Filled.Palette, if (selected != null && WidgetType.of(selected.type)?.let { WidgetLooks.has(it) } == true) "Vzhled" else null) {
-                val type = selected?.let { WidgetType.of(it.type) }
+            val selType = selected?.let { WidgetType.of(it.type) }
+            BarButton(Icons.Filled.Palette, when {
+                selType == WidgetType.QUICK_NAV -> if (selected?.look == 1) "2 × 2" else "1 × 2"
+                selType != null && WidgetLooks.has(selType) -> "Vzhled"
+                else -> null
+            }) {
+                val type = selType
                 when {
                     selected == null || type == null -> toast(context, "Nejdřív klepni na widget")
+                    // Rychlá navigace: přepínání 1 × 2 (Domů, Práce) a 2 × 2 (+ dva vlastní cíle).
+                    type == WidgetType.QUICK_NAV -> {
+                        val next = if (selected.look == 1) 0 else 1
+                        undo.add(slot to page.cells)
+                        LayoutStore.setCells(slot, page.cells.map { if (it.id == selected.id) it.copy(look = next) else it })
+                        toast(context, if (next == 1) "Rychlá navigace: 4 cíle (2 × 2)" else "Rychlá navigace: Domů a Práce (1 × 2)")
+                    }
                     !WidgetLooks.has(type) -> toast(context, "Styly A–E má rychloměr, počasí, stav vozu, hodiny a palubní počítač")
                     else -> {
                         val next = (selected.look + 1) % WidgetLooks.COUNT

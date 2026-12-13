@@ -137,7 +137,7 @@ private val CloudPath by lazy { PathParser().parsePathString("M26 74h40a15 15 0 
 private val RoadPath by lazy { PathParser().parsePathString("M0 52c20-4 30 6 50 0s30-8 50-2").toPath() }
 
 /** Nakreslí ikonu doku do čtverce [side] (v pixelech) se středem [center]. */
-private fun DrawScope.dockIcon(kind: DockKind, side: Float, center: Offset) {
+internal fun DrawScope.dockIcon(kind: DockKind, side: Float, center: Offset) {
     translate(center.x - side / 2f, center.y - side / 2f) {
         scale(side / 100f, side / 100f, pivot = Offset.Zero) {
             when (kind) {
@@ -241,6 +241,14 @@ fun DockIconWidget(kind: DockKind, modifier: Modifier, preview: Boolean) {
 // Rychlá volba – 4 tlačítka (podle Meridianu: tmavý disk se zeleným svítícím prstencem)
 // ---------------------------------------------------------------------------------------------
 
+/** Barvy kontaktů jako v aplikaci Kontakty v Androidu (barva podle jména, vždy stejná). */
+private val ContactColors = listOf(
+    0xFFDB4437, 0xFFE91E63, 0xFF9C27B0, 0xFF673AB7, 0xFF3F51B5, 0xFF4285F4, 0xFF039BE5,
+    0xFF0097A7, 0xFF009688, 0xFF0F9D58, 0xFF689F38, 0xFFEF6C00, 0xFFFF5722, 0xFF757575
+).map { Color(it) }
+
+internal fun contactColor(name: String): Color = ContactColors[Math.floorMod(name.trim().lowercase().hashCode(), ContactColors.size)]
+
 /** Počet kontaktů ve widgetu Rychlá volba vlevo na Domů. */
 const val DIAL4_COUNT = 4
 
@@ -262,38 +270,39 @@ fun QuickDial4Widget(modifier: Modifier, preview: Boolean) {
             askCall.launch(Manifest.permission.CALL_PHONE)
         }
     }
-    BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    // 4.0 (připomínky 13. 12.): zadaný kontakt = barevné kolečko s písmenem jako v Kontaktech Androidu,
+    // volné tlačítko = šedé (vypnuté); bez popisků pod tlačítky.
+    val panelShape = RoundedCornerShape(22.dp)
+    BoxWithConstraints(
+        modifier.fillMaxSize().shadow(10.dp, panelShape, ambientColor = Color.Black, spotColor = Color.Black).clip(panelShape)
+            .background(Brush.verticalGradient(listOf(Color(0x14FFFFFF), Color(0x08FFFFFF)))),
+        contentAlignment = Alignment.Center
+    ) {
         val vertical = maxHeight >= maxWidth
-        val fullW = maxWidth
-        val label = 18.dp
         val cell = if (vertical) maxHeight / DIAL4_COUNT else maxWidth / DIAL4_COUNT
-        val disc = minOf(if (vertical) maxWidth * 0.86f else maxHeight - label - 6.dp, cell - label - 8.dp, 96.dp).coerceAtLeast(28.dp)
+        val disc = minOf(if (vertical) maxWidth * 0.8f else maxHeight * 0.8f, cell - 12.dp, 88.dp).coerceAtLeast(28.dp)
 
         @Composable
         fun Item(i: Int) {
             val c = slots.getOrNull(i)
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(
-                    Modifier.size(disc)
-                        .shadow(14.dp, CircleShape, ambientColor = PhoneGreen, spotColor = PhoneGreen)
-                        .clip(CircleShape)
-                        .background(Brush.radialGradient(listOf(Color(0xFF1D3A2C), Color(0xFF0C1712))))
-                        .border(3.dp, PhoneGreen.copy(alpha = if (c != null) 1f else 0.55f), CircleShape)
-                        .combinedClickable(
-                            enabled = !preview,
-                            onClick = { if (c != null) dial(c.number) else editing = i },
-                            onLongClick = { editing = i }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (c != null) Text(initials(c.name), color = Color(0xFFD9FFE9), fontSize = (disc.value * 0.34f).sp, fontWeight = FontWeight.SemiBold)
-                    else Icon(Icons.Filled.Add, "Nastavit rychlou volbu ${i + 1}", tint = PhoneGreen, modifier = Modifier.size(disc * 0.36f))
-                }
-                Text(
-                    c?.name ?: "Volné", color = if (c != null) Color(0xFFD6E3DB) else GlassMuted, fontSize = 13.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                    modifier = Modifier.width(if (vertical) fullW else cell)
+            val tile = if (c != null) contactColor(c.name) else Color(0xFF3A3F46)
+            Box(
+                Modifier.size(disc)
+                    .shadow(if (c != null) 10.dp else 4.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+                    .clip(CircleShape)
+                    .background(tile)
+                    .combinedClickable(
+                        enabled = !preview,
+                        onClick = { if (c != null) dial(c.number) else editing = i },
+                        onLongClick = { editing = i }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (c != null) Text(
+                    c.name.trim().firstOrNull()?.uppercase() ?: "?", color = Color.White,
+                    fontSize = (disc.value * 0.44f).sp, fontWeight = FontWeight.Normal
                 )
+                else Icon(Icons.Filled.Add, "Nastavit rychlou volbu ${i + 1}", tint = Color(0xFF7A828C), modifier = Modifier.size(disc * 0.36f))
             }
         }
         if (vertical) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally) {

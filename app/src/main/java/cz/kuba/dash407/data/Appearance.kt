@@ -12,7 +12,8 @@ data class Appearance(
     val cardAlpha: Float = 0.72f,
     val corner: Int = 22,
     val gap: Int = 8,
-    val border: Boolean = true,
+    /** 4.0 (připomínky 13. 12.): widgety bez rámečků, jen stín. */
+    val border: Boolean = false,
     val textScale: Float = 1f,
     val animations: Boolean = true,
     val titles: Boolean = true,
@@ -32,6 +33,7 @@ data class Appearance(
 object AppearanceStore {
     private const val KEY = "appearance_v1"
     private const val METAL_FLAG = "look_metal_v40"
+    private const val NOBORDER_FLAG = "look_noborder_v40"
     private val _state = MutableStateFlow(Appearance())
     val state: StateFlow<Appearance> = _state
     private var loaded = false
@@ -42,7 +44,7 @@ object AppearanceStore {
         val raw = try { Prefs.shared().getString(KEY, null) } catch (e: Exception) { null }
         if (raw == null) {
             // Nová instalace: výchozí vzhled už odpovídá verzi 4.0.
-            try { Prefs.shared().edit().putBoolean(METAL_FLAG, true).putBoolean("map_migrated_v22", true).apply() } catch (e: Exception) { }
+            try { Prefs.shared().edit().putBoolean(METAL_FLAG, true).putBoolean(NOBORDER_FLAG, true).putBoolean("map_migrated_v22", true).apply() } catch (e: Exception) { }
             return
         }
         try {
@@ -81,6 +83,11 @@ object AppearanceStore {
         if (!Prefs.shared().getBoolean(METAL_FLAG, false)) {
             Prefs.shared().edit().putBoolean(METAL_FLAG, true).apply()
             update { it.copy(background = 7) }
+        }
+        // Verze 4.0: jednorázově karty bez rámečků (Kubovo přání, v panelu Vzhled jde vrátit).
+        if (!Prefs.shared().getBoolean(NOBORDER_FLAG, false)) {
+            Prefs.shared().edit().putBoolean(NOBORDER_FLAG, true).apply()
+            update { it.copy(border = false) }
         }
     }
 

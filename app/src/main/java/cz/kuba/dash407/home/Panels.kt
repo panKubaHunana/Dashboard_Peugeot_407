@@ -377,7 +377,7 @@ private fun Section(text: String) {
 }
 
 @Composable
-private fun SliderRow(label: String, value: String, current: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+internal fun SliderRow(label: String, value: String, current: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
     Column {
         Row {
             Text(label, color = Palette.Text, fontSize = 16.sp, modifier = Modifier.weight(1f))

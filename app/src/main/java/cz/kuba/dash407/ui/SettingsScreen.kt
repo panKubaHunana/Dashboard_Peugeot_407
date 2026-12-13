@@ -73,10 +73,6 @@ fun SettingsScreen() {
     val demo by Prefs.demo.collectAsState()
     val gpsAllowed by Gps.allowed.collectAsState()
     val media by NowPlaying.state.collectAsState()
-    val mapyKey by Prefs.mapyKey.collectAsState()
-    val home by Prefs.homeAddress.collectAsState()
-    val work by Prefs.workAddress.collectAsState()
-    val split by Prefs.splitScreen.collectAsState()
     val hideTop by Prefs.hideTopBar.collectAsState()
     val hideBottom by Prefs.hideBottomBar.collectAsState()
     val drive by Prefs.driveService.collectAsState()
@@ -87,12 +83,7 @@ fun SettingsScreen() {
     val navVoice by Prefs.navVoice.collectAsState()
     val navHeading by Prefs.navHeadingUp.collectAsState()
     val pages by LayoutStore.pages.collectAsState()
-    var keyText by remember { mutableStateOf(mapyKey) }
-    var showMapy by remember { mutableStateOf(false) }
     var showGoogle by remember { mutableStateOf(false) }
-    var keyResult by remember { mutableStateOf<String?>(null) }
-    var homeText by remember { mutableStateOf(home) }
-    var workText by remember { mutableStateOf(work) }
     var confirmReset by remember { mutableStateOf(false) }
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         Gps.start(context)
@@ -103,6 +94,8 @@ fun SettingsScreen() {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        SettingsSections()
+
         SettingCard(
             stringResource(R.string.settings_home_title),
             stringResource(R.string.settings_home_text),
@@ -114,59 +107,10 @@ fun SettingsScreen() {
             "Otevřít zkratky"
         ) { UiBus.open(Panel.CARAPPS) }
 
-        SettingCard(
-            "OBD adaptér", "Bluetooth nebo Wi-Fi adaptér ELM327: otáčky, teplota motoru, tlak v sání a další data z řídicí jednotky.",
-            "Otevřít nastavení OBD"
-        ) { UiBus.open(Panel.OBD) }
-
-        SettingCard(
-            "Servisní knížka", "SPZ, VIN, motorizace, olej, filtry a brzdy s upozorněním na termín.",
-            "Otevřít servisní knížku"
-        ) { UiBus.open(Panel.SERVICE) }
-
-        Card("Mapy.com", "Mapa v rádiu, hledání míst a plánování trasy používají REST API Mapy.com. " +
-            "Bezplatný API klíč získáš na developer.mapy.com (Můj účet › API klíče). Klíč zůstává jen v rádiu. " +
-            "Hlasová navigace běží v aplikaci Mapy.com a klíč nepotřebuje.") {
-            OutlinedTextField(
-                value = keyText, onValueChange = { keyText = it.trim() }, singleLine = true,
-                label = { Text("API klíč") }, modifier = Modifier.fillMaxWidth(),
-                // Klíč je skrytý tečkami; okem se dá dočasně zobrazit.
-                visualTransformation = if (showMapy) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    IconButton(onClick = { showMapy = !showMapy }) {
-                        Icon(if (showMapy) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, if (showMapy) "Skrýt klíč" else "Zobrazit klíč")
-                    }
-                }
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
-                    Prefs.setMapyKey(keyText)
-                    Tiles.clear()
-                    keyResult = "Ověřuji…"
-                    scope.launch { keyResult = withContext(Dispatchers.IO) { Tiles.test(keyText) } }
-                }, shape = RoundedCornerShape(16.dp)) { Text("Uložit a ověřit", fontSize = 16.sp) }
-                OutlinedButton(onClick = { Mapy.openWeb(context, "https://developer.mapy.com/") }, shape = RoundedCornerShape(16.dp)) {
-                    Text("Získat klíč", fontSize = 16.sp)
-                }
-            }
-            keyResult?.let { Text(it, color = Palette.Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp)) }
-            Spacer(Modifier.height(8.dp))
-            SwitchLine("Otevírat Mapy.com v rozdělené obrazovce (zkušebně – jen pokud to jednotka umí)", split) { Prefs.setSplitScreen(it) }
-            if (!Mapy.isInstalled(context)) {
-                Text("Aplikace Mapy.com v rádiu není. Nainstaluj ji z Obchodu Play.", color = Palette.Amber, fontSize = 15.sp)
-            }
-        }
-
-        val autoFuel by cz.kuba.dash407.data.FuelStops.enabled.collectAsState()
-        Card("Automatické tankování", "Když auto stojí aspoň minutu u čerpací stanice (podle OpenStreetMap), Dash 407 nabídne zápis tankování s předvyplněným tachometrem. Okno zmizí při rozjezdu a ukáže se ještě jednou při další zastávce.") {
-            SwitchLine("Nabízet zápis tankování u pumpy", autoFuel) { cz.kuba.dash407.data.FuelStops.setEnabled(it) }
-        }
-
         val topBar by cz.kuba.dash407.bar.TopBar.wanted.collectAsState()
         val topBarErr by cz.kuba.dash407.bar.TopBar.error.collectAsState()
         val topBarRun by cz.kuba.dash407.bar.TopBarService.running.collectAsState()
-        Card("Horní lišta Dash 407", "Místo lišty rádia nahoře vlastní lišta se šesti tlačítky: Aplikace, Domů, předchozí a další skladba, Nastavení Androidu a Zpět. Lišta je vidět i nad ostatními aplikacemi, spodní lišta s klimatizací zůstává. Pojistka: podržením Domů na 3 s se lišta vypne.") {
+        Card("Horní lišta Dash 407 – stav a povolení", "Místo lišty rádia nahoře vlastní lišta se šesti tlačítky: Aplikace, Domů, předchozí a další skladba, Nastavení Androidu a Zpět. Lišta je vidět i nad ostatními aplikacemi, spodní lišta s klimatizací zůstává. Pojistka: podržením Domů na 3 s se lišta vypne.") {
             SwitchLine("Zapnout horní lištu Dash 407", topBar) { cz.kuba.dash407.bar.TopBar.setWanted(context, it) }
             val topBarDiag = remember(topBar, topBarRun, topBarErr) { cz.kuba.dash407.bar.TopBar.diagnostics(context) }
             Text(topBarDiag, color = Palette.Muted, fontSize = 13.sp)
@@ -299,18 +243,6 @@ fun SettingsScreen() {
             Text("Podklad přepneš ve Vzhledu (✦) › Mapa.", color = Palette.Text, fontSize = 15.sp)
         }
 
-        Card("Rychlé cíle", "Tlačítka Domů a Práce na widgetu Navigace. Stačí adresa, Mapy.com ji samy najdou.") {
-            OutlinedTextField(value = homeText, onValueChange = { homeText = it }, singleLine = true, label = { Text("Domů") }, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(6.dp))
-            OutlinedTextField(value = workText, onValueChange = { workText = it }, singleLine = true, label = { Text("Práce") }, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = {
-                Prefs.setHomeAddress(homeText.trim())
-                Prefs.setWorkAddress(workText.trim())
-                android.widget.Toast.makeText(context, "Cíle uloženy", android.widget.Toast.LENGTH_SHORT).show()
-            }, shape = RoundedCornerShape(16.dp)) { Text("Uložit cíle", fontSize = 16.sp) }
-        }
-
         Card("Hudba", "Widget Právě hraje má přednost u zvolené aplikace. Když nic nehraje, klepnutí otevře její aplikaci. Výchozí je YouTube Music.") {
             val musicApp by Prefs.musicApp.collectAsState()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -404,7 +336,7 @@ fun SettingsScreen() {
 }
 
 @Composable
-private fun Card(title: String, text: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun Card(title: String, text: String, content: @Composable ColumnScope.() -> Unit) {
     Surface(shape = RoundedCornerShape(24.dp), color = Palette.Tile, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp)) {
             Text(title, color = Palette.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
@@ -416,7 +348,7 @@ private fun Card(title: String, text: String, content: @Composable ColumnScope.(
 }
 
 @Composable
-private fun SwitchLine(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchLine(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Palette.Text, fontSize = 16.sp, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
