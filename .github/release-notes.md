@@ -1,3 +1,9 @@
+## Dash 407 – verze 4.2
+
+- Domů: klepnutí na rychloměr nebo stav vozu otevře rychlé nastavení
+
+Stáhni `Dash407-4.2.apk` (nabídne se samo).
+
 ## Dash 407 – verze 4.1
 
 - Navigace: pod oknem Mapy.com zbývající km, délka trasy, odpočet a čas příjezdu

@@ -299,6 +299,15 @@ private fun CellBox(
         ) {
             WidgetContent(type, cell, Modifier.fillMaxSize(), preview = editing)
         }
+        // 4.1: na Domů rychloměr a stav vozu na dotyk nereagují – klepnutí otevře rychlé nastavení jako volné místo.
+        if (!editing && page.slot == Slot.CENTER && (type == WidgetType.SPEED_GAUGE || type == WidgetType.DOORS)) {
+            Box(Modifier.matchParentSize().pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { UiBus.float = if (UiBus.float == FloatWin.QUICK) null else FloatWin.QUICK },
+                    onLongPress = { UiBus.float = null; UiBus.selected = null; UiBus.editing = true }
+                )
+            })
+        }
         if (editing) {
             val shape = RoundedCornerShape(look.corner)
             Box(
