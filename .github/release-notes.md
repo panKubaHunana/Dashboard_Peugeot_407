@@ -1,3 +1,13 @@
+## Dash 407 – verze 4.3
+
+- Rychloměr: rychlost vlevo bez km/h, pod ní Trip 1 a Trip 2 (vzdálenost, průměr) a okamžitá spotřeba
+- Navigace: malý vypínač nahoře, okno Mapy.com přes celou plochu, při příchodu na plochu se nic nespouští
+- Hovory: nahoře plovoucí panel s jménem, číslem a tlačítky Přijmout a Ukončit (odchozí, příchozí i probíhající)
+- Rychlá volba: zadaný kontakt zelená ikona se jménem nad ní, volné tlačítko jen obrys
+- Dok: nové lesklé ikony, poslední tlačítko otevře Google Gemini v plovoucím okně
+
+Stáhni `Dash407-4.3.apk` (nabídne se samo).
+
 ## Dash 407 – verze 4.2
 
 - Domů: klepnutí na rychloměr nebo stav vozu otevře rychlé nastavení

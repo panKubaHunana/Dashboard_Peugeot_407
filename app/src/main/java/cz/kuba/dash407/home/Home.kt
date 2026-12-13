@@ -90,6 +90,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import cz.kuba.dash407.car.CarRepo
+import cz.kuba.dash407.ui.CallBar
 import cz.kuba.dash407.ui.LocalLook
 import cz.kuba.dash407.ui.Palette
 import cz.kuba.dash407.ui.backgroundBrush
@@ -168,6 +169,7 @@ fun HomeRoot() {
         // Spodní lišta zmizela (místo pro widgety); její tlačítka jsou na ploše Menu. Zůstává jen lišta úprav.
         if (editing && slot != Slot.MENU) EditBar(pages, undo)
     }
+    CallBar()
     }
 
     when (UiBus.panel) {

@@ -138,7 +138,7 @@ fun SpeedPremium(modifier: Modifier, preview: Boolean) {
             .then(if (preview) Modifier else Modifier.clickable { UiBus.open(Panel.CAR) })
     ) {
         val w = maxWidth; val h = maxHeight
-        val fs = minOf(h.value * 0.5f, w.value * 0.34f, 150f)
+        val fs = minOf(h.value * (if (h >= 200.dp) 0.34f else 0.5f), w.value * 0.34f, 150f)
         if (!cz.kuba.dash407.ui.LocalBare.current) Canvas(Modifier.fillMaxSize()) {
             // jemná mřížka
             val step = size.width / 12f
@@ -156,14 +156,12 @@ fun SpeedPremium(modifier: Modifier, preview: Boolean) {
         }
         val txt = d.speed?.toString() ?: "–"
         val bars = h >= 200.dp
-        Column(Modifier.align(Alignment.CenterStart).offset(y = if (bars) -(h * 0.17f) else 0.dp).padding(start = w * 0.18f)) {
+        Column(Modifier.align(Alignment.CenterStart).offset(y = if (bars) -(h * 0.2f) else 0.dp).padding(start = w * 0.07f)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     txt, color = Color.White, fontSize = fs.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                     style = TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.White.copy(alpha = 0.45f), Offset.Zero, fs * 0.25f))
                 )
-                Spacer(Modifier.width((fs * 0.1f).dp))
-                Text("km/h", color = Color(0xFFC9D1DA), fontSize = (fs * 0.26f).sp, fontWeight = FontWeight.Light, modifier = Modifier.padding(bottom = (fs * 0.16f).dp))
             }
             Box(
                 Modifier.width((fs * 0.55f * txt.length).dp).height(maxOf(3f, fs * 0.04f).dp)
@@ -182,24 +180,33 @@ fun SpeedPremium(modifier: Modifier, preview: Boolean) {
             ) { Text(lim.toString(), color = Color(0xFF111111), fontSize = (sign * 0.4f).sp, fontWeight = FontWeight.Bold) }
         }
         if (bars) {
-            // Proužky Spotřeba | Dojezd dole (podle Meridianu). Stojící auto: „stojí“.
+            // 4.3: údaje Palubního počítače – Trip 1 a Trip 2 vedle sebe, okamžitá spotřeba dole.
             val fs2 = (h.value * 0.055f).coerceIn(11f, 17f)
-            val inst = car.instantL100
-            val range = car.rangeKm
+            val t1 = car.trip1
+            val t2 = car.trip2
             val standing = (d.speed ?: 0) == 0
+            val inst = car.instantL100?.let { decimal(it) + " l/100" } ?: "–"
+            val cap = Color(0xFFC9D1DA)
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = w * 0.08f, end = w * 0.08f, bottom = h * 0.08f),
-                verticalArrangement = Arrangement.spacedBy(h * 0.035f)
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = w * 0.08f, end = w * 0.08f, bottom = h * 0.07f),
+                verticalArrangement = Arrangement.spacedBy(h * 0.022f)
             ) {
-                SpeedBar(
-                    "SPOTŘEBA", if (standing) "stojí" else inst?.let { decimal(it) + " l/100" } ?: "–",
-                    if (standing || inst == null) 0f else (inst / 20f).coerceIn(0f, 1f),
-                    listOf(Color(0xFFFF5A4E), Color(0xFFFF9A7A)), fs2, h * 0.014f
-                )
-                SpeedBar(
-                    "DOJEZD", range?.let { "$it km" } ?: "–", range?.let { (it / 1000f).coerceIn(0f, 1f) } ?: 0f,
-                    listOf(Color(0xFFE9F7F5), Color(0xFF3FD0C9)), fs2, h * 0.014f
-                )
+                @Composable
+                fun Line(label: String, a: String, b: String, bold: Boolean = false) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                        Text(label, color = cap, fontSize = fs2.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (fs2 * 0.06f).sp, modifier = Modifier.weight(1.2f), maxLines = 1)
+                        Text(a, color = if (bold) Color(0xFF3FD0C9) else Color.White, fontSize = (fs2 * 1.15f).sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f), maxLines = 1)
+                        Text(b, color = if (bold) Color(0xFF7AA6FF) else Color.White, fontSize = (fs2 * 1.15f).sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f), maxLines = 1)
+                    }
+                }
+                Line("", "TRIP 1", "TRIP 2", bold = true)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.12f)))
+                Line("VZDÁLENOST", t1?.distanceKm?.let { "$it km" } ?: "–", t2?.distanceKm?.let { "$it km" } ?: "–")
+                Line("PRŮMĚR", t1?.avgL100?.let { decimal(it) + " l/100" } ?: "–", t2?.avgL100?.let { decimal(it) + " l/100" } ?: "–")
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    Text("OKAMŽITÁ", color = cap, fontSize = fs2.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (fs2 * 0.06f).sp, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(if (standing) "stojí" else inst, color = Color.White, fontSize = (fs2 * 1.15f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
             }
         }
     }
@@ -424,8 +431,7 @@ fun DockBarWidget(modifier: Modifier, preview: Boolean) {
         val side = minOf(maxHeight * 0.86f, maxWidth / 5f * 0.74f)
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             for (k in 0 until 5) {
-                val round = k == 0 || k == 1 || k == 4
-                val shape: Shape = if (round) CircleShape else RoundedCornerShape(side * 0.24f)
+                val shape: Shape = CircleShape
                 val open = when (k) {
                     0 -> UiBus.float == FloatWin.PHONE
                     1 -> UiBus.float == FloatWin.MUSIC
@@ -443,7 +449,7 @@ fun DockBarWidget(modifier: Modifier, preview: Boolean) {
                                 1 -> UiBus.float = if (open) null else FloatWin.MUSIC
                                 2 -> { UiBus.float = null; MapyWindow.on.value = true; MapyWindow.open(context, MapyWindow.defaultBounds(context)) }
                                 3 -> UiBus.float = if (open) null else FloatWin.WEATHER
-                                else -> { UiBus.float = null; startVoiceAssistant(context) }
+                                else -> { UiBus.float = null; openGemini(context) }
                             }
                         }, onLongClick = {
                             if (k == 2 && navOn) { MapyWindow.on.value = false; MapyWindow.hide(context); toast(context, "Navigace v okně vypnutá") }
@@ -451,20 +457,8 @@ fun DockBarWidget(modifier: Modifier, preview: Boolean) {
                 ) {
                     Canvas(Modifier.fillMaxSize()) {
                         val s = size.minDimension
-                        when (k) {
-                            0 -> dockIcon(DockKind.PHONE, s, center)
-                            1 -> dockIcon(DockKind.MUSIC, s, center)
-                            2 -> dockIcon(DockKind.NAV, s, center)
-                            3 -> dockIcon(DockKind.WEATHER, s, center)
-                            else -> micIcon(s, center)
-                        }
-                        // lesk nahoře a stín dole = lehký 3D efekt
-                        drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.33f), Color.Transparent), center = Offset(s / 2f, 0f), radius = s * 0.75f))
-                        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.28f)), startY = s * 0.6f, endY = s))
-                        if (open) {
-                            if (round) drawCircle(Color.White.copy(alpha = 0.85f), s / 2f - 2.dp.toPx(), style = Stroke(3.dp.toPx()))
-                            else drawRoundRect(Color.White.copy(alpha = 0.85f), Offset(2.dp.toPx(), 2.dp.toPx()), Size(size.width - 4.dp.toPx(), size.height - 4.dp.toPx()), CornerRadius(s * 0.22f), style = Stroke(3.dp.toPx()))
-                        }
+                        glossyDockButton(k, s, center)
+                        if (open) drawCircle(Color.White.copy(alpha = 0.9f), s / 2f - 1.5.dp.toPx(), style = Stroke(3.dp.toPx()))
                     }
                 }
             }
@@ -857,4 +851,86 @@ fun MonitorsWidget(modifier: Modifier, preview: Boolean) {
             }
         }
     }
+}
+
+
+/** 4.3: poslední tlačítko doku – Google Gemini v plovoucím okně; bez Gemini (nebo bez oken) hlasový asistent. */
+fun openGemini(context: Context) {
+    val bounds = MapyWindow.defaultBounds(context)
+    val tries = listOf("com.google.android.apps.bard", "com.google.android.googlequicksearchbox")
+    for (pkg in tries) {
+        if (context.packageManager.getLaunchIntentForPackage(pkg) != null && MapyWindow.openPackage(context, pkg, bounds)) return
+    }
+    startVoiceAssistant(context)
+}
+
+private val GlossColors = listOf(
+    listOf(Color(0xFF3FE04B), Color(0xFF16A82C), Color(0xFF063D0C)),
+    listOf(Color(0xFFE5393F), Color(0xFFB5141B), Color(0xFF2A0508)),
+    listOf(Color(0xFFF4C51C), Color(0xFFC59A10), Color(0xFF4A3604)),
+    listOf(Color(0xFFDC4A2C), Color(0xFF9E1E12), Color(0xFF2A0A06)),
+    listOf(Color(0xFF3B50F0), Color(0xFF1B2FC0), Color(0xFF080F3D))
+)
+
+/** Lesklé kulaté tlačítko doku: kovový rám, barevný přechod, lesk nahoře a bílá ikona (telefon, hudba, mapa, počasí, Gemini). */
+private fun DrawScope.glossyDockButton(k: Int, s: Float, c: Offset) {
+    val r = s / 2f
+    val cols = GlossColors[k]
+    drawCircle(Brush.linearGradient(listOf(Color(0xFFE2E2E2), Color(0xFF6E6E6E), Color(0xFFC4C4C4)), Offset.Zero, Offset(s, s)), r, c)
+    drawCircle(Color(0xFF3C3C3C), r * 0.93f, c)
+    val ri = r * 0.89f
+    drawCircle(Brush.verticalGradient(listOf(cols[0], cols[1], cols[2]), c.y - ri, c.y + ri), ri, c)
+    val white = Color.White
+    val u = ri
+    when (k) {
+        0 -> { // mobil
+            drawRoundRect(white, Offset(c.x - 0.34f * u, c.y - 0.62f * u), Size(0.68f * u, 1.24f * u), androidx.compose.ui.geometry.CornerRadius(0.1f * u), style = Stroke(0.07f * u))
+            drawRoundRect(white, Offset(c.x - 0.11f * u, c.y + 0.44f * u), Size(0.22f * u, 0.055f * u), androidx.compose.ui.geometry.CornerRadius(0.03f * u))
+        }
+        1 -> { // přehrávač
+            drawCircle(white, 0.68f * u, c)
+            drawCircle(cols[1], 0.52f * u, c, style = Stroke(0.05f * u))
+            val t = Path().apply { moveTo(c.x - 0.14f * u, c.y - 0.24f * u); lineTo(c.x + 0.27f * u, c.y); lineTo(c.x - 0.14f * u, c.y + 0.24f * u); close() }
+            drawPath(t, cols[1])
+        }
+        2 -> { // značka polohy
+            val hc = Offset(c.x, c.y - 0.2f * u)
+            drawCircle(white, 0.4f * u, hc)
+            drawPath(Path().apply { moveTo(c.x - 0.36f * u, hc.y + 0.18f * u); lineTo(c.x + 0.36f * u, hc.y + 0.18f * u); lineTo(c.x, c.y + 0.42f * u); close() }, white)
+            drawCircle(cols[1], 0.26f * u, hc, style = Stroke(0.05f * u))
+            drawCircle(cols[1], 0.12f * u, hc, style = Stroke(0.05f * u))
+            drawPath(Path().apply { moveTo(c.x - 0.5f * u, c.y + 0.66f * u); lineTo(c.x + 0.5f * u, c.y + 0.66f * u); lineTo(c.x + 0.3f * u, c.y + 0.44f * u); lineTo(c.x - 0.3f * u, c.y + 0.44f * u); close() }, white)
+        }
+        3 -> { // slunce, mrak a déšť
+            val sc = Offset(c.x - 0.25f * u, c.y - 0.25f * u)
+            drawCircle(white, 0.16f * u, sc)
+            for (i in 0 until 8) {
+                val a = Math.toRadians(i * 45.0)
+                val dx = Math.cos(a).toFloat(); val dy = Math.sin(a).toFloat()
+                drawLine(white, Offset(sc.x + dx * 0.24f * u, sc.y + dy * 0.24f * u), Offset(sc.x + dx * 0.34f * u, sc.y + dy * 0.34f * u), 0.045f * u, StrokeCap.Round)
+            }
+            drawCircle(white, 0.2f * u, Offset(c.x - 0.08f * u, c.y + 0.02f * u))
+            drawCircle(white, 0.27f * u, Offset(c.x + 0.14f * u, c.y - 0.08f * u))
+            drawCircle(white, 0.18f * u, Offset(c.x + 0.33f * u, c.y + 0.06f * u))
+            drawRoundRect(white, Offset(c.x - 0.1f * u, c.y + 0.02f * u), Size(0.43f * u, 0.22f * u), androidx.compose.ui.geometry.CornerRadius(0.08f * u))
+            for (dx in listOf(-0.08f, 0.1f, 0.28f)) drawLine(white, Offset(c.x + dx * u, c.y + 0.34f * u), Offset(c.x + (dx - 0.04f) * u, c.y + 0.5f * u), 0.05f * u, StrokeCap.Round)
+        }
+        else -> { // Gemini – čtyřcípá jiskra
+            val g = 0.07f * u
+            val p = Path().apply {
+                moveTo(c.x, c.y - 0.66f * u)
+                quadraticBezierTo(c.x + g, c.y - g, c.x + 0.66f * u, c.y)
+                quadraticBezierTo(c.x + g, c.y + g, c.x, c.y + 0.66f * u)
+                quadraticBezierTo(c.x - g, c.y + g, c.x - 0.66f * u, c.y)
+                quadraticBezierTo(c.x - g, c.y - g, c.x, c.y - 0.66f * u)
+                close()
+            }
+            drawPath(p, white)
+        }
+    }
+    // lesk
+    drawOval(
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.5f), Color.White.copy(alpha = 0.02f)), c.y - ri * 0.96f, c.y - ri * 0.1f),
+        Offset(c.x - ri * 0.74f, c.y - ri * 0.96f), Size(ri * 1.48f, ri * 0.86f)
+    )
 }
