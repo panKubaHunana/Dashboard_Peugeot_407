@@ -125,6 +125,51 @@ object MapyWindow {
         }
     }
 
+    /**
+     * 4.0: Rychlá navigace – Mapy.com spustí navigaci na adresu (nebo hledání, např. „čerpací stanice“)
+     * v plovoucím okně nad plochou; bez podpory oken na celou obrazovku.
+     */
+    fun navigate(context: Context, query: String) {
+        val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("google.navigation:q=" + android.net.Uri.encode(query)))
+            .setPackage(Mapy.APP).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        on.value = true
+        try {
+            if (supported(context)) context.startActivity(intent, options(defaultBounds(context)).toBundle())
+            else context.startActivity(intent)
+            status.value = null
+        } catch (e: Exception) {
+            on.value = false
+            status.value = "Aplikace Mapy.com není v rádiu nainstalovaná"
+            android.widget.Toast.makeText(context, "Aplikace Mapy.com není v rádiu nainstalovaná", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Výchozí plovoucí okno nad plochou (pod horní lištou, nad spodní lištou rádia), v pixelech. */
+    fun defaultBounds(context: Context): Rect {
+        val dm = context.resources.displayMetrics
+        val w = dm.widthPixels
+        val h = dm.heightPixels
+        val top = (h * 0.19f).toInt()
+        val bottom = (h * 0.82f).toInt()
+        return Rect((w * 0.04f).toInt(), top, w - (w * 0.04f).toInt(), bottom)
+    }
+
+    /**
+     * 4.0: libovolná aplikace v plovoucím okně (seznam Aplikace, horní lišta).
+     * Vrací false, když rádio okna neumí – pak se má aplikace spustit normálně.
+     */
+    fun openPackage(context: Context, pkg: String, bounds: Rect = defaultBounds(context)): Boolean {
+        if (!supported(context)) return false
+        val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            context.startActivity(intent, options(bounds).toBundle())
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     /** Schová okno Mapy.com: Dash 407 se vrátí dopředu přes celou obrazovku (Mapy.com běží dál). */
     fun hide(context: Context) {
         try {

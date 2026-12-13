@@ -1,3 +1,23 @@
+## Dash 407 – verze 4.0
+
+- Domů: nový vzhled podle Meridianu – widgety bez rámečků se stínem
+- Rychloměr: pod rychlostí proužky spotřeby a dojezdu
+- Stav vozu: model auta, u dveří záře – zelená zavřeno, červená otevřeno
+- Lišta: vlastní horní lišta se stříbrnými tlačítky, s plochou tvoří jeden celek (stejné pozadí)
+- Rychlá volba: volné tlačítko šedé, kontakt barevné kolečko s písmenem jako v Androidu
+- Dok: jeden pruh s pěti tlačítky včetně nového Hlasového asistenta, okna se otevírají nad plochou
+- Rychlé nastavení: klepnutím do volného místa na Domů – jas, den/noc a stav auta
+- Navigace: widget Rychlá navigace – Domů a Práce, volitelně další dva cíle, otevře Mapy.com v okně
+- Diagnostika: nová plocha – kontrola vozu, chybové kódy s databází a mazáním, stav autotestů
+- OBD: dlaždice turbo, rail, průtok vzduchu, venkovní teplota, akumulátor a další, pruh spotřeba a dojezd
+- Výstrahy: pípnutí při otevřených dveřích za jízdy, přehřátí motoru a nízkém napětí
+- Nastavení: přehledně ve skupinách Widgety, Chování, OBD, Diagnostika a Kniha jízd
+- Kniha jízd: export do vlastního soukromého repozitáře na GitHubu po nastartování
+- Servis: hlídání termínů servisu a STK, export servisní knížky do Excelu
+- Widgety: pět stylů A–E pro rychloměr, počasí, stav vozu, hodiny a palubní počítač (tlačítko Vzhled)
+
+Stáhni `Dash407-4.0.apk` (nabídne se samo).
+
 ## Dash 407 – verze 3.3
 
 - Navigace: nová plocha podle Meridianu – vypínač dole a okno nad plochou

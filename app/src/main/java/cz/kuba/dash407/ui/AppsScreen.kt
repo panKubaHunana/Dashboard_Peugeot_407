@@ -6,6 +6,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -60,6 +61,20 @@ fun AppsScreen(favoritesMode: Boolean = false) {
             placeholder = { Text("Hledat aplikaci") }, leadingIcon = { Icon(Icons.Filled.Search, null) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp)
         )
+        if (!favoritesMode) {
+            AppsRepo.floatingInit()
+            val floating by AppsRepo.floating.collectAsState()
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, top = 8.dp, end = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Otevírat v plovoucím okně nad plochou" + if (cz.kuba.dash407.nav.MapyWindow.supported(context)) "" else " (rádio okna zatím nemá zapnutá)",
+                    color = Palette.Text, fontSize = 15.sp, modifier = Modifier.weight(1f)
+                )
+                androidx.compose.material3.Switch(checked = floating, onCheckedChange = { AppsRepo.setFloating(it) })
+            }
+        }
         Text(
             if (favoritesMode) "Klepnutím aplikaci přidáš do doku nebo ji z něj odebereš (hvězdička)."
             else "Klepnutím aplikaci spustíš. Podržením ji přidáš do doku nebo z něj odebereš.",

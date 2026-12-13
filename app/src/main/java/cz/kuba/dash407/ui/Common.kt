@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -51,7 +52,8 @@ fun WidgetCard(
 ) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(look.corner)
-    var m = modifier.fillMaxSize().clip(shape).background(background ?: look.card, shape)
+    // 4.0: lehký 3D efekt – stín pod kartou místo rámečku.
+    var m = modifier.fillMaxSize().shadow(10.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape).background(background ?: look.card, shape)
     val border = look.border
     if (border != null) m = m.border(1.dp, border, shape)
     if (onClick != null) m = m.clickable { onClick() }

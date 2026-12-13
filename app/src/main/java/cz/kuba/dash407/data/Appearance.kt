@@ -7,11 +7,13 @@ import org.json.JSONObject
 /** Vzhled prostředí, který si uživatel nastaví v panelu Vzhled. */
 data class Appearance(
     val accent: Long = 0xFF4FC3F7,
-    val background: Int = 0,
+    /** 4.0: výchozí pozadí = kartáčovaný kov jako v Meridianu (index 7). */
+    val background: Int = 7,
     val cardAlpha: Float = 0.72f,
     val corner: Int = 22,
     val gap: Int = 8,
-    val border: Boolean = true,
+    /** 4.0 (připomínky 13. 12.): widgety bez rámečků, jen stín. */
+    val border: Boolean = false,
     val textScale: Float = 1f,
     val animations: Boolean = true,
     val titles: Boolean = true,
@@ -30,6 +32,8 @@ data class Appearance(
 
 object AppearanceStore {
     private const val KEY = "appearance_v1"
+    private const val METAL_FLAG = "look_metal_v40"
+    private const val NOBORDER_FLAG = "look_noborder_v40"
     private val _state = MutableStateFlow(Appearance())
     val state: StateFlow<Appearance> = _state
     private var loaded = false
@@ -37,7 +41,12 @@ object AppearanceStore {
     fun init() {
         if (loaded) return
         loaded = true
-        val raw = try { Prefs.shared().getString(KEY, null) } catch (e: Exception) { null } ?: return
+        val raw = try { Prefs.shared().getString(KEY, null) } catch (e: Exception) { null }
+        if (raw == null) {
+            // Nová instalace: výchozí vzhled už odpovídá verzi 4.0.
+            try { Prefs.shared().edit().putBoolean(METAL_FLAG, true).putBoolean(NOBORDER_FLAG, true).putBoolean("map_migrated_v22", true).apply() } catch (e: Exception) { }
+            return
+        }
         try {
             val o = JSONObject(raw)
             val d = Appearance()
@@ -69,6 +78,16 @@ object AppearanceStore {
         if (!Prefs.shared().getBoolean(flag, false)) {
             Prefs.shared().edit().putBoolean(flag, true).apply()
             if (_state.value.mapStyle in setOf("basic", "osm")) update { it.copy(mapStyle = "carto_voyager") }
+        }
+        // Verze 4.0: jednorázově pozadí kartáčovaný kov podle Meridianu (v panelu Vzhled jde vrátit).
+        if (!Prefs.shared().getBoolean(METAL_FLAG, false)) {
+            Prefs.shared().edit().putBoolean(METAL_FLAG, true).apply()
+            update { it.copy(background = 7) }
+        }
+        // Verze 4.0: jednorázově karty bez rámečků (Kubovo přání, v panelu Vzhled jde vrátit).
+        if (!Prefs.shared().getBoolean(NOBORDER_FLAG, false)) {
+            Prefs.shared().edit().putBoolean(NOBORDER_FLAG, true).apply()
+            update { it.copy(border = false) }
         }
     }
 

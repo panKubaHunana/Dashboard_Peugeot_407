@@ -100,7 +100,7 @@ fun ClockWidget(modifier: Modifier) {
     }
 }
 
-private fun weatherIcon(code: Int?, day: Boolean): ImageVector = when (code) {
+internal fun weatherIcon(code: Int?, day: Boolean): ImageVector = when (code) {
     0, 1 -> if (day) Icons.Filled.WbSunny else Icons.Filled.NightsStay
     2 -> Icons.Filled.WbCloudy
     3, 45, 48 -> Icons.Filled.Cloud
@@ -111,7 +111,7 @@ private fun weatherIcon(code: Int?, day: Boolean): ImageVector = when (code) {
 }
 
 /** Barva ikony počasí: slunce žluté, mraky šedé, déšť a sníh modré, bouřka oranžová. */
-private fun weatherTint(code: Int?, day: Boolean): Color = when (code) {
+internal fun weatherTint(code: Int?, day: Boolean): Color = when (code) {
     0, 1 -> if (day) Color(0xFFFFD60A) else Color(0xFFB0BEC5)
     2, 3, 45, 48, null -> Color(0xFFC9C3C4)
     95, 96, 99 -> Color(0xFFFFB300)

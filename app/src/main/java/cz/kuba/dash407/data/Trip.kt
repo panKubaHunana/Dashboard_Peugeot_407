@@ -259,7 +259,7 @@ object Trip {
         // S tachometrem z CAN boxu na obou koncích se ujeto ověří i podle něj (třeba při výpadku GPS v tunelu).
         val canKm = if (s.odoFromCan && canEnd != null && s.odoStart != null) (canEnd - s.odoStart).coerceAtLeast(0) else null
         val distance = max(s.distanceM, (canKm ?: 0) * 1000.0)
-        val keep = distance >= MIN_DRIVE_M && s.startLat != null && s.endLat != null
+        val keep = Opts.logAuto.value && distance >= Opts.logMinM.value.toDouble() && s.startLat != null && s.endLat != null
         if (keep) {
             DriveTracks.finish(s.startedAt)
             DriveLog.add(
