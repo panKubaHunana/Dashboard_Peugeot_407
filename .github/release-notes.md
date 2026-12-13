@@ -1,3 +1,9 @@
+## Dash 407 – verze 4.4
+
+- Diagnostika: plocha je nově Kniha vozu podle Meridianu – stav tachometru, dnešní jízdy, poslední tankování, příští servis a tlačítka Kniha jízd, Tankování a Servis (původní widgety diagnostiky zůstávají v nabídce)
+
+Stáhni `Dash407-4.4.apk` (nabídne se samo).
+
 ## Dash 407 – verze 4.3
 
 - Rychloměr: rychlost vlevo bez km/h, pod ní Trip 1 a Trip 2 (vzdálenost, průměr) a okamžitá spotřeba
