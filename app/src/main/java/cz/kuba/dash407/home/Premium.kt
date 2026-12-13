@@ -128,6 +128,7 @@ private fun PCaption(text: String, modifier: Modifier = Modifier, size: Float = 
 @Composable
 fun SpeedPremium(modifier: Modifier, preview: Boolean) {
     val d = rememberSpeedData()
+    val car by CarRepo.state.collectAsState()
     val zone = rememberSpeedColor(d.speed, Color(0xFFE8B931))
     val shape = RoundedCornerShape(LocalLook.current.corner)
     BoxWithConstraints(
@@ -152,7 +153,8 @@ fun SpeedPremium(modifier: Modifier, preview: Boolean) {
             drawPath(brp, c, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
         val txt = d.speed?.toString() ?: "–"
-        Column(Modifier.align(Alignment.CenterStart).padding(start = w * 0.18f)) {
+        val bars = h >= 200.dp
+        Column(Modifier.align(Alignment.CenterStart).offset(y = if (bars) -(h * 0.1f) else 0.dp).padding(start = w * 0.18f)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     txt, color = Color.White, fontSize = fs.sp, fontWeight = FontWeight.Bold, maxLines = 1,
@@ -176,6 +178,44 @@ fun SpeedPremium(modifier: Modifier, preview: Boolean) {
                     .border((sign * 0.11f).dp, Color(0xFFD3382F), CircleShape),
                 contentAlignment = Alignment.Center
             ) { Text(lim.toString(), color = Color(0xFF111111), fontSize = (sign * 0.4f).sp, fontWeight = FontWeight.Bold) }
+        }
+        if (bars) {
+            // Proužky Spotřeba | Dojezd dole (podle Meridianu). Stojící auto: „stojí“.
+            val fs2 = (h.value * 0.055f).coerceIn(11f, 17f)
+            val inst = car.instantL100
+            val range = car.rangeKm
+            val standing = (d.speed ?: 0) == 0
+            Row(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = w * 0.08f, end = w * 0.08f, bottom = h * 0.11f),
+                horizontalArrangement = Arrangement.spacedBy(w * 0.08f)
+            ) {
+                SpeedBar(
+                    "SPOTŘEBA", if (standing) "stojí" else inst?.let { decimal(it) + " l/100" } ?: "–",
+                    if (standing || inst == null) 0f else (inst / 20f).coerceIn(0f, 1f),
+                    listOf(Color(0xFFFF5A4E), Color(0xFFFF9A7A)), fs2, h * 0.014f
+                )
+                SpeedBar(
+                    "DOJEZD", range?.let { "$it km" } ?: "–", range?.let { (it / 1000f).coerceIn(0f, 1f) } ?: 0f,
+                    listOf(Color(0xFFE9F7F5), Color(0xFF3FD0C9)), fs2, h * 0.014f
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.SpeedBar(label: String, value: String, frac: Float, colors: List<Color>, fs: Float, bh: Dp) {
+    val barH = maxOf(bh, 4.dp)
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(barH)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            Text(label, color = Color(0xFFC9D1DA), fontSize = fs.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (fs * 0.06f).sp, modifier = Modifier.weight(1f), maxLines = 1)
+            Text(value, color = Color.White, fontSize = (fs * 1.15f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+        Box(Modifier.fillMaxWidth().height(barH).clip(RoundedCornerShape(barH)).background(Color.White.copy(alpha = 0.12f))) {
+            Box(
+                Modifier.fillMaxWidth(maxOf(frac, 0.03f)).fillMaxHeight()
+                    .clip(RoundedCornerShape(barH)).background(Brush.horizontalGradient(colors))
+            )
         }
     }
 }
