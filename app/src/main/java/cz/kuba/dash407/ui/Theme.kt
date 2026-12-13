@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
@@ -150,6 +151,33 @@ fun backgroundBrush(index: Int, accent: Color, light: Boolean = Palette.lightSta
     6 -> Brush.verticalGradient(listOf(Color(0xFF0E2A22), Color(0xFF06110E)))
     BG_METAL -> Brush.verticalGradient(listOf(Color(0xFF232A33), Color(0xFF0E1115)))
     else -> Brush.verticalGradient(listOf(lerp(Color(0xFF0E1726), accent, 0.06f), Color(0xFF070A10)))
+}
+
+/**
+ * Barvy pozadí pro kreslení mimo Compose (horní lišta Dash 407): stejné přechody jako [backgroundBrush].
+ * Druhá hodnota = šikmý přechod (Polární záře). U Kartáčovaného kovu kreslí lišta fotografii.
+ */
+fun backgroundColors(index: Int, accent: Long, light: Boolean): Pair<IntArray, Boolean> {
+    fun c(v: Long) = v.toInt()
+    val acc = Color(accent.toInt())
+    return if (light) when (index) {
+        1 -> intArrayOf(c(0xFFDCE8FA), c(0xFFEADCF7), c(0xFFF7DCE6), c(0xFFF2F4F8)) to true
+        2 -> intArrayOf(c(0xFFE9EBEE), c(0xFFD5D9DF)) to false
+        3 -> intArrayOf(c(0xFFFFFFFF), c(0xFFFFFFFF)) to false
+        4 -> intArrayOf(c(0xFFD8E8F8), c(0xFFC3D6EC)) to false
+        5 -> intArrayOf(c(0xFFF6DDE8), c(0xFFF8E4D4), c(0xFFF1F1F4)) to false
+        6 -> intArrayOf(c(0xFFD7EFE4), c(0xFFC4E0D3)) to false
+        else -> intArrayOf(lerp(Color(0xFFF4F7FB), acc, 0.08f).toArgb(), c(0xFFE6EBF2)) to false
+    } else when (index) {
+        1 -> intArrayOf(c(0xFF0B1D3A), c(0xFF1B0F33), c(0xFF2A0F1F), c(0xFF0A0E14)) to true
+        2 -> intArrayOf(c(0xFF1C1F24), c(0xFF0E1013)) to false
+        3 -> intArrayOf(c(0xFF000000), c(0xFF000000)) to false
+        4 -> intArrayOf(c(0xFF0A2540), c(0xFF050B18)) to false
+        5 -> intArrayOf(c(0xFF2B1530), c(0xFF3A1E12), c(0xFF0B0B10)) to false
+        6 -> intArrayOf(c(0xFF0E2A22), c(0xFF06110E)) to false
+        BG_METAL -> intArrayOf(c(0xFF232A33), c(0xFF0E1115)) to false
+        else -> intArrayOf(lerp(Color(0xFF0E1726), acc, 0.06f).toArgb(), c(0xFF070A10)) to false
+    }
 }
 
 /** Pozadí plochy: přechod, nebo u Kartáčovaného kovu fotografie (ve světlém motivu zesvětlená). */

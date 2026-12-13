@@ -28,6 +28,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import kotlinx.coroutines.launch
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 import cz.kuba.dash407.MainActivity
@@ -253,15 +254,52 @@ class TopBarView(private val svc: TopBarService) : View(svc) {
     }
 
     private fun drawBg(c: Canvas, w: Float, h: Float) {
+        // Pozadí lišty = pozadí aplikace (Vzhled › Pozadí, světlý/tmavý motiv), mění se spolu s ním.
+        val a = cz.kuba.dash407.data.AppearanceStore.state.value
+        val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val light = cz.kuba.dash407.ui.isLightTheme(a, night)
         p.style = Paint.Style.FILL
-        c.drawColor(Color.rgb(0x07, 0x09, 0x0D))
+        c.drawColor(if (light) Color.rgb(0xD5, 0xD9, 0xDF) else Color.rgb(0x07, 0x09, 0x0D))
         val panel = RectF(0f, 0f, w, h - 8f)
         val path = Path().apply { addRoundRect(panel, floatArrayOf(0f, 0f, 0f, 0f, 30f, 30f, 30f, 30f), Path.Direction.CW) }
-        p.shader = LinearGradient(0f, 0f, 0f, h, Color.rgb(0x1C, 0x23, 0x31), Color.rgb(0x0B, 0x0F, 0x17), Shader.TileMode.CLAMP)
-        c.drawPath(path, p); p.shader = null
-        p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f; p.color = Color.argb(28, 255, 255, 255)
+        c.save()
+        c.clipPath(path)
+        val m = if (a.background == cz.kuba.dash407.ui.BG_METAL) metal else null
+        if (m != null) {
+            // horní pruh fotografie přes celou šířku (jako na ploše)
+            val srcH = (m.width * panel.height() / panel.width()).toInt().coerceAtMost(m.height)
+            c.drawBitmap(m, Rect(0, 0, m.width, srcH), panel, p)
+            if (light) { p.color = Color.argb(140, 255, 255, 255); c.drawRect(panel, p) }
+        } else {
+            val (cols, diagonal) = cz.kuba.dash407.ui.backgroundColors(a.background, a.accent, light)
+            // šikmý přechod plochy (768 × 1024) – lišta je jeho horní pruh
+            p.shader = if (diagonal) LinearGradient(0f, 0f, 900f, 1400f, cols, null, Shader.TileMode.CLAMP)
+            else LinearGradient(0f, 0f, 0f, 1024f, cols, null, Shader.TileMode.CLAMP)
+            c.drawRect(panel, p); p.shader = null
+        }
+        // lehké ztmavení dolů, aby se lišta oddělila od plochy
+        p.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(Color.argb(20, 0, 0, 0), Color.argb(70, 0, 0, 0)), null, Shader.TileMode.CLAMP)
+        c.drawRect(panel, p); p.shader = null
+        c.restore()
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f; p.color = Color.argb(40, 255, 255, 255)
         c.drawPath(path, p)
         p.style = Paint.Style.FILL
+    }
+
+    private val metal: Bitmap? by lazy { try { BitmapFactory.decodeResource(resources, cz.kuba.dash407.R.drawable.brushed_metal) } catch (e: Throwable) { null } }
+    private var watch: kotlinx.coroutines.Job? = null
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // překreslit při změně pozadí nebo motivu
+        watch = kotlinx.coroutines.MainScope().launch {
+            cz.kuba.dash407.data.AppearanceStore.state.collect { invalidate() }
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        watch?.cancel(); watch = null
+        super.onDetachedFromWindow()
     }
 
     override fun onDraw(c: Canvas) {
