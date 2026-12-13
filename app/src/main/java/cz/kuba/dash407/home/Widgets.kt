@@ -32,6 +32,7 @@ enum class WidgetType(
     private val gridW: Int = 0,
     private val gridH: Int = 0
 ) {
+    BOOK_OVERVIEW("Kniha vozu", "Stav tachometru, dnešní jízdy, poslední tankování a příští servis; tlačítka otevřou knihu jízd, tankování a servis (jako v Meridianu)", Category.VEHICLE, 4, 12, 2, 4),
     MAPY_WINDOW("Navigace Mapy.com", "Vypínač a okno s plnohodnotnou aplikací Mapy.com nad plochou (jako v Meridianu)", Category.NAVIGATION, 4, 12, 2, 4),
     MAP("Mapa", "Mapa Mapy.com s polohou auta a naplánovanou trasou", Category.NAVIGATION, 4, 4, 2, 2),
     DIRECTIONS("Navigační pokyny", "Další manévr z Mapy.com, cíl a příjezd, rychlé cíle Domů a Práce", Category.NAVIGATION, 2, 3, 2, 2),
@@ -111,6 +112,7 @@ fun WidgetContent(type: WidgetType, cell: Cell?, modifier: Modifier = Modifier, 
     }
     when (type) {
         WidgetType.MAPY_WINDOW -> MapyWindowWidget(modifier, preview)
+        WidgetType.BOOK_OVERVIEW -> BookOverviewWidget(modifier, preview)
         WidgetType.MAP -> MapWidget(modifier, preview)
         WidgetType.DIRECTIONS -> DirectionsWidget(modifier, preview)
         WidgetType.SPEED_LIMIT -> SpeedLimitWidget(modifier, preview)

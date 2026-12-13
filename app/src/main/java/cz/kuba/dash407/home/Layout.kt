@@ -124,6 +124,7 @@ object LayoutStore {
             migrateAll213()
             migrateNav33()
             migrateHome40()
+            migrateBook44()
         } catch (e: Exception) {
             _pages.value = defaults()
         }
@@ -211,6 +212,15 @@ object LayoutStore {
         }
         save()
         Prefs.shared().edit().putBoolean(HOME40_FLAG, true).apply()
+    }
+
+    /** 4.4: plocha Diagnostika (dole) = Kniha vozu. */
+    private fun migrateBook44() {
+        if (Prefs.shared().getBoolean("layout_book_v44", false)) return
+        val down = defaults().first { it.slot == Slot.DOWN }
+        _pages.value = _pages.value.map { if (it.slot == Slot.DOWN) it.copy(cells = down.cells) else it }
+        save()
+        Prefs.shared().edit().putBoolean("layout_book_v44", true).apply()
     }
 
     private fun migrateHome() {
@@ -359,16 +369,10 @@ object LayoutStore {
         ),
         Page(
             // 4.0: plocha Diagnostika (dřív Jízda) – kontrola vozu, monitory, chybové kódy a hodnoty z OBD.
+            // 4.4: Kniha vozu podle Meridianu (stav tachometru, dnes, tankování, servis a tlačítka knih).
+            // Kontrola vozu, chybové kódy a OBD hodnoty zůstávají v nabídce widgetů.
             Slot.DOWN, "Diagnostika", true, listOf(
-                f(WidgetType.CAR_CHECK, 0, 0, 9, 12),
-                f(WidgetType.MONITORS, 9, 0, 15, 5),
-                f(WidgetType.DTC, 9, 5, 15, 7),
-                f(WidgetType.M_RPM, 0, 12, 8, 6),
-                f(WidgetType.M_COOLANT, 8, 12, 8, 6),
-                f(WidgetType.M_BATTERY, 16, 12, 8, 6),
-                f(WidgetType.M_BOOST, 0, 18, 8, 3),
-                f(WidgetType.M_RAIL, 8, 18, 8, 3),
-                f(WidgetType.M_MAF, 16, 18, 8, 3)
+                f(WidgetType.BOOK_OVERVIEW, 0, 0, 24, 21)
             )
         )
     )
