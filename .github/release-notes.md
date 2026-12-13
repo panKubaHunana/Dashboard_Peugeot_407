@@ -1,6 +1,7 @@
 ## Dash 407 – verze 4.2
 
 - Domů: klepnutí na rychloměr nebo stav vozu otevře rychlé nastavení
+- Domů: rychlá volba, rychloměr a stav vozu bez rámečku, přímo na pozadí
 
 Stáhni `Dash407-4.2.apk` (nabídne se samo).
 

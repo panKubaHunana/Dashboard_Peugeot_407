@@ -159,8 +159,9 @@ private fun Skin(
 ) {
     val shape = RoundedCornerShape(if (look == 4) 18.dp else 20.dp)
     // 4.0: bez rámečků, místo nich stín (lehký 3D efekt); rám zůstává jen chromu (D) a karbonu (B).
-    var m = modifier.fillMaxSize().shadow(12.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-    m = when (look) {
+    val bare = cz.kuba.dash407.ui.LocalBare.current
+    var m = modifier.fillMaxSize().then(if (bare) Modifier else Modifier.shadow(12.dp, shape, ambientColor = Color.Black, spotColor = Color.Black))
+    if (!bare) m = when (look) {
         1 -> m.clip(shape)
             .background(fill ?: Brush.verticalGradient(listOf(Color(0xC7222A34), Color(0xD112171E))))
         2 -> m.clip(shape)
@@ -177,7 +178,7 @@ private fun Skin(
     }
     if (onClick != null) m = m.clickable { onClick() }
     Box(m) {
-        if (look == 2) Box(Modifier.fillMaxHeight().width(4.dp).background(Brush.verticalGradient(listOf(CarbonRed, Color(0xFF8A0000)))))
+        if (look == 2 && !bare) Box(Modifier.fillMaxHeight().width(4.dp).background(Brush.verticalGradient(listOf(CarbonRed, Color(0xFF8A0000)))))
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val s = minOf(maxWidth.value / refW, maxHeight.value / refH).coerceAtLeast(0.2f)
             val base = LocalDensity.current

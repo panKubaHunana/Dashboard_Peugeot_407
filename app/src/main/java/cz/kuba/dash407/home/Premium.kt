@@ -107,6 +107,7 @@ private val DotBlue = Color(0xFF4C8DFF)
 @Composable
 fun Modifier.premium(shape: Shape? = null, top: Color = Color(0xE6202731), bottom: Color = Color(0xED0E1218)): Modifier {
     val s = shape ?: RoundedCornerShape(LocalLook.current.corner)
+    if (cz.kuba.dash407.ui.LocalBare.current) return this.fillMaxSize()
     return this.fillMaxSize()
         .shadow(14.dp, s, ambientColor = Color.Black, spotColor = Color.Black)
         .clip(s)
@@ -138,7 +139,7 @@ fun SpeedPremium(modifier: Modifier, preview: Boolean) {
     ) {
         val w = maxWidth; val h = maxHeight
         val fs = minOf(h.value * 0.5f, w.value * 0.34f, 150f)
-        Canvas(Modifier.fillMaxSize()) {
+        if (!cz.kuba.dash407.ui.LocalBare.current) Canvas(Modifier.fillMaxSize()) {
             // jemná mřížka
             val step = size.width / 12f
             var x = step

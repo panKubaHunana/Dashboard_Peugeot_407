@@ -273,8 +273,10 @@ fun QuickDial4Widget(modifier: Modifier, preview: Boolean) {
     // 4.0 (připomínky 13. 12.): zadaný kontakt = barevné kolečko s písmenem jako v Kontaktech Androidu,
     // volné tlačítko = šedé (vypnuté); bez popisků pod tlačítky.
     val panelShape = RoundedCornerShape(22.dp)
+    val bare = cz.kuba.dash407.ui.LocalBare.current
     BoxWithConstraints(
-        modifier.fillMaxSize().shadow(10.dp, panelShape, ambientColor = Color.Black, spotColor = Color.Black).clip(panelShape)
+        if (bare) modifier.fillMaxSize()
+        else modifier.fillMaxSize().shadow(10.dp, panelShape, ambientColor = Color.Black, spotColor = Color.Black).clip(panelShape)
             .background(Brush.verticalGradient(listOf(Color(0x14FFFFFF), Color(0x08FFFFFF)))),
         contentAlignment = Alignment.Center
     ) {

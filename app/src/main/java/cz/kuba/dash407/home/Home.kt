@@ -297,7 +297,11 @@ private fun CellBox(
         androidx.compose.runtime.CompositionLocalProvider(
             LocalDensity provides Density(base.density, base.fontScale * cell.scale)
         ) {
-            WidgetContent(type, cell, Modifier.fillMaxSize(), preview = editing)
+            // 4.2: na Domů rychlá volba, rychloměr a stav vozu bez rámečku (přímo na pozadí)
+            val bare = page.slot == Slot.CENTER && (type == WidgetType.PHONE_DIAL4 || type == WidgetType.SPEED_GAUGE || type == WidgetType.DOORS)
+            androidx.compose.runtime.CompositionLocalProvider(cz.kuba.dash407.ui.LocalBare provides bare) {
+                WidgetContent(type, cell, Modifier.fillMaxSize(), preview = editing)
+            }
         }
         // 4.1: na Domů rychloměr a stav vozu na dotyk nereagují – klepnutí otevře rychlé nastavení jako volné místo.
         if (!editing && page.slot == Slot.CENTER && (type == WidgetType.SPEED_GAUGE || type == WidgetType.DOORS)) {
