@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -355,6 +356,7 @@ fun FloatHost() {
                 FloatWin.MUSIC -> MusicWindow()
                 FloatWin.WEATHER -> WeatherWindow()
                 FloatWin.QUICK -> QuickWindow()
+                FloatWin.REPORT -> ReportWindow()
             }
         }
     }
@@ -805,5 +807,42 @@ private fun AutoHideBar(touched: Long) {
     }
     Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.08f))) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(progress.value).background(NavBlue))
+    }
+}
+
+
+// --- 4.7: Nahlásit problém ---
+
+@Composable
+private fun ReportWindow() {
+    val context = LocalContext.current
+    var text by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    val violet = Color(0xFFB48CFF)
+    FloatFrame("Nahlásit problém", "Popiš vlastními slovy, co se stalo. Stačí pár vět.", violet) {
+        if (result == "Odesláno") {
+            Text("Hlášení je odeslané. Děkujeme!", color = GlassText, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+            Text("Podíváme se na něj a opravíme to v nejbližší aktualizaci.", color = GlassMuted, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+            Spacer(Modifier.height(14.dp))
+            Row { WinButton("Zavřít") { UiBus.float = null } }
+        } else {
+            OutlinedTextField(
+                value = text, onValueChange = { text = it.take(1500); result = null },
+                label = { Text("Co nefunguje nebo co by mělo být jinak?") },
+                modifier = Modifier.fillMaxWidth().height(170.dp)
+            )
+            result?.let { Text(it, color = Palette.Amber, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp)) }
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                WinButton("Zrušit") { UiBus.float = null }
+                WinButton(if (busy) "Odesílám…" else "Odeslat") {
+                    if (busy) return@WinButton
+                    if (text.trim().length < 5) { result = "Napiš aspoň pár slov."; return@WinButton }
+                    busy = true
+                    cz.kuba.dash407.data.GitHubExport.report(text) { r -> busy = false; result = r }
+                }
+            }
+        }
     }
 }

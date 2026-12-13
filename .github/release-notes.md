@@ -1,3 +1,9 @@
+## Dash 407 – verze 4.7
+
+- Dok: nové tlačítko Nahlásit problém – okno, kam spolujezdec popíše, co nefunguje, a odešle to do soukromého repozitáře
+
+Stáhni `Dash407-4.7.apk` (nabídne se samo).
+
 ## Dash 407 – verze 4.6
 
 - Navigace: tlačítko Zapnout/Vypnout je vždy ve výchozím stavu „Vypnuto“, i po návratu na plochu

@@ -428,15 +428,16 @@ fun DockBarWidget(modifier: Modifier, preview: Boolean) {
     val context = LocalContext.current
     val navOn by MapyWindow.on
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val side = minOf(maxHeight * 0.86f, maxWidth / 5f * 0.74f)
+        val side = minOf(maxHeight * 0.86f, maxWidth / 6f * 0.74f)
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            for (k in 0 until 5) {
+            for (k in 0 until 6) {
                 val shape: Shape = CircleShape
                 val open = when (k) {
                     0 -> UiBus.float == FloatWin.PHONE
                     1 -> UiBus.float == FloatWin.MUSIC
                     2 -> navOn
                     3 -> UiBus.float == FloatWin.WEATHER
+                    5 -> UiBus.float == FloatWin.REPORT
                     else -> false
                 }
                 Box(
@@ -449,6 +450,7 @@ fun DockBarWidget(modifier: Modifier, preview: Boolean) {
                                 1 -> UiBus.float = if (open) null else FloatWin.MUSIC
                                 2 -> { UiBus.float = null; MapyWindow.on.value = true; MapyWindow.open(context, MapyWindow.defaultBounds(context)) }
                                 3 -> UiBus.float = if (open) null else FloatWin.WEATHER
+                                5 -> UiBus.float = if (open) null else FloatWin.REPORT
                                 else -> { UiBus.float = null; openGemini(context) }
                             }
                         }, onLongClick = {
@@ -869,7 +871,8 @@ private val GlossColors = listOf(
     listOf(Color(0xFFE5393F), Color(0xFFB5141B), Color(0xFF2A0508)),
     listOf(Color(0xFFF4C51C), Color(0xFFC59A10), Color(0xFF4A3604)),
     listOf(Color(0xFFDC4A2C), Color(0xFF9E1E12), Color(0xFF2A0A06)),
-    listOf(Color(0xFF3B50F0), Color(0xFF1B2FC0), Color(0xFF080F3D))
+    listOf(Color(0xFF3B50F0), Color(0xFF1B2FC0), Color(0xFF080F3D)),
+    listOf(Color(0xFFB07BFF), Color(0xFF7A3FD6), Color(0xFF260F4A))
 )
 
 /** Lesklé kulaté tlačítko doku: kovový rám, barevný přechod, lesk nahoře a bílá ikona (telefon, hudba, mapa, počasí, Gemini). */
@@ -914,6 +917,12 @@ private fun DrawScope.glossyDockButton(k: Int, s: Float, c: Offset) {
             drawCircle(white, 0.18f * u, Offset(c.x + 0.33f * u, c.y + 0.06f * u))
             drawRoundRect(white, Offset(c.x - 0.1f * u, c.y + 0.02f * u), Size(0.43f * u, 0.22f * u), androidx.compose.ui.geometry.CornerRadius(0.08f * u))
             for (dx in listOf(-0.08f, 0.1f, 0.28f)) drawLine(white, Offset(c.x + dx * u, c.y + 0.34f * u), Offset(c.x + (dx - 0.04f) * u, c.y + 0.5f * u), 0.05f * u, StrokeCap.Round)
+        }
+        5 -> { // Nahlásit problém – bublina s vykřičníkem
+            drawRoundRect(white, Offset(c.x - 0.5f * u, c.y - 0.46f * u), Size(1.0f * u, 0.78f * u), androidx.compose.ui.geometry.CornerRadius(0.16f * u))
+            drawPath(Path().apply { moveTo(c.x - 0.24f * u, c.y + 0.3f * u); lineTo(c.x - 0.36f * u, c.y + 0.58f * u); lineTo(c.x + 0.04f * u, c.y + 0.3f * u); close() }, white)
+            drawLine(cols[1], Offset(c.x, c.y - 0.3f * u), Offset(c.x, c.y + 0.04f * u), 0.09f * u, StrokeCap.Round)
+            drawCircle(cols[1], 0.055f * u, Offset(c.x, c.y + 0.19f * u))
         }
         else -> { // Gemini – čtyřcípá jiskra
             val g = 0.07f * u
