@@ -199,6 +199,7 @@ object QuickDial {
         val uri = Uri.parse("tel:" + Uri.encode(number))
         val action = if (direct && canCall(context)) Intent.ACTION_CALL else Intent.ACTION_DIAL
         try {
+            if (action == Intent.ACTION_CALL) CallState.dialed(_slots.value.firstOrNull { it?.number == number }?.name, number)
             context.startActivity(Intent(action, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) {
             Toast.makeText(context, "Rádio nemá aplikaci pro volání", Toast.LENGTH_LONG).show()

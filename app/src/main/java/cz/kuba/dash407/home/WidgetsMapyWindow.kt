@@ -73,7 +73,7 @@ fun MapyWindowWidget(modifier: Modifier, preview: Boolean) {
     val status by MapyWindow.status
     // Poloha okna na obrazovce v pixelech (kam se otevře Mapy.com).
     val bounds = remember { mutableStateOf<Rect?>(null) }
-    val inset = with(density) { 8.dp.toPx() }.roundToInt()
+    val inset = with(density) { 3.dp.toPx() }.roundToInt()
 
     fun open() {
         val b = bounds.value ?: return
@@ -98,11 +98,7 @@ fun MapyWindowWidget(modifier: Modifier, preview: Boolean) {
     }
 
     if (!preview) {
-        // Návrat na plochu Navigace se zapnutou navigací: okno se znovu ukáže.
-        LaunchedEffect(Unit) {
-            delay(450) // dokončení animace přechodu mezi plochami a změření okna
-            if (MapyWindow.on.value && MapyWindow.supported(context)) open()
-        }
+        // 4.3: příchod na plochu Navigace nic nespouští – Mapy.com se otevřou jen vypínačem (nebo klepnutím do okna).
         // Odchod na jinou plochu: okno se schová, Mapy.com běží dál na pozadí.
         DisposableEffect(Unit) {
             onDispose { if (MapyWindow.on.value) MapyWindow.hide(context) }
@@ -114,23 +110,38 @@ fun MapyWindowWidget(modifier: Modifier, preview: Boolean) {
 
     BoxWithConstraints(modifier.fillMaxSize().clip(RoundedCornerShape(look.corner)).background(look.card)) {
         val small = maxHeight < 420.dp
-        val btn = if (small) 64.dp else 104.dp
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            // Nadpis
-            Text("NAVIGACE", color = Palette.Text, fontSize = if (small) 18.sp else 26.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.sp)
-            Text(
-                "Mapy.com · " + if (on) "zapnuto" else "vypnuto",
-                color = Palette.Muted, fontSize = if (small) 12.sp else 15.sp
-            )
-            Spacer(Modifier.height(10.dp))
-            // Okno, do kterého se otevře Mapy.com
+        val btn = if (small) 40.dp else 46.dp
+        Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 6.dp)) {
+            // Záhlaví: nadpis vlevo a malý vypínač hned pod horní lištou vpravo
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("NAVIGACE", color = Palette.Text, fontSize = if (small) 16.sp else 20.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.sp)
+                    Text(
+                        "Mapy.com · " + if (on) "zapnuto" else "vypnuto",
+                        color = Palette.Muted, fontSize = if (small) 11.sp else 13.sp
+                    )
+                }
+                Box(
+                    Modifier
+                        .size(btn)
+                        .clip(CircleShape)
+                        .background(Brush.radialGradient(listOf(ring.copy(alpha = 0.18f), ring.copy(alpha = 0.03f))))
+                        .border(2.dp, ring, CircleShape)
+                        .clickable(enabled = !preview) { toggle() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.PowerSettingsNew, if (on) "Vypnout navigaci" else "Zapnout navigaci", Modifier.size(btn * 0.5f), tint = ring)
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            // Okno, do kterého se otevře Mapy.com – zabírá všechno zbylé místo
             Box(
                 Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .clip(RoundedCornerShape(30.dp))
+                    .clip(RoundedCornerShape(22.dp))
                     .background(Color(0xEB080C12))
-                    .border(BorderStroke(if (on) 2.dp else 1.dp, frame), RoundedCornerShape(30.dp))
+                    .border(BorderStroke(if (on) 2.dp else 1.dp, frame), RoundedCornerShape(22.dp))
                     .onGloballyPositioned { c ->
                         val p = c.positionInWindow()
                         val loc = IntArray(2)
@@ -158,7 +169,7 @@ fun MapyWindowWidget(modifier: Modifier, preview: Boolean) {
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        status ?: if (on) "Klepnutím okno znovu ukážeš" else "Zapni ji tlačítkem dole",
+                        status ?: if (on) "Klepnutím okno ukážeš" else "Zapni ji tlačítkem vpravo nahoře",
                         color = if (status != null) Palette.Amber else Palette.Muted,
                         fontSize = if (small) 12.sp else 15.sp, textAlign = TextAlign.Center
                     )
@@ -176,28 +187,9 @@ fun MapyWindowWidget(modifier: Modifier, preview: Boolean) {
                 }
             }
             if (on) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(6.dp))
                 NavTripStrip(small)
             }
-            Spacer(Modifier.height(if (small) 8.dp else 18.dp))
-            // Vypínač
-            Box(
-                Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .size(btn)
-                    .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(ring.copy(alpha = 0.18f), ring.copy(alpha = 0.03f))))
-                    .border(2.dp, ring, CircleShape)
-                    .clickable(enabled = !preview) { toggle() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.PowerSettingsNew, if (on) "Vypnout navigaci" else "Zapnout navigaci", Modifier.size(btn * 0.4f), tint = ring)
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                if (on) "ZAPNUTO" else "VYPNUTO",
-                Modifier.fillMaxWidth(), color = Palette.Muted, fontSize = 12.sp, letterSpacing = 1.6.sp, textAlign = TextAlign.Center
-            )
         }
     }
 }

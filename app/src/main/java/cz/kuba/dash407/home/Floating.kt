@@ -43,6 +43,8 @@ import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -282,29 +284,39 @@ fun QuickDial4Widget(modifier: Modifier, preview: Boolean) {
     ) {
         val vertical = maxHeight >= maxWidth
         val cell = if (vertical) maxHeight / DIAL4_COUNT else maxWidth / DIAL4_COUNT
-        val disc = minOf(if (vertical) maxWidth * 0.8f else maxHeight * 0.8f, cell - 12.dp, 88.dp).coerceAtLeast(28.dp)
+        val labelH = 22.dp
+        val disc = minOf(if (vertical) maxWidth * 0.8f else maxHeight * 0.8f, cell - 12.dp - labelH, 88.dp).coerceAtLeast(28.dp)
 
+        // 4.3: zadaný kontakt = plná zelená ikona sluchátka, volné tlačítko = obrys bez výplně;
+        // nad ikonou je jméno kontaktu (u volného „Nezadáno“).
         @Composable
         fun Item(i: Int) {
             val c = slots.getOrNull(i)
-            val tile = if (c != null) contactColor(c.name) else Color(0xFF3A3F46)
-            Box(
-                Modifier.size(disc)
-                    .shadow(if (c != null) 10.dp else 4.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
-                    .clip(CircleShape)
-                    .background(tile)
-                    .combinedClickable(
-                        enabled = !preview,
-                        onClick = { if (c != null) dial(c.number) else editing = i },
-                        onLongClick = { editing = i }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                if (c != null) Text(
-                    c.name.trim().firstOrNull()?.uppercase() ?: "?", color = Color.White,
-                    fontSize = (disc.value * 0.44f).sp, fontWeight = FontWeight.Normal
+            val green = Color(0xFF0C940C)
+            Column(Modifier.width(if (vertical) maxWidth else disc + 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    c?.name ?: "Nezadáno", color = if (c != null) Color.White else Color(0xFF7A828C),
+                    fontSize = (disc.value * 0.2f).coerceIn(11f, 17f).sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.height(labelH)
                 )
-                else Icon(Icons.Filled.Add, "Nastavit rychlou volbu ${i + 1}", tint = Color(0xFF7A828C), modifier = Modifier.size(disc * 0.36f))
+                Box(
+                    Modifier.size(disc)
+                        .shadow(if (c != null) 8.dp else 0.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+                        .clip(CircleShape)
+                        .background(if (c != null) green else Color(0x14FFFFFF))
+                        .then(if (c == null) Modifier.border((disc.value * 0.04f).coerceAtLeast(2f).dp, Color(0xFF6E7C73), CircleShape) else Modifier)
+                        .combinedClickable(
+                            enabled = !preview,
+                            onClick = { if (c != null) dial(c.number) else editing = i },
+                            onLongClick = { editing = i }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (c != null) Icon(Icons.Filled.Phone, c.name, tint = Color.White, modifier = Modifier.size(disc * 0.5f))
+                    else Icon(Icons.Outlined.Phone, "Nastavit rychlou volbu ${i + 1}", tint = Color(0xFF2E9A2E), modifier = Modifier.size(disc * 0.5f))
+                }
             }
         }
         if (vertical) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally) {

@@ -70,23 +70,27 @@ fun BoxScope.CallBar() {
         modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp, start = 12.dp, end = 12.dp)
     ) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(40.dp)).background(Color(0xF0122A1A))
-                .padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(50.dp)).background(Color(0xF5000000))
+                .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Filled.Phone, null, tint = Color(0xFF3DDC84), modifier = Modifier.size(30.dp))
-            Spacer(Modifier.width(14.dp))
+            val shown = call.name ?: call.number ?: "Hovor"
+            Box(Modifier.size(72.dp).clip(CircleShape).background(Color(0xFF3B4045)), contentAlignment = Alignment.Center) {
+                Text(shown.trim().take(1).uppercase().takeIf { it.firstOrNull()?.isLetter() == true } ?: "", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(
-                    call.name ?: call.number ?: "Hovor", color = Color.White, fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
+                Text(shown, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val status = when {
                     call.connectedAt != 0L -> formatCall((now - call.connectedAt).coerceAtLeast(0) / 1000)
                     call.incoming -> "Příchozí hovor"
                     else -> "Volám…  " + formatCall((now - call.startedAt).coerceAtLeast(0) / 1000)
                 }
-                Text(status, color = Color(0xFFB8F5CC), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                val num = if (call.name != null) call.number else null
+                Text(
+                    listOfNotNull(num, status).joinToString(" · "), color = Color(0xFF9AA0A6), fontSize = 19.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
             }
             // Zavřít lištu, když rádio konec hovoru nepozná (jen „Volám…“ bez spojení).
             if (call.connectedAt == 0L && !call.incoming) {
@@ -97,13 +101,22 @@ fun BoxScope.CallBar() {
                 Spacer(Modifier.width(6.dp))
             }
             Box(
-                Modifier.size(72.dp).clip(CircleShape).background(Color(0xFFE53935)).clickable {
+                Modifier.size(80.dp).clip(CircleShape).background(Color(0xFFEF5350)).clickable {
                     if (CallState.canManageCalls(context)) CallState.hangUp(context)
                     else askManage.launch(Manifest.permission.ANSWER_PHONE_CALLS)
                 },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.CallEnd, "Zavěsit", tint = Color.White, modifier = Modifier.size(40.dp))
+                Icon(Icons.Filled.CallEnd, "Ukončit hovor", tint = Color.White, modifier = Modifier.size(42.dp))
+            }
+            if (call.incoming && call.connectedAt == 0L) {
+                Spacer(Modifier.width(14.dp))
+                Box(
+                    Modifier.size(80.dp).clip(CircleShape).background(Color(0xFF4CBB6B)).clickable { CallState.answer(context) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.Phone, "Přijmout hovor", tint = Color.White, modifier = Modifier.size(42.dp))
+                }
             }
         }
     }
