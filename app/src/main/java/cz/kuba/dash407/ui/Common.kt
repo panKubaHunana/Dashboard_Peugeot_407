@@ -40,6 +40,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Karta widgetu: poloprůhledné pozadí, zaoblení, nadpis v barvě zvýraznění a volitelná akce vpravo. */
+/** 4.2: widget bez rámečku a karty (Domů: rychlá volba, rychloměr, stav vozu). */
+val LocalBare = androidx.compose.runtime.compositionLocalOf { false }
+
 @Composable
 fun WidgetCard(
     title: String?,
@@ -52,10 +55,12 @@ fun WidgetCard(
 ) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(look.corner)
-    // 4.0: lehký 3D efekt – stín pod kartou místo rámečku.
-    var m = modifier.fillMaxSize().shadow(10.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape).background(background ?: look.card, shape)
+    // 4.0: lehký 3D efekt – stín pod kartou místo rámečku. 4.2: „bez rámečku“ = bez karty (obsah přímo na pozadí).
+    val bare = LocalBare.current
+    var m = if (bare) modifier.fillMaxSize()
+    else modifier.fillMaxSize().shadow(10.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape).background(background ?: look.card, shape)
     val border = look.border
-    if (border != null) m = m.border(1.dp, border, shape)
+    if (border != null && !bare) m = m.border(1.dp, border, shape)
     if (onClick != null) m = m.clickable { onClick() }
     Column(m.padding(padding)) {
         if (look.titles && (title != null || action != null)) {
