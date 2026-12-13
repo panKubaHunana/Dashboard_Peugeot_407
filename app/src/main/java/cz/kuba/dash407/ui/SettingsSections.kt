@@ -129,6 +129,24 @@ private fun BehaviourGroup() {
         SwitchLine("Zvukové výstrahy (dveře za jízdy, přehřátí, nízké napětí, nový chybový kód)", sound) { Opts.soundAlerts.set(it) }
         Text("Bez zvuku se výstraha ukáže jen jako krátké hlášení na obrazovce.", color = Palette.Muted, fontSize = 13.sp)
     }
+    val autoStart by Opts.autoStart.flow.collectAsState()
+    Card("Spuštění po zapnutí rádia", "Dash 407 se otevře sám po startu rádia i po probuzení displeje. Android 10 to dovolí jen s povoleným „Zobrazit přes jiné aplikace“. Pokud se Dash stejně neotevře, rádio ho nejspíš přebíjí vlastním spouštěčem – pak pomůže nastavení autostartu v továrním menu rádia.") {
+        SwitchLine("Otevřít Dash 407 po zapnutí rádia", autoStart) { Opts.autoStart.set(it) }
+        val overlay = cz.kuba.dash407.data.AutoStart.canDrawOverlays(context)
+        Text(
+            "Zobrazit přes jiné aplikace: " + if (overlay) "povoleno" else "NEpovoleno",
+            color = if (overlay) Palette.Good else Palette.Amber, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp)
+        )
+        Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                try {
+                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + context.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (e: Exception) { toast(context, "Nastavení se nepodařilo otevřít") }
+            }, shape = RoundedCornerShape(16.dp)) { Text("Povolit zobrazení přes jiné aplikace", fontSize = 16.sp) }
+        }
+        val last = cz.kuba.dash407.data.AutoStart.last()
+        Text("Poslední automatické spuštění: " + last.ifBlank { "zatím žádné" }, color = Palette.Muted, fontSize = 13.sp)
+    }
     Card("Úvodní animace", "Lev Peugeot po zapnutí rádia. Styl animace vybereš v panelu Vzhled.") {
         SwitchLine("Přehrát po spuštění", a.intro) { v -> AppearanceStore.update { it.copy(intro = v) } }
         SliderRow("Délka úvodní animace", "${"%.1f".format(a.introSeconds)} s", a.introSeconds, 2f..8f) { v ->

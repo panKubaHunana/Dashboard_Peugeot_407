@@ -1,3 +1,9 @@
+## Dash 407 – verze 4.5
+
+- Start: Dash 407 se po zapnutí rádia otevře sám (po restartu i po probuzení displeje), zapíná se v Nastavení › Chování aplikace
+
+Stáhni `Dash407-4.5.apk` (nabídne se samo).
+
 ## Dash 407 – verze 4.4
 
 - Diagnostika: plocha je nově Kniha vozu podle Meridianu – stav tachometru, dnešní jízdy, poslední tankování, příští servis a tlačítka Kniha jízd, Tankování a Servis (původní widgety diagnostiky zůstávají v nabídce)
