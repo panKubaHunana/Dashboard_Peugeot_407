@@ -29,6 +29,8 @@ object Opts {
         fun set(v: String) { f.value = v; try { Prefs.shared().edit().putString(key, v).apply() } catch (e: Exception) { } }
     }
 
+    /** 4.5: po zapnutí rádia (start systému, probuzení displeje) otevřít Dash 407. */
+    val autoStart = Bool("opt_autostart", true)
     /** Pípnutí při otevřených dveřích za jízdy, přehřátí, nízkém napětí a novém chybovém kódu. */
     val soundAlerts = Bool("opt_sound_alerts", true)
     /** 10 s po nastartování načíst chybové kódy a monitory. */

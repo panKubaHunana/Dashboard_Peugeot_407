@@ -49,9 +49,17 @@ import kotlinx.coroutines.flow.StateFlow
  */
 class TopBarService : AccessibilityService() {
     private var bar: TopBarView? = null
+    private val wake = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) { cz.kuba.dash407.data.AutoStart.launch(context, "probuzení") }
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        // 4.5: systém tuto službu spouští po startu rádia – hned otevřeme Dash a po každém rozsvícení displeje taky.
+        try {
+            registerReceiver(wake, android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) })
+        } catch (e: Exception) { }
+        cz.kuba.dash407.data.AutoStart.launch(this, "služba")
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val v = TopBarView(this)
         val lp = WindowManager.LayoutParams(
@@ -77,6 +85,7 @@ class TopBarService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onDestroy() {
+        try { unregisterReceiver(wake) } catch (e: Exception) { }
         bar?.let { v -> try { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) } catch (e: Exception) { } }
         bar = null
         running.value = false
