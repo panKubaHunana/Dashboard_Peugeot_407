@@ -30,6 +30,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -90,6 +92,7 @@ fun MapyWindowWidget(modifier: Modifier, preview: Boolean) {
         } else {
             MapyWindow.on.value = false
             MapyWindow.status.value = null
+            cz.kuba.dash407.nav.NavTrip.stop()
             MapyWindow.hide(context)
         }
     }
@@ -172,6 +175,10 @@ fun MapyWindowWidget(modifier: Modifier, preview: Boolean) {
                     }
                 }
             }
+            if (on) {
+                Spacer(Modifier.height(10.dp))
+                NavTripStrip(small)
+            }
             Spacer(Modifier.height(if (small) 8.dp else 18.dp))
             // Vypínač
             Box(
@@ -190,6 +197,52 @@ fun MapyWindowWidget(modifier: Modifier, preview: Boolean) {
             Text(
                 if (on) "ZAPNUTO" else "VYPNUTO",
                 Modifier.fillMaxWidth(), color = Palette.Muted, fontSize = 12.sp, letterSpacing = 1.6.sp, textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+/** 4.1: pruh pod oknem Mapy.com – zbývá, celá trasa, odpočet a čas příjezdu. Klepnutí ukáže zdroj a text oznámení. */
+@Composable
+private fun NavTripStrip(small: Boolean) {
+    val info by cz.kuba.dash407.nav.NavTrip.info.collectAsState()
+    val notice by cz.kuba.dash407.nav.NavNotice.state.collectAsState()
+    var raw by remember { mutableStateOf(false) }
+    fun km(m: Double?) = when {
+        m == null -> "–"
+        m < 1000 -> "${(m / 10).roundToInt() * 10} m"
+        m < 100_000 -> String.format(java.util.Locale("cs"), "%.1f km", m / 1000)
+        else -> "${(m / 1000).roundToInt()} km"
+    }
+    fun dur(s: Int?) = when {
+        s == null -> "–"
+        s < 3600 -> "${(s + 59) / 60} min"
+        else -> "${s / 3600} h ${(s % 3600) / 60} min"
+    }
+    val vs = if (small) 18.sp else 24.sp
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Palette.Text.copy(alpha = 0.06f))
+            .clickable { raw = !raw }.padding(horizontal = 12.dp, vertical = if (small) 8.dp else 12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth()) {
+            @Composable
+            fun androidx.compose.foundation.layout.RowScope.Cell(label: String, value: String, color: Color = Palette.Text) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(label, color = Palette.Muted, fontSize = 12.sp, letterSpacing = 1.2.sp, maxLines = 1)
+                    Text(value, color = color, fontSize = vs, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+            Cell("ZBÝVÁ", km(info.remainingM), NavBlue)
+            Cell("TRASA", km(info.totalM))
+            Cell("ZA", dur(info.remainingS))
+            Cell("PŘÍJEZD", info.arrival?.let { String.format("%d:%02d", it.hour, it.minute) } ?: "–", OnGreen)
+        }
+        if (raw) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Zdroj: " + (info.source ?: "zatím žádný (spusť navigaci z Rychlé navigace)") +
+                    "\nOznámení Mapy.com: " + (notice?.let { listOfNotNull(it.title, it.text, it.sub).joinToString(" · ") } ?: "žádné"),
+                color = Palette.Muted, fontSize = 12.sp
             )
         }
     }

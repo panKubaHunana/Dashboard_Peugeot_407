@@ -1,3 +1,9 @@
+## Dash 407 – verze 4.1
+
+- Navigace: pod oknem Mapy.com zbývající km, délka trasy, odpočet a čas příjezdu
+
+Stáhni `Dash407-4.1.apk` (nabídne se samo).
+
 ## Dash 407 – verze 4.0
 
 - Domů: nový vzhled podle Meridianu – widgety bez rámečků se stínem
