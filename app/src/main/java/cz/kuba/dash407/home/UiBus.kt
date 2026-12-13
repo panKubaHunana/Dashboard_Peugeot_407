@@ -8,7 +8,7 @@ import androidx.compose.runtime.setValue
 enum class Panel { APPS, SETTINGS, FUEL, CAR, APPEARANCE, DESTINATION, PICKER, PAGES, OBD, SERVICE, CARAPPS, LOGBOOK }
 
 /** 4.0: plovoucí okna nad plochou Domů (dok dole a rychlé nastavení). */
-enum class FloatWin { PHONE, MUSIC, WEATHER, QUICK }
+enum class FloatWin { PHONE, MUSIC, WEATHER, QUICK, REPORT }
 
 /** Společný stav uživatelského rozhraní, aby ho widgety mohly ovládat. */
 object UiBus {

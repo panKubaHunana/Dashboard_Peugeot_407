@@ -48,6 +48,35 @@ object GitHubExport {
         }
     }
 
+    /**
+     * 4.7: hlášení problému z doku (píše ho třeba spolujezdec) – nový Issue v tom samém SOUKROMÉM repozitáři
+     * s popiskem „hlášení“. Do veřejného repozitáře Dash 407 se nikdy neposílá.
+     */
+    fun report(text: String, done: (String) -> Unit) {
+        scope.launch {
+            val r = sendReport(text)
+            kotlinx.coroutines.withContext(Dispatchers.Main) { done(r) }
+        }
+    }
+
+    private fun sendReport(text: String): String {
+        val repo = Opts.ghRepo.value.trim().removePrefix("https://github.com/").trim('/')
+        val token = Opts.ghToken.value.trim()
+        if (!repo.contains('/') || token.isEmpty()) return "Chybí repozitář nebo token (Nastavení › Kniha jízd)"
+        return try {
+            val info = call("GET", "https://api.github.com/repos/$repo", token, null)
+            if (info.first == 401 || info.first == 403) return "Token neplatí nebo nemá přístup"
+            if (info.first == 404) return "Repozitář nenalezen"
+            if (info.first == 200 && !JSONObject(info.second).optBoolean("private", false)) return "Repozitář není soukromý – hlášení zrušeno"
+            val title = "Hlášení: " + text.trim().lineSequence().first().take(70)
+            val body = text.trim() + "\n\n---\nVerze Dash 407: ${cz.kuba.dash407.BuildConfig.VERSION_NAME}\nOdesláno z rádia: ${java.text.SimpleDateFormat("d. M. yyyy H:mm", java.util.Locale("cs")).format(java.util.Date())}"
+            val r = call("POST", "https://api.github.com/repos/$repo/issues", token, JSONObject().put("title", title).put("body", body).put("labels", org.json.JSONArray().put("hlášení")).toString())
+            if (r.first == 201) "Odesláno" else "GitHub odmítl hlášení (HTTP ${r.first}) – token potřebuje oprávnění Issues: Read and write"
+        } catch (e: Exception) {
+            "Bez internetu (${e.javaClass.simpleName})"
+        }
+    }
+
     private fun periodic(context: Context) {
         val every = Opts.exportEvery.value
         if (every == "off") return
