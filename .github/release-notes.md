@@ -1,3 +1,11 @@
+## Dash 407 – verze 4.7.1
+
+- Přepracované sledování Bluetooth hovorů: už nepoužívá odhad podle zvukového režimu ani simulaci tlačítek sluchátek.
+- Lišta hovoru nad plochami DASH; přijmout a ukončit pouze při dostupnosti akce z telefonního oznámení.
+- Tlačítko Telefon pro přechod do aplikace rádia, pokud stav či ovládání hovoru nelze potvrdit.
+- Oprava životního cyklu žádosti o oprávnění v plovoucí rychlé volbě. Kontakty, design widgetu a dosavadní vytáčení zůstávají.
+- V Nastavení › Telefon a kontakty vyber skutečnou aplikaci Bluetooth telefonu. Ověř odchozí, odmítnutý a příchozí hovor na stojícím vozidle. Přímé ovládání závisí na firmwaru.
+
 ## Dash 407 – verze 4.7
 
 - Dok: nové tlačítko Nahlásit problém – okno, kam spolujezdec popíše, co nefunguje, a odešle to do soukromého repozitáře

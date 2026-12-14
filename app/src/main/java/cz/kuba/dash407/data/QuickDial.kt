@@ -195,14 +195,44 @@ object QuickDial {
         return false
     }
 
+    /** Open only the configured phone app or the resolved handler, never generic Contacts. */
+    fun openPhone(context: Context, preferred: String?): Boolean {
+        for (pkg in listOfNotNull(phoneApp().takeIf { it.isNotBlank() }, preferred).distinct()) {
+            if (pkg == context.packageName || pkg == "android") continue
+            try {
+                val launch = context.packageManager.getLaunchIntentForPackage(pkg) ?: continue
+                context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return true
+            } catch (e: Exception) {
+                android.util.Log.w("Dash407Call", "Native phone open failed: ${e.javaClass.simpleName}")
+            }
+        }
+        return false
+    }
+
     fun call(context: Context, number: String, direct: Boolean) {
+        if (!CallState.canDial()) {
+            Toast.makeText(context, "Nejdřív ukonči předchozí hovor v telefonu nebo skryj nepotvrzenou lištu", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (number.isBlank()) return
         val uri = Uri.parse("tel:" + Uri.encode(number))
         val action = if (direct && canCall(context)) Intent.ACTION_CALL else Intent.ACTION_DIAL
+        val intent = Intent(action, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // Keep the existing, working system call route. Do not select a SIM or issue a second call.
+        val handler = try {
+            context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        } catch (e: Exception) { null }
         try {
-            if (action == Intent.ACTION_CALL) CallState.dialed(_slots.value.firstOrNull { it?.number == number }?.name, number)
-            context.startActivity(Intent(action, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(intent)
         } catch (e: Exception) {
-            Toast.makeText(context, "Rádio nemá aplikaci pro volání", Toast.LENGTH_LONG).show()
+            android.util.Log.w("Dash407Call", "Dial launch failed: ${e.javaClass.simpleName}")
+            Toast.makeText(context, "Rádio nemá dostupnou aplikaci pro volání", Toast.LENGTH_LONG).show()
+            return
         }
+        if (action == Intent.ACTION_CALL) {
+            CallState.dialed(_slots.value.firstOrNull { it?.number == number }?.name, number, handler)
+        }
+        // ACTION_DIAL only opens the dialer; never claim an active call from that alone.
     }
 }

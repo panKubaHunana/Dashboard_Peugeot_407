@@ -1,16 +1,15 @@
 package cz.kuba.dash407.data
 
-import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
-import android.content.pm.PackageManager
-import android.media.AudioManager
 import android.os.SystemClock
 import android.service.notification.StatusBarNotification
-import android.telecom.TelecomManager
-import android.view.KeyEvent
+import android.util.Log
+import android.widget.Toast
+import androidx.core.app.NotificationCompat
+import java.text.Normalizer
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,235 +17,193 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Probíhající hovor (pro lištu s červeným sluchátkem a délkou hovoru).
- * [connectedAt] = kdy se hovor spojil (podle zvukového režimu jednotky), do té doby „Volám…“.
- */
-data class CallInfo(
-    val active: Boolean = false,
-    val name: String? = null,
-    val number: String? = null,
-    val startedAt: Long = 0L,
-    val connectedAt: Long = 0L,
-    val incoming: Boolean = false,
-)
-
-/**
- * Hovor přes Bluetooth obsluhuje aplikace výrobce rádia, Dash 407 do ní nevidí. Stav se proto skládá
- * ze tří zdrojů: 1) vytočení z rychlé volby, 2) zvukový režim Androidu (při hovoru „IN_CALL“),
- * 3) oznámení o hovoru (kategorie CALL) od aplikace telefonu – z něj se bere i tlačítko Zavěsit.
- *
- * Zavěšení zkouší postupně: tlačítko v oznámení → systémové ukončení hovoru (oprávnění
- * „Spravovat hovory“) → klávesa sluchátka → otevření aplikace telefonu.
+ * Bluetooth phone bridge. Never controls Telecom, audio routing, headset media keys or the SIM.
+ * All public events are called on the main thread (UI / NotificationListenerService, minSdk 29).
+ * Only a selected phone app or the resolved handler of our own request is trusted.
+ * No audio-mode polling: missing call evidence is explicitly shown as unknown.
  */
 object CallState {
+    private const val TAG = "Dash407Call"
     private val _state = MutableStateFlow(CallInfo())
     val state: StateFlow<CallInfo> = _state
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var dialHandler: String? = null
+    private var key: String? = null
+    private var hangup: PendingIntent? = null
+    private var answer: PendingIntent? = null
+    private var content: PendingIntent? = null
+    private var timeout: Job? = null
+    private var removal: Job? = null
+    private var command: Job? = null
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var watch: Job? = null
-    private var app: Context? = null
+    private val answerLabels = setOf("prijmout", "prijmout hovor", "prijmi", "odpovedet", "answer", "answer call", "accept", "accept call")
+    private val endLabels = setOf("zavesit", "zaves", "ukoncit", "ukoncit hovor", "end", "end call", "hang up", "hangup", "disconnect")
+    private val rejectLabels = setOf("odmitnout", "odmitnout hovor", "odmitni", "decline", "decline call", "reject", "reject call")
 
-    @Volatile private var notifKey: String? = null
-    @Volatile private var hangupAction: PendingIntent? = null
-    @Volatile private var answerAction: PendingIntent? = null
-    private var sawCallAudio = false
+    fun canDial(): Boolean = !_state.value.active
 
-    private val HANGUP_WORDS = listOf("zavěs", "zaves", "ukonč", "ukonc", "odmít", "odmit", "hang", "end", "decline", "reject")
-    private val ANSWER_WORDS = listOf("přijmout", "prijmout", "přijmi", "prijmi", "odpově", "odpove", "answer", "accept")
-    private val PHONE_HINTS = listOf("bt", "bluetooth", "phone", "dialer", "incall", "telecom", "telefon", "call", "hands")
-
-    fun init(context: Context) {
-        if (app != null) return
-        app = context.applicationContext
-        watch = scope.launch {
-            while (isActive) {
-                tick()
-                delay(if (_state.value.active) 1_000 else 2_500)
-            }
+    /** Call only after startActivity accepted the direct call intent. It is not proof of connection. */
+    fun dialed(name: String?, number: String, handler: String?) {
+        reset()
+        dialHandler = handler?.takeUnless { it == "android" }
+        _state.value = CallSession.dialed(name, number, dialHandler, SystemClock.elapsedRealtime())
+        Log.i(TAG, "Dial intent accepted; handler=$dialHandler")
+        timeout = scope.launch {
+            delay(20_000)
+            _state.value = CallSession.requestedTimeout(_state.value)
         }
     }
 
-    /** Vytočeno z rychlé volby: lišta se ukáže hned („Volám…“). */
-    fun dialed(name: String?, number: String) {
-        sawCallAudio = false
-        _state.value = CallInfo(true, name, number, SystemClock.elapsedRealtime(), 0L, false)
+    private fun trusted(pkg: String): Boolean {
+        val selected = QuickDial.phoneApp()
+        return pkg.isNotBlank() && ((selected.isNotBlank() && pkg == selected) ||
+            (_state.value.active && pkg == dialHandler))
     }
 
-    private fun audioInCall(): Int {
-        val am = app?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return AudioManager.MODE_NORMAL
-        return try { am.mode } catch (e: Exception) { AudioManager.MODE_NORMAL }
-    }
+    private fun normalize(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "").trim().lowercase(Locale.ROOT)
+        .replace(Regex("\\s+"), " ")
 
-    private fun tick() {
-        val mode = audioInCall()
-        val s = _state.value
-        // IN_COMMUNICATION (VoIP, hlasový asistent) se počítá jen u hovoru, o kterém už víme.
-        val inCall = mode == AudioManager.MODE_IN_CALL || (s.active && mode == AudioManager.MODE_IN_COMMUNICATION)
-        val ringing = mode == AudioManager.MODE_RINGTONE
-        val now = SystemClock.elapsedRealtime()
-        val notif = notifKey != null
-        when {
-            inCall || ringing || notif -> {
-                if (inCall) sawCallAudio = true
-                val started = if (s.active) s.startedAt else now
-                val connected = when {
-                    s.connectedAt != 0L -> s.connectedAt
-                    inCall -> now
-                    else -> 0L
-                }
-                _state.value = s.copy(active = true, startedAt = started, connectedAt = connected, incoming = if (connected != 0L) false else if (s.active) s.incoming else ringing)
-            }
-            s.active -> {
-                // Hovor skončil: zvuk už není v režimu hovoru (a nebyl tu 60 s po vytočení bez spojení).
-                val stale = !sawCallAudio && now - s.startedAt > 60_000
-                if (sawCallAudio || stale) clear()
-            }
-        }
-    }
-
-    private fun clear() {
-        sawCallAudio = false
-        hangupAction = null
-        answerAction = null
-        _state.value = CallInfo()
-    }
-
-    // ---- Oznámení (volá MediaListener) ----
+    private fun action(n: Notification, pkg: String, labels: Set<String>): PendingIntent? =
+        n.actions?.firstOrNull { a ->
+            normalize(a.title?.toString().orEmpty()) in labels && a.actionIntent?.creatorPackage == pkg
+        }?.actionIntent
 
     fun onNotification(sbn: StatusBarNotification) {
+        val pkg = sbn.packageName
+        if (!trusted(pkg)) return
         val n = sbn.notification ?: return
-        val isCall = n.category == Notification.CATEGORY_CALL ||
-            (n.flags and Notification.FLAG_ONGOING_EVENT != 0 && looksLikePhone(sbn.packageName) && hasHangup(n) != null)
-        if (!isCall) return
-        notifKey = sbn.key
-        hangupAction = hasHangup(n)
-        answerAction = hasAnswer(n)
-        val title = n.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.takeIf { it.isNotBlank() }
-        val text = n.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() }
-        val numTitle = title?.takeIf { isNumber(it) }
-        val num = numTitle ?: text?.takeIf { isNumber(it) } ?: title?.let { numberIn(it) } ?: text?.let { numberIn(it) }
-        val name = title?.takeIf { !isNumber(it) }
-        val ringing = answerAction != null
-        val s = _state.value
-        scope.launch {
-            _state.value = if (s.active) s.copy(name = s.name ?: name, number = s.number ?: num ?: numTitle,
-                incoming = if (s.connectedAt != 0L) false else (s.incoming || ringing))
-            else CallInfo(true, name, num ?: numTitle, SystemClock.elapsedRealtime(), 0L, ringing)
+        val callType = n.extras?.getInt(NotificationCompat.EXTRA_CALL_TYPE, 0) ?: 0
+        val a = action(n, pkg, answerLabels)
+        val incoming = callType == NotificationCompat.CallStyle.CALL_TYPE_INCOMING || a != null
+        val h = action(n, pkg, if (incoming) rejectLabels + endLabels else endLabels)
+        val ongoing = n.flags and Notification.FLAG_ONGOING_EVENT != 0
+        val typed = callType == NotificationCompat.CallStyle.CALL_TYPE_INCOMING ||
+            callType == NotificationCompat.CallStyle.CALL_TYPE_ONGOING
+        // Ignore missed calls, arbitrary notification categories and unrelated media notifications.
+        if (n.category == Notification.CATEGORY_MISSED_CALL ||
+            !(typed || (n.category == Notification.CATEGORY_CALL && (ongoing || a != null || h != null)) ||
+                (ongoing && (a != null || h != null)))) {
+            if (sbn.key == key) onNotificationRemoved(sbn)
+            return
         }
+        val old = _state.value
+        val same = key == sbn.key && old.source == pkg
+        val ownDial = key == null && (old.phase == CallPhase.REQUESTED || old.phase == CallPhase.UNCONFIRMED) &&
+            !incoming && (pkg == dialHandler || pkg == QuickDial.phoneApp())
+        // Do not assume a generic ongoing notification means that the recipient picked up.
+        val now = SystemClock.elapsedRealtime()
+        val age = System.currentTimeMillis() - n.`when`
+        val connectedAt = if (callType == NotificationCompat.CallStyle.CALL_TYPE_ONGOING && !incoming && n.extras?.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false) == true &&
+            n.`when` > 0 && age >= 0L && age < now) now - age else 0L
+        val title = n.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+        val text = n.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+        val number = listOfNotNull(title, text).firstOrNull { s -> s.count { it.isDigit() } >= 5 && s.all { it.isDigit() || it in "+ -()" } }
+        val name = title?.takeUnless { it == number }
+        val next = CallSession.reported(old, pkg, name, number, incoming, connectedAt,
+            h != null, a != null, now, same || ownDial)
+        val pending = same && old.commandPending && old.phase == next.phase
+        if (!pending) { command?.cancel(); command = null }
+        timeout?.cancel(); timeout = null
+        removal?.cancel(); removal = null
+        key = sbn.key
+        answer = a.takeIf { incoming }
+        hangup = h
+        content = n.contentIntent?.takeIf { it.creatorPackage == pkg }
+        _state.value = next.copy(commandPending = pending)
+        if (!same || old.phase != next.phase) Log.i(TAG, "Notification state=${next.phase}; source=$pkg")
     }
-
-    private fun isNumber(t: String) = t.count { it.isDigit() } >= 5 && t.all { it.isDigit() || it in "+ -()" }
-    private fun numberIn(t: String): String? = Regex("\\+?[0-9][0-9 ]{6,}[0-9]").find(t)?.value
 
     fun onNotificationRemoved(sbn: StatusBarNotification) {
-        if (sbn.key == notifKey) {
-            notifKey = null
-            hangupAction = null
-            scope.launch { if (audioInCall() == AudioManager.MODE_NORMAL) clear() }
-        }
-    }
-
-    private fun looksLikePhone(pkg: String): Boolean {
-        val p = pkg.lowercase()
-        return p == QuickDial.phoneApp() || PHONE_HINTS.any { p.contains(it) }
-    }
-
-    private fun hasAnswer(n: Notification): PendingIntent? =
-        n.actions?.firstOrNull { a ->
-            val t = a.title?.toString()?.lowercase() ?: return@firstOrNull false
-            ANSWER_WORDS.any { t.contains(it) }
-        }?.actionIntent
-
-    private fun hasHangup(n: Notification): PendingIntent? =
-        n.actions?.firstOrNull { a ->
-            val t = a.title?.toString()?.lowercase() ?: return@firstOrNull false
-            HANGUP_WORDS.any { t.contains(it) }
-        }?.actionIntent
-
-    // ---- Zavěšení ----
-
-    fun canManageCalls(context: Context) =
-        context.checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED
-
-    private fun stillInCall(): Boolean {
-        val m = audioInCall()
-        return m == AudioManager.MODE_IN_CALL || m == AudioManager.MODE_IN_COMMUNICATION || m == AudioManager.MODE_RINGTONE
-    }
-
-    /** Hovor prokazatelně skončil (rádio hlásilo režim hovoru a už ho nehlásí). */
-    private fun ended() = sawCallAudio && !stillInCall()
-
-    /** Zavěsí. Každý další způsob se zkusí, jen když hovor po předchozím pořád trvá. */
-    @SuppressLint("MissingPermission")
-    fun hangUp(context: Context) {
-        val ctx = context.applicationContext
-        scope.launch {
-            hangupAction?.let {
-                try { it.send() } catch (e: Exception) { hangupAction = null }
-                delay(900)
-                if (ended()) { clear(); return@launch }
-            }
-            if (canManageCalls(ctx)) {
-                try {
-                    val tm = ctx.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
-                    @Suppress("DEPRECATION")
-                    tm.endCall()
-                } catch (e: Exception) {
-                    // Jednotka hovor přes Telecom nevede.
-                }
-                delay(900)
-                if (ended()) { clear(); return@launch }
-            }
-            // Klávesa sluchátka – aplikace Bluetooth telefonu na ni často reaguje.
-            try {
-                val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_HEADSETHOOK))
-                am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_HEADSETHOOK))
-            } catch (e: Exception) {
-                // Nic.
-            }
-            delay(1_200)
-            if (ended()) { clear(); return@launch }
-            // Pojistka: otevřít aplikaci telefonu, kde jde hovor ukončit ručně.
-            QuickDial.openContacts(ctx)
-            if (!sawCallAudio) clear()
-        }
-    }
-
-    /** Přijme příchozí hovor: tlačítko v oznámení → systém (oprávnění „Spravovat hovory“) → klávesa sluchátka. */
-    @SuppressLint("MissingPermission")
-    fun answer(context: Context) {
-        val ctx = context.applicationContext
-        scope.launch {
-            answerAction?.let {
-                try { it.send() } catch (e: Exception) { answerAction = null }
-                delay(900)
-                if (audioInCall() == AudioManager.MODE_IN_CALL) return@launch
-            }
-            if (canManageCalls(ctx)) {
-                try {
-                    val tm = ctx.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
-                    tm.acceptRingingCall()
-                } catch (e: Exception) {
-                    // Jednotka hovor přes Telecom nevede.
-                }
-                delay(900)
-                if (audioInCall() == AudioManager.MODE_IN_CALL) return@launch
-            }
-            try {
-                val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_HEADSETHOOK))
-                am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_HEADSETHOOK))
-            } catch (e: Exception) {
-                // Nic.
+        if (sbn.key != key) return
+        // Invalidate controls immediately; allow a replacement notification before clearing the UI.
+        val removedKey = key
+        clearActions()
+        _state.value = CallSession.unconfirmed(_state.value)
+        removal?.cancel()
+        removal = scope.launch {
+            delay(700)
+            if (key == removedKey) {
+                Log.i(TAG, "Call notification removed")
+                reset()
             }
         }
     }
 
-    /** Hovor bez spojení (jen „Volám…“, rádio nehlásí režim hovoru): lištu jde zavřít ručně. */
-    fun dismiss() = clear()
+    fun onListenerDisconnected() {
+        removal?.cancel(); removal = null
+        key = null
+        clearActions()
+        _state.value = CallSession.unconfirmed(_state.value)
+        Log.i(TAG, "Notification listener disconnected")
+    }
+
+    private fun clearActions() {
+        command?.cancel(); command = null
+        hangup = null; answer = null; content = null
+    }
+
+    private fun reset() {
+        timeout?.cancel(); timeout = null
+        removal?.cancel(); removal = null
+        clearActions()
+        key = null; dialHandler = null
+        _state.value = CallSession.finished()
+    }
+
+    /** An unconfirmed request can be hidden, not ended. */
+    fun dismiss() {
+        if (_state.value.phase == CallPhase.UNCONFIRMED || _state.value.phase == CallPhase.REQUESTED) reset()
+    }
+
+    fun openPhone(context: Context) {
+        val src = _state.value.source
+        val pi = content
+        if (pi != null && src != null && trusted(src) && pi.creatorPackage == src) {
+            try { pi.send(); return } catch (e: Exception) { Log.w(TAG, "Cannot open call notification: ${e.javaClass.simpleName}") }
+        }
+        if (!QuickDial.openPhone(context, src ?: dialHandler)) {
+            Toast.makeText(context, "Otevři Bluetooth telefon rádia nebo jej vyber v Nastavení › Telefon", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun hangUp(context: Context) = sendCommand(context, false)
+    fun answer(context: Context) = sendCommand(context, true)
+
+    private fun sendCommand(context: Context, accept: Boolean) {
+        val s = _state.value
+        if (!s.active || s.commandPending || (accept && !s.incoming)) return
+        val pi = if (accept) answer else hangup
+        val source = s.source
+        if (key == null || pi == null || source == null || !trusted(source) || pi.creatorPackage != source ||
+            (if (accept) !s.canAnswer else !s.canHangUp)) {
+            openPhone(context)
+            return
+        }
+        // Exactly ONE verified user-triggered command. Never try Telecom/media keys afterward.
+        _state.value = CallSession.commandStarted(s)
+        val expected = key
+        try {
+            pi.send()
+            Log.i(TAG, "Phone notification command sent; accept=$accept")
+        } catch (e: Exception) {
+            Log.w(TAG, "Phone notification command failed: ${e.javaClass.simpleName}")
+            hangup = null; answer = null
+            _state.value = CallSession.commandTimeout(_state.value)
+            openPhone(context)
+            return
+        }
+        command?.cancel()
+        command = scope.launch {
+            delay(2_500)
+            if (key == expected && _state.value.commandPending) {
+                hangup = null; answer = null
+                _state.value = CallSession.commandTimeout(_state.value)
+                Log.i(TAG, "Command not confirmed; native phone remains available")
+            }
+        }
+    }
 }

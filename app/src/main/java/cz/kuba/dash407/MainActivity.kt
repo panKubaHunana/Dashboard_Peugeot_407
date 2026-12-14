@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import cz.kuba.dash407.ui.CallBar
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -70,7 +71,6 @@ class MainActivity : ComponentActivity() {
         cz.kuba.dash407.data.ServiceBook.init(this)
         cz.kuba.dash407.car.Obd.init()
         cz.kuba.dash407.data.QuickDial.init()
-        cz.kuba.dash407.data.CallState.init(this)
         cz.kuba.dash407.data.CarApps.init()
         McuLink.start(packageName)
         AppsRepo.reload(this)
@@ -196,5 +196,6 @@ private fun AppRoot() {
                 intro = false
             }
         }
+        CallBar()
     }
 }

@@ -434,14 +434,16 @@ private fun PhoneWindow() {
     val askCall = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         pending?.let { QuickDial.call(context, it, granted) }
         pending = null
+        UiBus.float = null
     }
     fun dial(number: String) {
-        if (QuickDial.canCall(context)) QuickDial.call(context, number, true)
-        else {
+        if (QuickDial.canCall(context)) {
+            QuickDial.call(context, number, true)
+            UiBus.float = null
+        } else {
             pending = number
             askCall.launch(Manifest.permission.CALL_PHONE)
         }
-        UiBus.float = null
     }
     FloatFrame("Rychlá volba", "Klepnutím vytočíš · podržením upravíš", PhoneGreen) {
         for (r in 0 until 2) {
