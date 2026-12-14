@@ -167,7 +167,7 @@ fun SettingsScreen() {
 
         var phoneInfo by remember { mutableStateOf<String?>(null) }
         var choosePhone by remember { mutableStateOf(false) }
-        Card("Telefon a kontakty", "Rychlá volba čte kontakty uložené v rádiu. Telefonní seznam z mobilu má rádio jen ve své aplikaci pro Bluetooth – tu otevírá tlačítko Kontakty.") {
+        Card("Telefon a kontakty", "Vyber skutečnou aplikaci Bluetooth telefonu rádia. Rychlá volba používá dosavadní systémové vytáčení; stav a tlačítka hovoru Dash přebírá jen z důvěryhodných oznámení. Pokud je rádio neposkytuje, otevři Telefon přímo z lišty hovoru. Datová SIM se tímto nastavením nevybírá.") {
             val apps by cz.kuba.dash407.data.AppsRepo.apps.collectAsState()
             val pkg = cz.kuba.dash407.data.QuickDial.phoneApp()
             Text(

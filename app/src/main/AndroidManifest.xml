@@ -30,6 +30,14 @@
 
     <!-- Seznam aplikací pro spouštěč (Android 11+). -->
     <queries>
+        <intent>
+            <action android:name="android.intent.action.CALL" />
+            <data android:scheme="tel" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+            <data android:scheme="tel" />
+        </intent>
         <package android:name="cz.seznam.mapy" />
         <package android:name="com.google.android.apps.maps" />
         <package android:name="app.organicmaps" />

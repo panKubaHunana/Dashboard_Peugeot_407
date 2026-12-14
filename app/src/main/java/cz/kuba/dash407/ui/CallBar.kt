@@ -1,24 +1,15 @@
 package cz.kuba.dash407.ui
 
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,87 +29,85 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import cz.kuba.dash407.data.CallPhase
 import cz.kuba.dash407.data.CallState
 import kotlinx.coroutines.delay
 
-/**
- * Lišta probíhajícího hovoru nad všemi plochami: kdo, „Volám…“ nebo délka hovoru
- * a velké červené sluchátko pro zavěšení.
- */
+/** Same dark pill and large round buttons. Only verified controls are red/green. */
 @Composable
 fun BoxScope.CallBar() {
     val context = LocalContext.current
     val call by CallState.state.collectAsState()
     var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
-    LaunchedEffect(call.active) {
-        while (call.active) {
-            now = android.os.SystemClock.elapsedRealtime()
-            delay(500)
+    LaunchedEffect(call.connectedAt) {
+        if (call.connectedAt > 0) {
+            while (true) {
+                now = android.os.SystemClock.elapsedRealtime()
+                delay(1_000)
+            }
         }
     }
-    val askManage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { CallState.hangUp(context) }
-
-    AnimatedVisibility(
-        visible = call.active,
-        enter = fadeIn() + slideInVertically { -it },
-        exit = fadeOut() + slideOutVertically { -it },
-        modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp, start = 12.dp, end = 12.dp)
+    if (!call.active) return
+    val shown = call.name ?: call.number ?: "Bluetooth telefon"
+    val status = when {
+        call.commandPending -> "Čekám na potvrzení telefonu…"
+        else -> when (call.phase) {
+            CallPhase.REQUESTED -> "Vytáčení předáno telefonu"
+            CallPhase.UNCONFIRMED -> "Stav hovoru nepotvrzen"
+            CallPhase.INCOMING -> "Příchozí hovor"
+            CallPhase.REPORTED -> "Hovor · stav spojení neznámý"
+            CallPhase.CONNECTED -> "Čas dle telefonu  " + formatCall((now - call.connectedAt).coerceAtLeast(0) / 1000)
+            CallPhase.IDLE -> ""
+        }
+    }
+    Row(
+        Modifier.align(Alignment.TopCenter).zIndex(100f).padding(top = 10.dp, start = 12.dp, end = 12.dp)
+            .fillMaxWidth().clip(RoundedCornerShape(34.dp)).background(Color(0xF51A1A1A)).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(50.dp)).background(Color(0xF5000000))
-                .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val shown = call.name ?: call.number ?: "Hovor"
-            Box(Modifier.size(72.dp).clip(CircleShape).background(Color(0xFF3B4045)), contentAlignment = Alignment.Center) {
-                Text(shown.trim().take(1).uppercase().takeIf { it.firstOrNull()?.isLetter() == true } ?: "", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
-            }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(shown, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val status = when {
-                    call.connectedAt != 0L -> formatCall((now - call.connectedAt).coerceAtLeast(0) / 1000)
-                    call.incoming -> "Příchozí hovor"
-                    else -> "Volám…  " + formatCall((now - call.startedAt).coerceAtLeast(0) / 1000)
-                }
-                val num = if (call.name != null) call.number else null
-                Text(
-                    listOfNotNull(num, status).joinToString(" · "), color = Color(0xFF9AA0A6), fontSize = 19.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-            }
-            // Zavřít lištu, když rádio konec hovoru nepozná (jen „Volám…“ bez spojení).
-            if (call.connectedAt == 0L && !call.incoming) {
-                Box(
-                    Modifier.size(48.dp).clip(CircleShape).clickable { CallState.dismiss() },
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Filled.Close, "Skrýt lištu hovoru", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(26.dp)) }
-                Spacer(Modifier.width(6.dp))
-            }
-            Box(
-                Modifier.size(80.dp).clip(CircleShape).background(Color(0xFFEF5350)).clickable {
-                    if (CallState.canManageCalls(context)) CallState.hangUp(context)
-                    else askManage.launch(Manifest.permission.ANSWER_PHONE_CALLS)
-                },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.CallEnd, "Ukončit hovor", tint = Color.White, modifier = Modifier.size(42.dp))
-            }
-            if (call.incoming && call.connectedAt == 0L) {
-                Spacer(Modifier.width(14.dp))
-                Box(
-                    Modifier.size(80.dp).clip(CircleShape).background(Color(0xFF4CBB6B)).clickable { CallState.answer(context) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Filled.Phone, "Přijmout hovor", tint = Color.White, modifier = Modifier.size(42.dp))
-                }
+        Box(Modifier.size(64.dp).clip(CircleShape).background(Color(0xFF3B4045)), contentAlignment = Alignment.Center) {
+            val initial = shown.trim().take(1).uppercase().takeIf { it.firstOrNull()?.isLetter() == true }
+            if (initial != null) Text(initial, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+            else Icon(Icons.Filled.Phone, null, tint = Color.White, modifier = Modifier.size(32.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(shown, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val num = call.number?.takeIf { call.name != null }
+            Text(listOfNotNull(num, status).joinToString(" · "), color = Color(0xFFBEC1C6), fontSize = 16.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        if (call.phase == CallPhase.UNCONFIRMED || call.phase == CallPhase.REQUESTED) {
+            Box(Modifier.size(44.dp).clip(CircleShape).clickable { CallState.dismiss() }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Close, "Skrýt lištu, nikoli ukončit hovor", tint = Color.White, modifier = Modifier.size(25.dp))
             }
         }
+        Column(horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { CallState.openPhone(context) }.padding(4.dp)) {
+            Icon(Icons.Filled.Phone, "Otevřít ovládání v telefonu rádia", tint = Color.White, modifier = Modifier.size(30.dp))
+            Text("Telefon", color = Color.White, fontSize = 12.sp)
+        }
+        if (call.canHangUp) {
+            CallButton(Icons.Filled.CallEnd, if (call.incoming) "Odmítnout hovor" else "Ukončit hovor",
+                Color(0xFFBD1717), !call.commandPending) { CallState.hangUp(context) }
+        }
+        if (call.canAnswer && call.incoming) {
+            CallButton(Icons.Filled.Phone, "Přijmout hovor", Color(0xFF13862F), !call.commandPending) { CallState.answer(context) }
+        }
+    }
+}
+
+@Composable
+private fun CallButton(icon: ImageVector, label: String, color: Color, enabled: Boolean, click: () -> Unit) {
+    Box(Modifier.size(68.dp).clip(CircleShape).background(if (enabled) color else color.copy(alpha = 0.4f))
+        .clickable(enabled = enabled, onClick = click), contentAlignment = Alignment.Center) {
+        Icon(icon, label, tint = Color.White, modifier = Modifier.size(37.dp))
     }
 }
 
