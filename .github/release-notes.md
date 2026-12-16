@@ -1,3 +1,10 @@
+# 4.7.2 – Telefon
+
+- Telefon: výchozí nativní ovládání jako ve verzi 3.0; DASH již bez souhlasu nesleduje oznámení hovorů.
+- Rychlá volba 4×: nové tlačítko Telefon pro přechod do aplikace rádia; nepotvrzený stav neblokuje další volání.
+- Zkušební lišta DASH: příkazy z ověřených oznámení mimo UI vlákno, stav se po odpojení posluchače resetuje.
+- Ověřit na stojícím vozidle před produkčním vydáním.
+
 ## Dash 407 – verze 4.7.1
 
 - Přepracované sledování Bluetooth hovorů: už nepoužívá odhad podle zvukového režimu ani simulaci tlačítek sluchátek.

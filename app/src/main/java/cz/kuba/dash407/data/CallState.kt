@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Bluetooth phone bridge. Never controls Telecom, audio routing, headset media keys or the SIM.
@@ -43,17 +44,34 @@ object CallState {
     private val endLabels = setOf("zavesit", "zaves", "ukoncit", "ukoncit hovor", "end", "end call", "hang up", "hangup", "disconnect")
     private val rejectLabels = setOf("odmitnout", "odmitnout hovor", "odmitni", "decline", "decline call", "reject", "reject call")
 
-    fun canDial(): Boolean = !_state.value.active
+    private const val OBSERVATION_KEY = "call_notification_opt_in_v2"
+    private val _observationEnabled = MutableStateFlow(false)
+    val observationEnabled: StateFlow<Boolean> = _observationEnabled
+
+    /** Výchozí režim je cesta z v3.0: nativní Bluetooth telefon bez zásahů DASH. */
+    fun init() {
+        _observationEnabled.value = try { Prefs.shared().getBoolean(OBSERVATION_KEY, false) } catch (e: Exception) { false }
+    }
+
+    fun setObservationEnabled(enabled: Boolean) {
+        reset()
+        _observationEnabled.value = enabled
+        Prefs.shared().edit().putBoolean(OBSERVATION_KEY, enabled).apply()
+    }
+
+    fun phoneAppChanged() = reset()
 
     /** Call only after startActivity accepted the direct call intent. It is not proof of connection. */
     fun dialed(name: String?, number: String, handler: String?) {
+        if (!_observationEnabled.value) return
         reset()
         dialHandler = handler?.takeUnless { it == "android" }
         _state.value = CallSession.dialed(name, number, dialHandler, SystemClock.elapsedRealtime())
         Log.i(TAG, "Dial intent accepted; handler=$dialHandler")
         timeout = scope.launch {
             delay(20_000)
-            _state.value = CallSession.requestedTimeout(_state.value)
+            // Bez důkazu hovoru se žádný stav nesmí držet věčně.
+            if (!CallSession.requestedTimeout(_state.value).active) reset()
         }
     }
 
@@ -73,6 +91,7 @@ object CallState {
         }?.actionIntent
 
     fun onNotification(sbn: StatusBarNotification) {
+        if (!_observationEnabled.value) return
         val pkg = sbn.packageName
         if (!trusted(pkg)) return
         val n = sbn.notification ?: return
@@ -118,7 +137,7 @@ object CallState {
     }
 
     fun onNotificationRemoved(sbn: StatusBarNotification) {
-        if (sbn.key != key) return
+        if (!_observationEnabled.value || sbn.key != key) return
         // Invalidate controls immediately; allow a replacement notification before clearing the UI.
         val removedKey = key
         clearActions()
@@ -134,11 +153,8 @@ object CallState {
     }
 
     fun onListenerDisconnected() {
-        removal?.cancel(); removal = null
-        key = null
-        clearActions()
-        _state.value = CallSession.unconfirmed(_state.value)
-        Log.i(TAG, "Notification listener disconnected")
+        reset()
+        if (_observationEnabled.value) Log.i(TAG, "Notification listener disconnected")
     }
 
     private fun clearActions() {
@@ -162,10 +178,15 @@ object CallState {
     fun openPhone(context: Context) {
         val src = _state.value.source
         val pi = content
+        if (QuickDial.openPhone(context, src ?: dialHandler)) return
         if (pi != null && src != null && trusted(src) && pi.creatorPackage == src) {
-            try { pi.send(); return } catch (e: Exception) { Log.w(TAG, "Cannot open call notification: ${e.javaClass.simpleName}") }
+            scope.launch {
+                try { withContext(Dispatchers.IO) { pi.send() } } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) { Log.w(TAG, "Cannot open call notification: ${e.javaClass.simpleName}") }
+            }
+            return
         }
-        if (!QuickDial.openPhone(context, src ?: dialHandler)) {
+        run {
             Toast.makeText(context, "Otevři Bluetooth telefon rádia nebo jej vyber v Nastavení › Telefon", Toast.LENGTH_LONG).show()
         }
     }
@@ -175,7 +196,7 @@ object CallState {
 
     private fun sendCommand(context: Context, accept: Boolean) {
         val s = _state.value
-        if (!s.active || s.commandPending || (accept && !s.incoming)) return
+        if (!_observationEnabled.value || !s.active || s.commandPending || (accept && !s.incoming)) return
         val pi = if (accept) answer else hangup
         val source = s.source
         if (key == null || pi == null || source == null || !trusted(source) || pi.creatorPackage != source ||
@@ -186,18 +207,22 @@ object CallState {
         // Exactly ONE verified user-triggered command. Never try Telecom/media keys afterward.
         _state.value = CallSession.commandStarted(s)
         val expected = key
-        try {
-            pi.send()
-            Log.i(TAG, "Phone notification command sent; accept=$accept")
-        } catch (e: Exception) {
-            Log.w(TAG, "Phone notification command failed: ${e.javaClass.simpleName}")
-            hangup = null; answer = null
-            _state.value = CallSession.commandTimeout(_state.value)
-            openPhone(context)
-            return
-        }
         command?.cancel()
         command = scope.launch {
+            // OEM Binder smí čekat jen mimo UI. Událost konce hovoru nikdy žádný příkaz neposílá.
+            try {
+                withContext(Dispatchers.IO) { pi.send() }
+                Log.i(TAG, "Phone notification command sent; accept=$accept")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Phone notification command failed: ${e.javaClass.simpleName}")
+                if (key == expected && _state.value.commandPending) {
+                    hangup = null; answer = null
+                    _state.value = CallSession.commandTimeout(_state.value)
+                }
+                return@launch
+            }
             delay(2_500)
             if (key == expected && _state.value.commandPending) {
                 hangup = null; answer = null

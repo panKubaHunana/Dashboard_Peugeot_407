@@ -4,8 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Číslo verze dodává GitHub Actions (pořadové číslo běhu); při ručním sestavení je 1.
-val ciVersion = (System.getenv("VERSION_CODE") ?: "1").toInt()
+// Kontrola návrhu nepředává VERSION_CODE. Použij stejné číslo jako poslední
+// stabilní APK (46), aby šel test nainstalovat i vrátit bez mazání dat.
+val ciVersion = (System.getenv("VERSION_CODE") ?: "46").toInt()
 // Stálý podpisový klíč, aby šla každá nová verze nainstalovat přes starou.
 val sharedKeystore = rootProject.file("keystore/dash407.jks")
 
@@ -18,10 +19,10 @@ android {
         minSdk = 29
         targetSdk = 34
         versionCode = ciVersion
-        versionName = "4.7.1"
+        versionName = "4.7.2"
         // GitHub Actions dodá přesné označení vydání (např. 2.7 nebo 2.7.23),
         // aby aplikace při kontrole aktualizací poznala, kterou verzi má.
-        System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() }?.let { versionName = it }
+        versionName = System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "4.7.1.46.0-test"
         buildConfigField("String", "REPO", "\"panKubaHunana/Dashboard_Peugeot_407\"")
     }
 
@@ -71,6 +72,7 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")

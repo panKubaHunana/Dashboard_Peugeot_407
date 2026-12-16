@@ -41,7 +41,8 @@ internal object CallSession {
         phase = CallPhase.UNCONFIRMED, connectedAt = 0L,
         canHangUp = false, canAnswer = false, commandPending = false)
 
-    fun requestedTimeout(old: CallInfo) = if (old.phase == CallPhase.REQUESTED) unconfirmed(old) else old
+    fun requestedTimeout(old: CallInfo) = if (old.phase == CallPhase.REQUESTED) finished() else old
+    fun shouldPassDial(lastAt: Long, now: Long) = lastAt < 0L || now - lastAt >= 1000L
     fun commandStarted(old: CallInfo) = if (!old.active) old else old.copy(commandPending = true)
     fun commandTimeout(old: CallInfo) = if (!old.active) old else old.copy(
         canHangUp = false, canAnswer = false, commandPending = false)
