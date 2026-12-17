@@ -1,4 +1,4 @@
-## Dash 407 – verze 5.0.2
+## Dash 407 – verze 5.2
 
 - Telefon: během hovoru se Dash už nevytahuje před telefon rádia po rozsvícení displeje (možná příčina černé obrazovky).
 
