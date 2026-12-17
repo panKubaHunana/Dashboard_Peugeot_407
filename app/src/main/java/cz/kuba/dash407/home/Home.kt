@@ -165,7 +165,7 @@ fun HomeRoot() {
             // 4.0: plovoucí okna doku a rychlé nastavení nad plochou Domů.
             FloatHost()
         }
-        // Spodní lišta zmizela (místo pro widgety); její tlačítka jsou na ploše Menu. Zůstává jen lišta úprav.
+        // Při úpravě plochy uvolní spodní lišta místo ovládání widgetů.
         if (editing && slot != Slot.MENU) EditBar(pages, undo)
         if (!editing) DashboardBar()
     }

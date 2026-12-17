@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.vectorResource
+import cz.kuba.dash407.R
 import androidx.compose.ui.unit.dp
 import cz.kuba.dash407.nav.Mapy
 import cz.kuba.dash407.nav.MapyWindow
@@ -58,7 +60,7 @@ fun DashboardBar() {
                 UiBus.float = null
                 UiBus.slot = Slot.DOWN
             }
-            BarKey("Pitomeček", Icons.Filled.Forum, Color(0xFFC9F6EE), Modifier.offset(y = (-8).dp).size(side)) {
+            BarKey("Pitomeček", ImageVector.vectorResource(R.drawable.ic_chatgpt), Color(0xFFC9F6EE), Modifier.offset(y = (-8).dp).size(side)) {
                 launch("ChatGPT", "com.openai.chatgpt")
             }
             BarKey("Kniha jízd – Statistika", Icons.Filled.MenuBook, Color(0xFFFFC56D), Modifier.offset(y = (-23).dp).size(side)) {
