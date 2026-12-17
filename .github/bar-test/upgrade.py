@@ -9,8 +9,12 @@ def shell(*args):
     return subprocess.check_output(['adb', 'shell', *args], text=True)
 
 def find(labels):
-    for _ in range(25):
-        shell('uiautomator', 'dump', '/sdcard/update-test.xml')
+    texts = []
+    for _ in range(30):
+        result = shell('uiautomator', 'dump', '/sdcard/update-test.xml')
+        if 'dumped to' not in result:
+            time.sleep(1)
+            continue
         nodes = ET.fromstring(shell('cat', '/sdcard/update-test.xml')).iter('node')
         texts = []
         for node in nodes:
@@ -36,6 +40,7 @@ for _ in range(60):
 else:
     raise AssertionError('Kanál rádia zatím nenabízí 5.0.')
 shell('am','start','-n','cz.kuba.dash407/.MainActivity')
+time.sleep(5)
 find({'nová verze 5.0'})
 print('Stará aplikace nabídla verzi 5.0.',flush=True)
 tap({'stáhnout a nainstalovat'})
