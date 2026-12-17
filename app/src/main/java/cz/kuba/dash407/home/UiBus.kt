@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /** Panely, které se otevírají přes plochy. */
-enum class Panel { APPS, SETTINGS, FUEL, CAR, APPEARANCE, DESTINATION, PICKER, PAGES, OBD, SERVICE, CARAPPS, LOGBOOK }
+enum class Panel { APPS, SETTINGS, FUEL, CAR, APPEARANCE, DESTINATION, PICKER, PAGES, OBD, SERVICE, CARAPPS, LOGBOOK, LOGBOOK_STATS }
 
 /** 4.0: plovoucí okna nad plochou Domů (dok dole a rychlé nastavení). */
 enum class FloatWin { PHONE, MUSIC, WEATHER, QUICK, REPORT }

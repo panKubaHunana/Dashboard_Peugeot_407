@@ -111,7 +111,7 @@ object LayoutStore {
                         c.optInt("look", 0)
                     )
                 }
-                list.add(Page(slot, o.optString("name", slot.where), o.optBoolean("enabled", true), cells))
+                list.add(Page(slot, o.optString("name", slot.where), o.optBoolean("enabled", true), cells.filterNot { it.type == WidgetType.DOCK_BAR.name }))
             }
             // Chybějící plochy doplníme z výchozího rozložení.
             val merged = defaults().map { d -> list.firstOrNull { it.slot == d.slot } ?: d }
@@ -341,8 +341,7 @@ object LayoutStore {
                 f(WidgetType.DOORS, 15, 0, 9, 12, look = 1),
                 f(WidgetType.QUICK_NAV, 0, 12, 18, 5),
                 f(WidgetType.ECON, 18, 12, 6, 2),
-                f(WidgetType.M_AMBIENT, 18, 14, 6, 3),
-                f(WidgetType.DOCK_BAR, 1, 18, 21, 3)
+                f(WidgetType.M_AMBIENT, 18, 14, 6, 3)
             )
         ),
         Page(

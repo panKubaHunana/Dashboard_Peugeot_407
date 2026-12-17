@@ -1,3 +1,7 @@
+## Dash 407 – verze 5.0
+
+Nová spodní lišta otevírá YouTube Music, Mapy.com a Pitomečka (ChatGPT) v plovoucích oknech, přechází do Diagnostiky a přímo na statistiku Knihy jízd. Dvě horní tlačítka ovládají hlasitost médií. Plovoucí okna vyžadují podporu rádia a nainstalované aplikace.
+
 ## Dash 407 – verze 4.7.1
 
 - Přepracované sledování Bluetooth hovorů: už nepoužívá odhad podle zvukového režimu ani simulaci tlačítek sluchátek.

@@ -167,6 +167,7 @@ fun HomeRoot() {
         }
         // Spodní lišta zmizela (místo pro widgety); její tlačítka jsou na ploše Menu. Zůstává jen lišta úprav.
         if (editing && slot != Slot.MENU) EditBar(pages, undo)
+        if (!editing) DashboardBar()
     }
     }
 

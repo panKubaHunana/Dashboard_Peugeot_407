@@ -95,7 +95,7 @@ enum class WidgetType(
         fun of(name: String): WidgetType? = values().firstOrNull { it.name == name }
 
         /** Nahrazené widgety: na plochách zůstanou, ale nenabízejí se k přidání. */
-        val retired: Set<WidgetType> get() = setOf(CAR_COMPUTER, TRIP, DOCK_PHONE, DOCK_MUSIC, DOCK_NAV, DOCK_WEATHER, OBD_ALL, M_INSTANT, M_RANGE)
+        val retired: Set<WidgetType> get() = setOf(DOCK_BAR, CAR_COMPUTER, TRIP, DOCK_PHONE, DOCK_MUSIC, DOCK_NAV, DOCK_WEATHER, OBD_ALL, M_INSTANT, M_RANGE)
     }
 }
 

@@ -121,13 +121,13 @@ private sealed class Entry(val at: Long) {
  * teplotní mapa a export do Excelu. Klepnutím na jízdu se otevře detail a trasa na mapě.
  */
 @Composable
-fun LogbookScreen() {
+fun LogbookScreen(startInStats: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val all by DriveLog.entries.collectAsState()
     val refuels by FuelLog.entries.collectAsState()
     val t by Trip.state.collectAsState()
-    var tab by remember { mutableStateOf(Tab.DRIVES) }
+    var tab by remember(startInStats) { mutableStateOf(if (startInStats) Tab.STATS else Tab.DRIVES) }
     var range by remember { mutableStateOf(Range.MONTH) }
     var detail by remember { mutableStateOf<DriveRecord?>(null) }
     var route by remember { mutableStateOf<DriveRecord?>(null) }

@@ -122,7 +122,7 @@ fun PanelHost() {
             Panel.OBD -> "OBD adaptér"
             Panel.SERVICE -> "Servisní knížka"
             Panel.CARAPPS -> "Zvuk, volant a klimatizace"
-            Panel.LOGBOOK -> "Kniha jízd"
+            Panel.LOGBOOK, Panel.LOGBOOK_STATS -> "Kniha jízd"
             else -> ""
         }
         PanelHeader(title, onBack = { UiBus.close() })
@@ -137,7 +137,7 @@ fun PanelHost() {
                 Panel.OBD -> ObdScreen()
                 Panel.SERVICE -> ServiceScreen()
                 Panel.CARAPPS -> CarAppsScreen()
-                Panel.LOGBOOK -> cz.kuba.dash407.ui.LogbookScreen()
+                Panel.LOGBOOK, Panel.LOGBOOK_STATS -> cz.kuba.dash407.ui.LogbookScreen(p == Panel.LOGBOOK_STATS)
                 else -> Unit
             }
         }

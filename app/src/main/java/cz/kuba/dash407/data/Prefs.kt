@@ -51,7 +51,7 @@ object Prefs {
     /** Zkušebně: skrýt horní lištu rádia (stavový řádek systému), dokud je Dash 407 vpředu. */
     val hideTopBar: StateFlow<Boolean> = _hideTop
 
-    private val _hideBottom = MutableStateFlow(false)
+    private val _hideBottom = MutableStateFlow(true)
     /** Zkušebně: skrýt spodní lištu rádia (navigační lišta systému s klimatizací). */
     val hideBottomBar: StateFlow<Boolean> = _hideBottom
 
@@ -110,7 +110,7 @@ object Prefs {
         _work.value = store.getString(KEY_WORK, "") ?: ""
         _split.value = store.getBoolean(KEY_SPLIT, false)
         _hideTop.value = store.getBoolean(KEY_HIDE_TOP, false)
-        _hideBottom.value = store.getBoolean(KEY_HIDE_BOTTOM, false)
+        _hideBottom.value = store.getBoolean(KEY_HIDE_BOTTOM, true)
         _drive.value = store.getBoolean(KEY_DRIVE, true)
         _navInApp.value = store.getBoolean(KEY_NAV_IN_APP, true)
         _navTarget.value = store.getString(KEY_NAV_TARGET, null) ?: if (_navInApp.value) "dash" else "mapy"
