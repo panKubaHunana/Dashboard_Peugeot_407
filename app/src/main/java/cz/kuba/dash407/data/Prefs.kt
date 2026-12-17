@@ -14,7 +14,7 @@ object Prefs {
     private const val KEY_WORK = "addr_work"
     private const val KEY_SPLIT = "split_screen"
     private const val KEY_HIDE_TOP = "hide_top_bar"
-    private const val KEY_HIDE_BOTTOM = "hide_bottom_bar"
+    private const val KEY_HIDE_BOTTOM = "hide_bottom_bar_v50"
     private const val KEY_DRIVE = "drive_service"
     private const val KEY_NAV_IN_APP = "nav_in_app"
     private const val KEY_NAV_VOICE = "nav_voice"
