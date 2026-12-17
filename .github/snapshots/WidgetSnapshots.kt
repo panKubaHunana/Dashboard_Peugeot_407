@@ -133,9 +133,10 @@ class WidgetSnapshots {
         paparazzi.snapshot("radio_reference_native") {
             CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides owner) {
             Dash407Theme {
-                Column(Modifier.width(768.dp)) {
+                Box(Modifier.size(768.dp, 796.dp)) {
+                    cz.kuba.dash407.ui.BackgroundLayer(7, Palette.Accent, Modifier.fillMaxSize())
+                    Column(Modifier.width(768.dp)) {
                     Box(Modifier.size(768.dp, 680.dp)) {
-                        cz.kuba.dash407.ui.BackgroundLayer(7, Palette.Accent, Modifier.fillMaxSize())
                         for (cell in cz.kuba.dash407.home.LayoutStore.referenceCells()) {
                             val type = cz.kuba.dash407.home.WidgetType.of(cell.type)!!
                             Box(Modifier.offset((cell.x * 32).dp, (cell.y * 680f / cz.kuba.dash407.home.LayoutStore.ROWS).dp)
@@ -147,6 +148,7 @@ class WidgetSnapshots {
                         }
                     }
                     cz.kuba.dash407.home.DashboardBar()
+                    }
                 }
             }
             }

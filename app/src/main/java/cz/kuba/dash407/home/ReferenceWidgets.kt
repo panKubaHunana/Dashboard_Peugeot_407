@@ -43,11 +43,11 @@ private fun RefLabel(label: String, size: Float, color: Color = RefMuted, bold: 
 private fun RefWeatherRow(w: WeatherState, compact: Boolean, modifier: Modifier) {
     BoxWithConstraints(modifier) {
         val fs = (maxWidth.value / 30f).coerceIn(8f, 15f)
-        val iconSize = minOf(maxWidth / 10, maxHeight * 0.30f).coerceAtLeast(12.dp)
+        val iconSize = if (compact) minOf(maxWidth / 12, maxHeight * 0.18f).coerceAtLeast(10.dp) else minOf(maxWidth / 10, maxHeight * 0.30f).coerceAtLeast(12.dp)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-                Text(w.tempC?.roundToInt()?.let { "$it°" } ?: "–°", color = RefText, fontSize = (fs * if (compact) 2.2f else 3.2f).sp, maxLines = 1)
-                Icon(weatherIcon(w.code, w.isDay), null, tint = weatherTint(w.code, w.isDay), modifier = Modifier.size(iconSize * 1.6f))
+                Text(w.tempC?.roundToInt()?.let { "$it°" } ?: "–°", color = RefText, fontSize = (fs * if (compact) 2.0f else 3.2f).sp, maxLines = 1)
+                Icon(weatherIcon(w.code, w.isDay), null, tint = weatherTint(w.code, w.isDay), modifier = Modifier.size(iconSize * if (compact) 1.4f else 1.6f))
                 Text(if (w.code != null) Weather.describe(w.code) else "Bez dat", color = RefText, fontSize = (fs * 1.15f).sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
@@ -59,8 +59,13 @@ private fun RefWeatherRow(w: WeatherState, compact: Boolean, modifier: Modifier)
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         RefLabel(day.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Czech).replaceFirstChar { it.uppercase() }, fs, RefText)
                         Icon(weatherIcon(day.code, true), null, tint = weatherTint(day.code, true), modifier = Modifier.size(iconSize))
-                        RefLabel(day.maxC?.roundToInt()?.let { "$it°" } ?: "–", fs, RefText, true)
-                        RefLabel(day.minC?.roundToInt()?.let { "$it°" } ?: "–", fs * 0.86f)
+                        val high = day.maxC?.roundToInt()?.let { "$it°" } ?: "–"
+                        val low = day.minC?.roundToInt()?.let { "$it°" } ?: "–"
+                        if (compact) RefLabel("$high  $low", fs * 0.84f, RefText, true)
+                        else {
+                            RefLabel(high, fs, RefText, true)
+                            RefLabel(low, fs * 0.86f)
+                        }
                     }
                 }
             } else RefLabel(w.error ?: if (w.loading) "Načítání počasí" else "Předpověď nedostupná", fs)
