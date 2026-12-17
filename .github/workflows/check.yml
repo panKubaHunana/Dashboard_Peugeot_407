@@ -59,7 +59,7 @@ jobs:
           mkdir -p app/src/test/java/cz/kuba/dash407
           cp .github/snapshots/*.kt app/src/test/java/cz/kuba/dash407/
           sed -i 's/^    id("org.jetbrains.kotlin.plugin.compose")$/&\n    id("app.cash.paparazzi") version "1.3.5"/' app/build.gradle.kts
-          gradle :app:recordPaparazziDebug --stacktrace
+          gradle :app:recordPaparazziDebug --stacktrace || { cat app/build/test-results/testDebugUnitTest/TEST-cz.kuba.dash407.WidgetSnapshots.xml; exit 1; }
 
       - name: Snímky ke stažení
         if: always()

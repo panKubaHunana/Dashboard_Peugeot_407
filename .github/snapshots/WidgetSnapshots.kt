@@ -122,11 +122,20 @@ class WidgetSnapshots {
         val field = cz.kuba.dash407.data.Weather::class.java.getDeclaredField("_state").apply { isAccessible = true }
         @Suppress("UNCHECKED_CAST")
         (field.get(cz.kuba.dash407.data.Weather) as kotlinx.coroutines.flow.MutableStateFlow<cz.kuba.dash407.data.WeatherState>).value = w
+        // Paparazzi has no Activity. The real QuickDial composable registers a permission launcher even in preview.
+        val registry = object : androidx.activity.result.ActivityResultRegistry() {
+            override fun <I, O> onLaunch(requestCode: Int, contract: androidx.activity.result.contract.ActivityResultContract<I, O>,
+                input: I, options: androidx.core.app.ActivityOptionsCompat?) { error("Preview must not launch an activity") }
+        }
+        val owner = object : androidx.activity.result.ActivityResultRegistryOwner {
+            override val activityResultRegistry = registry
+        }
         paparazzi.snapshot("radio_reference_native") {
+            CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides owner) {
             Dash407Theme {
                 Column(Modifier.width(768.dp)) {
                     Box(Modifier.size(768.dp, 680.dp)) {
-                        cz.kuba.dash407.ui.ScreenBackgroundLayer(7, Palette.Accent, Modifier.fillMaxSize())
+                        cz.kuba.dash407.ui.BackgroundLayer(7, Palette.Accent, Modifier.fillMaxSize())
                         for (cell in cz.kuba.dash407.home.LayoutStore.referenceCells()) {
                             val type = cz.kuba.dash407.home.WidgetType.of(cell.type)!!
                             Box(Modifier.offset((cell.x * 32).dp, (cell.y * 680f / cz.kuba.dash407.home.LayoutStore.ROWS).dp)
@@ -139,6 +148,7 @@ class WidgetSnapshots {
                     }
                     cz.kuba.dash407.home.DashboardBar()
                 }
+            }
             }
         }
         cz.kuba.dash407.data.QuickDial.setSlot(0, null)
