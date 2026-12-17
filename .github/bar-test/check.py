@@ -7,7 +7,7 @@ def shell(*args):
     return subprocess.check_output(['adb', 'shell', *args], text=True)
 
 def dashboard():
-    shell('am','start','-n','cz.kuba.dash407/.MainActivity','--es','go','home')
+    shell('am','start','-n','cz.kuba.dash407/.MainActivity','--es','cz.kuba.dash407.GO','home')
     time.sleep(2)
 
 def find(label):
@@ -34,7 +34,7 @@ for name,pkg in [('YouTube Music','com.google.android.apps.youtube.music'),('Map
     tap(name)
     stacks=shell('am','stack','list')
     print(stacks, flush=True)
-    assert any(pkg in stack and 'mode=freeform' in stack for stack in re.split(r'(?=Stack id=)',stacks)), (name,stacks)
+    assert any(pkg in stack and 'mode=freeform' in stack.lower() for stack in re.split(r'(?=Stack id=)',stacks)), (name,stacks)
     shell('am','force-stop',pkg)
     dashboard()
 shell('media','volume','--stream','3','--set','5')
