@@ -1,6 +1,8 @@
 import re
 import subprocess
 import time
+import json
+from urllib.request import urlopen
 import xml.etree.ElementTree as ET
 
 def shell(*args):
@@ -26,6 +28,13 @@ def tap(labels):
 subprocess.run(['adb','install','-g','Dash407-4.7.1.46.apk'],check=True)
 shell('settings','put','secure','immersive_mode_confirmations','confirmed')
 shell('appops','set','cz.kuba.dash407','REQUEST_INSTALL_PACKAGES','allow')
+for _ in range(60):
+    with urlopen('https://api.github.com/repos/panKubaHunana/Dashboard_Peugeot_407/releases/latest', timeout=15) as latest:
+        if json.load(latest)['tag_name'] == 'v5.0':
+            break
+    time.sleep(8)
+else:
+    raise AssertionError('Kanál rádia zatím nenabízí 5.0.')
 shell('am','start','-n','cz.kuba.dash407/.MainActivity')
 find({'nová verze 5.0'})
 print('Stará aplikace nabídla verzi 5.0.',flush=True)
