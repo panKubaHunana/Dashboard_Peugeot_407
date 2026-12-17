@@ -26,6 +26,7 @@ object AutoStart {
             val now = SystemClock.elapsedRealtime()
             if (lastLaunch != 0L && now - lastLaunch < 15_000) return
             lastLaunch = now
+            android.util.Log.i("Dash407Diag", "AutoStart launch reason=$reason")
             context.startActivity(
                 Intent(context, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)

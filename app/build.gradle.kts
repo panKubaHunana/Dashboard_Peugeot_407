@@ -5,7 +5,7 @@ plugins {
 }
 
 // Číslo verze dodává GitHub Actions (pořadové číslo běhu); při ručním sestavení je 1.
-val ciVersion = (System.getenv("VERSION_CODE") ?: "1").toInt()
+val ciVersion = (System.getenv("VERSION_CODE") ?: "47").toInt()
 // Stálý podpisový klíč, aby šla každá nová verze nainstalovat přes starou.
 val sharedKeystore = rootProject.file("keystore/dash407.jks")
 
@@ -18,7 +18,7 @@ android {
         minSdk = 29
         targetSdk = 34
         versionCode = ciVersion
-        versionName = "5.0"
+        versionName = "5.0.1.47-test"
         // GitHub Actions dodá přesné označení vydání (např. 2.7 nebo 2.7.23),
         // aby aplikace při kontrole aktualizací poznala, kterou verzi má.
         System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() }?.let { versionName = it }
@@ -79,4 +79,5 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    testImplementation("junit:junit:4.13.2")
 }

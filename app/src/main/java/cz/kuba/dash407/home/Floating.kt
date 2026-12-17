@@ -284,16 +284,21 @@ fun QuickDial4Widget(modifier: Modifier, preview: Boolean) {
         contentAlignment = Alignment.Center
     ) {
         val vertical = maxHeight >= maxWidth
-        val cell = if (vertical) maxHeight / DIAL4_COUNT else maxWidth / DIAL4_COUNT
+        val footer = if (maxHeight >= 124.dp) 36.dp else 0.dp
+        val bodyH = maxHeight - footer
+        val cell = if (vertical) bodyH / DIAL4_COUNT else maxWidth / DIAL4_COUNT
         val labelH = 22.dp
-        val disc = minOf(if (vertical) maxWidth * 0.8f else maxHeight * 0.8f, cell - 12.dp - labelH, 88.dp).coerceAtLeast(28.dp)
+        val disc = minOf(if (vertical) maxWidth * 0.8f else bodyH * 0.8f, cell - 12.dp - labelH, 88.dp).coerceAtLeast(28.dp)
 
         // 4.3: zadaný kontakt = plná zelená ikona sluchátka, volné tlačítko = obrys bez výplně;
         // nad ikonou je jméno kontaktu (u volného „Nezadáno“).
         @Composable
         fun Item(i: Int) {
             val c = slots.getOrNull(i)
-            val green = Color(0xFF0C940C)
+            val shape = RoundedCornerShape(disc * 0.21f)
+            val rim = Brush.sweepGradient(listOf(Color.White, Color(0xFF787D83), Color(0xFFDCE0E3), Color(0xFF555B60), Color.White))
+            val face = if (c != null) Brush.verticalGradient(listOf(Color(0xFF69C638), Color(0xFF0C940C), Color(0xFF004D00)))
+                else Brush.sweepGradient(listOf(Color(0xFFE9E9E9), Color(0xFF7B8183), Color(0xFFF9F9F9), Color(0xFF818588), Color(0xFFE9E9E9)))
             Column(Modifier.width(if (vertical) maxWidth else disc + 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     c?.name ?: "Nezadáno", color = if (c != null) Color.White else Color(0xFF7A828C),
@@ -304,10 +309,10 @@ fun QuickDial4Widget(modifier: Modifier, preview: Boolean) {
                 )
                 Box(
                     Modifier.size(disc)
-                        .shadow(if (c != null) 8.dp else 0.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
-                        .clip(CircleShape)
-                        .background(if (c != null) green else Color(0x14FFFFFF))
-                        .then(if (c == null) Modifier.border((disc.value * 0.04f).coerceAtLeast(2f).dp, Color(0xFF6E7C73), CircleShape) else Modifier)
+                        .shadow(7.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+                        .clip(shape).background(rim).padding((disc.value * 0.055f).dp)
+                        .clip(shape).background(Color(0xFF15191C)).padding(2.dp)
+                        .clip(shape).background(face)
                         .combinedClickable(
                             enabled = !preview,
                             onClick = { if (c != null) dial(c.number) else editing = i },
@@ -316,14 +321,21 @@ fun QuickDial4Widget(modifier: Modifier, preview: Boolean) {
                     contentAlignment = Alignment.Center
                 ) {
                     if (c != null) Icon(Icons.Filled.Phone, c.name, tint = Color.White, modifier = Modifier.size(disc * 0.5f))
-                    else Icon(Icons.Outlined.Phone, "Nastavit rychlou volbu ${i + 1}", tint = Color(0xFF2E9A2E), modifier = Modifier.size(disc * 0.5f))
+                    else Icon(Icons.Filled.Phone, "Nastavit rychlou volbu ${i + 1}", tint = Color(0xFF2E9A2E), modifier = Modifier.size(disc * 0.5f))
                 }
             }
         }
-        if (vertical) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally) {
-            for (i in 0 until DIAL4_COUNT) Item(i)
-        } else Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            for (i in 0 until DIAL4_COUNT) Item(i)
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (vertical) Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally) {
+                for (i in 0 until DIAL4_COUNT) Item(i)
+            } else Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                for (i in 0 until DIAL4_COUNT) Item(i)
+            }
+            if (footer > 0.dp) Box(Modifier.fillMaxWidth().height(footer).clip(RoundedCornerShape(8.dp))
+                .background(Color(0x302E9A2E)).clickable(enabled = !preview) { QuickDial.openNativePhone(context) },
+                contentAlignment = Alignment.Center) {
+                Text("Telefon", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
+            }
         }
     }
     editing?.let { i -> SlotDialog(i, slots.getOrNull(i)) { editing = null } }

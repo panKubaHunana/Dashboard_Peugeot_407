@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        android.util.Log.i("Dash407Diag", "DASH activity created")
         Prefs.init(this)
         cz.kuba.dash407.bar.TopBar.init(this)
         AppearanceStore.init()
@@ -71,6 +72,7 @@ class MainActivity : ComponentActivity() {
         cz.kuba.dash407.data.ServiceBook.init(this)
         cz.kuba.dash407.car.Obd.init()
         cz.kuba.dash407.data.QuickDial.init()
+        cz.kuba.dash407.data.CallState.init()
         cz.kuba.dash407.data.CarApps.init()
         McuLink.start(packageName)
         AppsRepo.reload(this)
@@ -104,6 +106,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        android.util.Log.i("Dash407Diag", "DASH activity resumed")
         cz.kuba.dash407.car.Engine.onAcc(true)
         // 4.0: vlastní horní lišta – rádio službu po startu maže, zapíše se znovu.
         cz.kuba.dash407.bar.TopBar.ensure(this)
@@ -125,6 +128,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        android.util.Log.i("Dash407Diag", "DASH activity paused")
         Gps.stop()
         Trip.save()
         poll?.cancel()

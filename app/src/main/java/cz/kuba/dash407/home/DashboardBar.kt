@@ -1,6 +1,8 @@
 package cz.kuba.dash407.home
 
 import android.content.Context
+import android.content.Intent
+import android.util.Log
 import android.media.AudioManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,16 +33,30 @@ fun DashboardBar() {
     val context = LocalContext.current
     fun launch(name: String, pkg: String) {
         UiBus.float = null
-        when {
-            context.packageManager.getLaunchIntentForPackage(pkg) == null -> toast(context, "$name není v rádiu nainstalovaný.")
-            !MapyWindow.supported(context) -> toast(context, "Zapni plovoucí okna v Nastavení › Navigace.")
-            !MapyWindow.openPackage(context, pkg) -> toast(context, "Okno $name se nepodařilo otevřít.")
+        val intent = context.packageManager.getLaunchIntentForPackage(pkg)
+        if (intent == null) { toast(context, "$name není v rádiu nainstalovaný."); return }
+        if (MapyWindow.supported(context) && MapyWindow.openPackage(context, pkg)) return
+        // Freeform is optional on OEM radio. Follow the same native fallback as MapyWindow.open().
+        try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Log.i("Dash407Diag", "Dashboard shortcut normal activity: $pkg")
+        } catch (e: Exception) {
+            Log.w("Dash407Diag", "Dashboard shortcut failed: $pkg ${e.javaClass.simpleName}")
+            toast(context, "$name se nepodařilo otevřít.")
         }
     }
     fun volume(direction: Int) {
         val audio = context.getSystemService(AudioManager::class.java)
         if (audio == null || audio.isVolumeFixed) toast(context, "Hlasitost řídí přímo rádio.")
-        else audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+        else {
+            try {
+                Log.i("Dash407Diag", "Volume before=${audio.getStreamVolume(AudioManager.STREAM_MUSIC)} direction=$direction")
+                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+            } catch (e: Exception) {
+                Log.w("Dash407Diag", "Volume failed: ${e.javaClass.simpleName}")
+                toast(context, "Hlasitost musí řídit přímo rádio.")
+            }
+        }
     }
     BoxWithConstraints(Modifier.fillMaxWidth().height(116.dp)) {
         val side = minOf(62.dp, maxWidth / 6)

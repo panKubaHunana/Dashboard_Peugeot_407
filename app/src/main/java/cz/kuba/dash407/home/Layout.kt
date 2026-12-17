@@ -302,6 +302,47 @@ object LayoutStore {
     fun rename(slot: Slot, name: String) = change(slot) { it.copy(name = name.ifBlank { it.name }) }
     fun setEnabled(slot: Slot, enabled: Boolean) = change(slot) { it.copy(enabled = enabled || slot == Slot.CENTER) }
 
+    // The test layout is opt-in. Keep the current Home only; do not touch other pages, contacts or logs.
+    private const val REF_BACKUP = "reference_home_backup"
+    fun hasReferenceBackup(): Boolean = Prefs.shared().contains(REF_BACKUP)
+    fun applyReferenceHome() {
+        if (!hasReferenceBackup()) {
+            val cs = JSONArray()
+            page(Slot.CENTER).cells.forEach { c ->
+                cs.put(JSONObject().put("id", c.id).put("type", c.type).put("x", c.x).put("y", c.y)
+                    .put("w", c.w).put("h", c.h).put("scale", c.scale.toDouble()).put("look", c.look))
+            }
+            // Persist before replacing the current widgets.
+            if (!Prefs.shared().edit().putString(REF_BACKUP, JSONObject().put("rows", ROWS).put("cells", cs).toString()).commit()) return
+        }
+        setCells(Slot.CENTER, referenceCells())
+    }
+
+    fun restoreReferenceHome(): Boolean {
+        return try {
+            val raw = Prefs.shared().getString(REF_BACKUP, null) ?: return false
+            val obj = JSONObject(raw)
+            val rows = obj.getInt("rows").coerceAtLeast(1)
+            val cs = obj.getJSONArray("cells")
+            val cells = (0 until cs.length()).map { i ->
+                val c = cs.getJSONObject(i)
+                scaleRows(Cell(c.getString("id"), c.getString("type"), c.getInt("x"), c.getInt("y"),
+                    c.getInt("w"), c.getInt("h"), c.optDouble("scale", 1.0).toFloat(), c.optInt("look", 0)), rows, ROWS)
+            }
+            setCells(Slot.CENTER, cells)
+            Prefs.shared().edit().remove(REF_BACKUP).apply()
+            true
+        } catch (_: Exception) { false }
+    }
+
+    internal fun referenceCells(): List<Cell> = listOf(
+        f(WidgetType.PHONE_DIAL4, 0, 1, 4, 17),
+        f(WidgetType.REF_CLOCK_WEATHER, 5, 0, 19, 4),
+        f(WidgetType.REF_TRIP, 5, 4, 19, 9),
+        f(WidgetType.REF_WEATHER, 4, 13, 9, 8),
+        f(WidgetType.REF_CAR, 13, 13, 11, 8)
+    )
+
     fun resetAll() {
         _pages.value = defaults()
         save()

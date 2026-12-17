@@ -167,13 +167,20 @@ fun SettingsScreen() {
 
         var phoneInfo by remember { mutableStateOf<String?>(null) }
         var choosePhone by remember { mutableStateOf(false) }
-        Card("Telefon a kontakty", "Vyber skutečnou aplikaci Bluetooth telefonu rádia. Rychlá volba používá dosavadní systémové vytáčení; stav a tlačítka hovoru Dash přebírá jen z důvěryhodných oznámení. Pokud je rádio neposkytuje, otevři Telefon přímo z lišty hovoru. Datová SIM se tímto nastavením nevybírá.") {
+        Card("Telefon a kontakty", "Vyber skutečnou aplikaci Bluetooth telefonu rádia. Výchozí režim přenechá vytáčení, příjem i zavěšení původní aplikaci rádia (jako verze 3.0). Tlačítko Telefon v Rychlé volbě otevře její ovládání. Datová SIM se tímto nastavením nevybírá.") {
             val apps by cz.kuba.dash407.data.AppsRepo.apps.collectAsState()
             val pkg = cz.kuba.dash407.data.QuickDial.phoneApp()
             Text(
                 "Aplikace pro telefon: " + (apps.firstOrNull { it.packageName == pkg }?.label ?: if (pkg.isBlank()) "nevybráno" else pkg),
                 color = Palette.Text, fontSize = 15.sp
             )
+            val observe by cz.kuba.dash407.data.CallState.observationEnabled.collectAsState()
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Zkušební lišta hovorů DASH", color = Palette.Text, modifier = Modifier.weight(1f))
+                Switch(checked = observe, onCheckedChange = { cz.kuba.dash407.data.CallState.setObservationEnabled(it) })
+            }
+            Text("Zapínej až po ověření nativního telefonu. Lišta umí jen stav a akce z oznámení zvolené aplikace. Bez nich použij Telefon rádia.", color = Palette.Muted, fontSize = 13.sp)
+            OutlinedButton(onClick = { cz.kuba.dash407.data.QuickDial.openNativePhone(context) }, shape = RoundedCornerShape(16.dp)) { Text("Otevřít Telefon rádia") }
             phoneInfo?.let { Text(it, color = Palette.Muted, fontSize = 13.sp) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { choosePhone = true }, shape = RoundedCornerShape(16.dp)) { Text("Vybrat aplikaci") }

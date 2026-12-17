@@ -30,6 +30,8 @@ object QuickDial {
     private val _slots = MutableStateFlow<List<DialContact?>>(List(SLOTS) { null })
     val slots: StateFlow<List<DialContact?>> = _slots
     private var loaded = false
+    private var lastDialAt = -1L
+    private var lastHandler: String? = null
 
     fun init() {
         if (loaded) return
@@ -69,6 +71,7 @@ object QuickDial {
 
     fun setPhoneApp(pkg: String) {
         try { Prefs.shared().edit().putString(KEY_PHONE_APP, pkg).apply() } catch (e: Exception) { }
+        CallState.phoneAppChanged()
     }
 
     /** Aplikace, které vypadají jako telefon / Bluetooth (nabídnou se nahoře ve výběru). */
@@ -197,7 +200,10 @@ object QuickDial {
 
     /** Open only the configured phone app or the resolved handler, never generic Contacts. */
     fun openPhone(context: Context, preferred: String?): Boolean {
-        for (pkg in listOfNotNull(phoneApp().takeIf { it.isNotBlank() }, preferred).distinct()) {
+        val resolved = try {
+            context.packageManager.resolveActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:")), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        } catch (e: Exception) { null }
+        for (pkg in listOfNotNull(phoneApp().takeIf { it.isNotBlank() }, preferred, lastHandler, resolved).distinct()) {
             if (pkg == context.packageName || pkg == "android") continue
             try {
                 val launch = context.packageManager.getLaunchIntentForPackage(pkg) ?: continue
@@ -210,12 +216,18 @@ object QuickDial {
         return false
     }
 
-    fun call(context: Context, number: String, direct: Boolean) {
-        if (!CallState.canDial()) {
-            Toast.makeText(context, "Nejdřív ukonči předchozí hovor v telefonu nebo skryj nepotvrzenou lištu", Toast.LENGTH_LONG).show()
-            return
+    /** Ruční návrat do nativního ovládání. Nikdy automaticky nevytáčí druhý hovor. */
+    fun openNativePhone(context: Context) {
+        if (!openPhone(context, null)) {
+            Toast.makeText(context, "Vyber Bluetooth telefon rádia v Nastavení › Telefon a kontakty", Toast.LENGTH_LONG).show()
         }
+    }
+
+    fun call(context: Context, number: String, direct: Boolean) {
         if (number.isBlank()) return
+        // Zabrání jen bezprostřednímu dvojkliku, nikoli novému hovoru po ukončení starého.
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!CallSession.shouldPassDial(lastDialAt, now)) return
         val uri = Uri.parse("tel:" + Uri.encode(number))
         val action = if (direct && canCall(context)) Intent.ACTION_CALL else Intent.ACTION_DIAL
         val intent = Intent(action, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -224,13 +236,16 @@ object QuickDial {
             context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
         } catch (e: Exception) { null }
         try {
+            android.util.Log.i("Dash407Diag", "Dial route: action=$action handler=${handler ?: "unknown"}")
             context.startActivity(intent)
         } catch (e: Exception) {
             android.util.Log.w("Dash407Call", "Dial launch failed: ${e.javaClass.simpleName}")
             Toast.makeText(context, "Rádio nemá dostupnou aplikaci pro volání", Toast.LENGTH_LONG).show()
             return
         }
-        if (action == Intent.ACTION_CALL) {
+        lastDialAt = now
+        lastHandler = handler
+        if (action == Intent.ACTION_CALL && CallState.observationEnabled.value) {
             CallState.dialed(_slots.value.firstOrNull { it?.number == number }?.name, number, handler)
         }
         // ACTION_DIAL only opens the dialer; never claim an active call from that alone.

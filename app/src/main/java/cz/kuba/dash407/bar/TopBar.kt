@@ -323,10 +323,18 @@ class TopBarView(private val svc: TopBarService) : View(svc) {
             // tmavý lesklý střed
             p.shader = RadialGradient(x, cy - rr * 0.4f, rr, intArrayOf(if (on) Color.rgb(0x40, 0x46, 0x4E) else Color.rgb(0x30, 0x35, 0x3C), Color.rgb(0x12, 0x14, 0x17), Color.rgb(0x0A, 0x0B, 0x0D)), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
             c.drawCircle(x, cy, rr - 6.5f, p); p.shader = null
-            // bílá ikona
-            p.color = Color.WHITE
+            // Barevné piktogramy podle kovové předlohy.
+            p.color = intArrayOf(0xFF9BDAC2.toInt(), 0xFFFFE9A0.toInt(), 0xFF9ACAE5.toInt(), 0xFF9ACAE5.toInt(), 0xFFF5B16E.toInt(), 0xFF77D88B.toInt())[i]
             p.setShadowLayer(3f, 0f, 1f, Color.argb(200, 0, 0, 0))
-            if (i == 4) {
+            if (i == 0) {
+                p.style = Paint.Style.STROKE; p.strokeWidth = 3.2f
+                val colors = intArrayOf(0xFF81DCA7.toInt(), 0xFFFF9DA3.toInt(), 0xFF96C5E7.toInt(), 0xFFFFDD82.toInt())
+                var index = 0
+                for (dx in intArrayOf(-9, 9)) for (dy in intArrayOf(-9, 9)) {
+                    p.color = colors[index++]
+                    c.drawRoundRect(x + dx - 6, cy + dy - 6, x + dx + 6, cy + dy + 6, 3f, 3f, p)
+                }
+            } else if (i == 4) {
                 p.style = Paint.Style.FILL
                 c.drawPath(gear(x, cy), p)
             } else {

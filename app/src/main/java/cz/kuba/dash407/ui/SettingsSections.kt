@@ -81,7 +81,33 @@ fun SettingsSections() {
 @Composable
 private fun WidgetsGroup() {
     val a by AppearanceStore.state.collectAsState()
+    val context = LocalContext.current
+    var presetDialog by remember { mutableStateOf(false) }
+    var backedUp by remember { mutableStateOf(cz.kuba.dash407.home.LayoutStore.hasReferenceBackup()) }
     GroupTitle("WIDGETY")
+    Card("Předloha Domů – kov", "Nativní testovací rozložení 17. 12.; původní widgety Domů zůstanou v záloze. Kontakty, kniha jízd a ostatní plochy se nemění.") {
+        Button(onClick = { presetDialog = true }) { Text("Použít rozložení z předlohy") }
+        if (backedUp) OutlinedButton(onClick = {
+            val ok = cz.kuba.dash407.home.LayoutStore.restoreReferenceHome()
+            backedUp = cz.kuba.dash407.home.LayoutStore.hasReferenceBackup()
+            toast(context, if (ok) "Původní rozložení obnoveno" else "Obnovení se nezdařilo")
+        }) { Text("Obnovit původní widgety Domů") }
+    }
+    if (presetDialog) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { presetDialog = false },
+        title = { Text("Použít kovovou předlohu Domů?") },
+        text = { Text("Změní se pouze rozložení widgetů Domů. Původní rozložení lze obnovit z tohoto nastavení.") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = {
+            cz.kuba.dash407.home.LayoutStore.applyReferenceHome()
+            backedUp = cz.kuba.dash407.home.LayoutStore.hasReferenceBackup()
+            presetDialog = false
+            if (backedUp) {
+                AppearanceStore.update { it.copy(background = 7) }
+                toast(context, "Předloha Domů nastavena")
+            } else toast(context, "Zálohu se nepodařilo uložit; rozložení nezměněno")
+        }) { Text("Použít") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { presetDialog = false }) { Text("Zrušit") } }
+    )
     Card("Vzhled widgetů", "Platí pro všechny widgety najednou. Změna je hned vidět na ploše; styl jednotlivého widgetu změníš v úpravách plochy tlačítkem Vzhled.") {
         Text("Pozadí plochy", color = Palette.Text, fontSize = 16.sp)
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

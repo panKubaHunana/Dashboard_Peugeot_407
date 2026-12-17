@@ -51,12 +51,16 @@ enum class WidgetType(
     CAR_APPS("Zvuk, volant, klima", "Rychlé zkratky: DSP a ekvalizér, učení tlačítek na volantu, klimatizace, nastavení vozu", Category.VEHICLE, 4, 2, 2, 1),
     SERVICE("Servis", "Nejbližší termín z servisní knížky: olej, filtry, brzdy", Category.VEHICLE, 2, 2, 2, 2),
     FUEL("Spotřeba z tankování", "Dlouhodobý průměr a poslední nádrž", Category.VEHICLE, 2, 2, 2, 2),
+    REF_CLOCK_WEATHER("Hodiny a předpověď – kov", "Hodiny, datum, počasí a pětidenní předpověď podle předlohy", Category.INFO, 4, 2, 2, 2, gridW = 20, gridH = 4),
+    REF_TRIP("Rychlost a Trip – kov", "Digitální GPS rychlost, tachometr, Trip 1 a 2, dojezd a průměr z CAN", Category.DRIVING, 3, 5, 2, 3, gridW = 20, gridH = 9),
+    REF_WEATHER("Počasí – kov", "Aktuální počasí a pětidenní předpověď", Category.INFO, 2, 4, 2, 3, gridW = 9, gridH = 7),
+    REF_CAR("Stav vozu – kov", "Vodorovný vůz, výstrahy, napětí, ruční brzda a světla", Category.VEHICLE, 2, 4, 2, 3, gridW = 10, gridH = 7),
     CLOCK("Hodiny", "Čas a datum", Category.INFO, 4, 2, 1, 1),
     WEATHER("Počasí", "Aktuální teplota a předpověď na 5 dní v místě, kde jsi", Category.INFO, 2, 3, 2, 2),
     MEDIA("Právě hraje", "Skladba, obal alba a ovládání přehrávání", Category.MEDIA, 2, 3, 2, 2),
     PHONE_DIAL("Rychlá volba", "Pět kontaktů v zelených kolečkách se jménem a seznam kontaktů, volání jedním klepnutím", Category.PHONE, 1, 7, 1, 1),
     DOCK("Dok aplikací", "Oblíbené aplikace na jedno klepnutí", Category.MEDIA, 4, 2, 1, 1),
-    PHONE_DIAL4("Rychlá volba 4×", "Čtyři kontakty v tmavě zelených kruzích pod sebou, volání jedním klepnutím", Category.PHONE, 1, 7, 1, 2, gridW = 3, gridH = 12),
+    PHONE_DIAL4("Rychlá volba 4×", "Čtyři kontakty na kovových zelených tlačítkách pod sebou, volání jedním klepnutím", Category.PHONE, 1, 7, 1, 2, gridW = 3, gridH = 12),
     DOCK_PHONE("Dok: Telefon", "Ikona, která otevře plovoucí okno s rychlou volbou a kontakty", Category.DOCK, 1, 3, 1, 1),
     DOCK_MUSIC("Dok: YouTube Music", "Ikona, která otevře plovoucí okno přehrávače", Category.DOCK, 1, 3, 1, 1),
     DOCK_NAV("Dok: Navigace", "Ikona, která otevře Mapy.com v plovoucím okně (podržením zavřeš)", Category.DOCK, 1, 3, 1, 1),
@@ -130,6 +134,10 @@ fun WidgetContent(type: WidgetType, cell: Cell?, modifier: Modifier = Modifier, 
         WidgetType.FUEL -> FuelWidget(modifier, preview)
         WidgetType.SERVICE -> ServiceWidget(modifier, preview)
         WidgetType.CAR_APPS -> CarAppsWidget(modifier, preview)
+        WidgetType.REF_CLOCK_WEATHER -> ReferenceClockWeather(modifier)
+        WidgetType.REF_TRIP -> ReferenceTrip(modifier, preview)
+        WidgetType.REF_WEATHER -> ReferenceWeather(modifier)
+        WidgetType.REF_CAR -> ReferenceCar(modifier)
         WidgetType.CLOCK -> ClockWidget(modifier)
         WidgetType.WEATHER -> WeatherWidget(modifier, preview)
         WidgetType.MEDIA -> MediaWidget(modifier, preview)

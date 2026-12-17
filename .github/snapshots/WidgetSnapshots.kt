@@ -2,6 +2,9 @@ package cz.kuba.dash407
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -107,6 +110,39 @@ class WidgetSnapshots {
                 Cell(12, 4) { CompassWidget(it) }
             }
         }
+    }
+
+    @Test fun radio_reference_native() {
+        setCar(); setSpeed(109); setZone("RURAL")
+        cz.kuba.dash407.data.QuickDial.setSlot(0, cz.kuba.dash407.data.DialContact("Kontakt A", "000"))
+        cz.kuba.dash407.data.QuickDial.setSlot(1, cz.kuba.dash407.data.DialContact("Kontakt B", "000"))
+        val w = cz.kuba.dash407.data.WeatherState(tempC = 1.0, code = 45,
+            at = System.currentTimeMillis(), place = "Ukázka",
+            days = (0..4).map { cz.kuba.dash407.data.DayForecast(java.time.LocalDate.now().plusDays(it.toLong()), 3, 5.0 + it, 1.0 + it, null) })
+        val field = cz.kuba.dash407.data.Weather::class.java.getDeclaredField("_state").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (field.get(cz.kuba.dash407.data.Weather) as kotlinx.coroutines.flow.MutableStateFlow<cz.kuba.dash407.data.WeatherState>).value = w
+        paparazzi.snapshot("radio_reference_native") {
+            Dash407Theme {
+                Column(Modifier.width(768.dp)) {
+                    Box(Modifier.size(768.dp, 680.dp)) {
+                        cz.kuba.dash407.ui.ScreenBackgroundLayer(7, Palette.Accent, Modifier.fillMaxSize())
+                        for (cell in cz.kuba.dash407.home.LayoutStore.referenceCells()) {
+                            val type = cz.kuba.dash407.home.WidgetType.of(cell.type)!!
+                            Box(Modifier.offset((cell.x * 32).dp, (cell.y * 680f / cz.kuba.dash407.home.LayoutStore.ROWS).dp)
+                                .size((cell.w * 32).dp, (cell.h * 680f / cz.kuba.dash407.home.LayoutStore.ROWS).dp).padding(3.dp)) {
+                                CompositionLocalProvider(cz.kuba.dash407.ui.LocalBare provides true) {
+                                    cz.kuba.dash407.home.WidgetContent(type, cell, Modifier.fillMaxSize(), preview = true)
+                                }
+                            }
+                        }
+                    }
+                    cz.kuba.dash407.home.DashboardBar()
+                }
+            }
+        }
+        cz.kuba.dash407.data.QuickDial.setSlot(0, null)
+        cz.kuba.dash407.data.QuickDial.setSlot(1, null)
     }
 
     @Test fun rychlost_v_obci() {
