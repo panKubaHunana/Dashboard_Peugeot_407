@@ -23,6 +23,12 @@ object AutoStart {
         try {
             Prefs.init(context.applicationContext)
             if (!Opts.autoStart.value) return
+            // 5.0.2: během hovoru Dash nikdy nevytahovat před telefon rádia (rozsvícení displeje při hovoru
+            // jinak přikryje obrazovku telefonu – černá obrazovka).
+            if (inCall(context)) {
+                Prefs.shared().edit().putString("autostart_last", "$reason: přeskočeno (hovor)").apply()
+                return
+            }
             val now = SystemClock.elapsedRealtime()
             if (lastLaunch != 0L && now - lastLaunch < 15_000) return
             lastLaunch = now
@@ -35,6 +41,14 @@ object AutoStart {
             try { Prefs.shared().edit().putString("autostart_last", "$reason: ${e.message}").apply() } catch (e2: Exception) { }
         }
     }
+
+    /** Probíhá nebo se vytáčí hovor (režim zvuku, nebo hovor zadaný přes Dash). */
+    fun inCall(context: Context): Boolean = try {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        val m = am.mode
+        m == android.media.AudioManager.MODE_IN_CALL || m == android.media.AudioManager.MODE_IN_COMMUNICATION ||
+            m == android.media.AudioManager.MODE_RINGTONE || CallState.state.value.active
+    } catch (e: Exception) { false }
 
     fun last(): String = try { Prefs.shared().getString("autostart_last", "") ?: "" } catch (e: Exception) { "" }
 }

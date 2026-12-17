@@ -1,3 +1,7 @@
+## Dash 407 – verze 5.0.2
+
+- Telefon: během hovoru se Dash už nevytahuje před telefon rádia po rozsvícení displeje (možná příčina černé obrazovky).
+
 ## Dash 407 – verze 5.0
 
 Nová spodní lišta otevírá YouTube Music, Mapy.com a Pitomečka (ChatGPT) v plovoucích oknech, přechází do Diagnostiky a přímo na statistiku Knihy jízd. Dvě horní tlačítka ovládají hlasitost médií. Plovoucí okna vyžadují podporu rádia a nainstalované aplikace.
