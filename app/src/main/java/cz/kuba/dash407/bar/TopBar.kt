@@ -320,12 +320,19 @@ class TopBarView(private val svc: TopBarService) : View(svc) {
             // tmavý lesklý střed
             p.shader = RadialGradient(x, cy - rr * 0.4f, rr, intArrayOf(if (on) Color.rgb(0x40, 0x46, 0x4E) else Color.rgb(0x30, 0x35, 0x3C), Color.rgb(0x12, 0x14, 0x17), Color.rgb(0x0A, 0x0B, 0x0D)), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
             c.drawCircle(x, cy, rr - 6.5f, p); p.shader = null
-            // bílá ikona
-            p.color = Color.WHITE
+            // barevná ikona (3.0.4, Kubovo zadání): Aplikace 4 barvy, Domů žlutá, skladby modrá, Nastavení cihlová, Zpět červená
+            p.color = IconColors[i]
             p.setShadowLayer(3f, 0f, 1f, Color.argb(200, 0, 0, 0))
             if (i == 4) {
                 p.style = Paint.Style.FILL
                 c.drawPath(gear(x, cy), p)
+            } else if (i == 0) {
+                p.style = Paint.Style.STROKE; p.strokeWidth = 3.4f; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
+                var k = 0
+                for (dy in intArrayOf(-9, 9)) for (dx in intArrayOf(-9, 9)) {
+                    p.color = AppsColors[k++]
+                    c.drawRoundRect(x + dx - 6, cy + dy - 6, x + dx + 6, cy + dy + 6, 3f, 3f, p)
+                }
             } else {
                 p.style = Paint.Style.STROKE; p.strokeWidth = 3.4f; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
                 c.drawPath(icon(i, x, cy), p)
@@ -333,6 +340,11 @@ class TopBarView(private val svc: TopBarService) : View(svc) {
             p.clearShadowLayer()
         }
     }
+
+    /** Barvy ikon zleva: Aplikace, Domů, Předchozí, Další, Nastavení, Zpět (stejné jako v Sandboxu lista.js). */
+    private val IconColors = intArrayOf(0xFFFFFFFF.toInt(), 0xFFF3D46B.toInt(), 0xFF7FB2F0.toInt(), 0xFF7FB2F0.toInt(), 0xFFD2693C.toInt(), 0xFFF0504A.toInt())
+    /** Aplikace: čtverečky vlevo nahoře zelená, vpravo nahoře modrá, vlevo dole červená, vpravo dole žlutá. */
+    private val AppsColors = intArrayOf(0xFF7ED68F.toInt(), 0xFF7FB2F0.toInt(), 0xFFF07A74.toInt(), 0xFFF3D46B.toInt())
 
     /** Ozubené kolo: 8 zubů a otvor uprostřed. */
     private fun gear(x: Float, cy: Float): Path {
