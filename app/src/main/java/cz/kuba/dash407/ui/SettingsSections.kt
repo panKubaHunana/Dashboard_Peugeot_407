@@ -111,7 +111,6 @@ private fun BehaviourGroup() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val a by AppearanceStore.state.collectAsState()
-    val topBar by TopBar.wanted.collectAsState()
     val sound by Opts.soundAlerts.flow.collectAsState()
     val mapyKey by Prefs.mapyKey.collectAsState()
     val home by Prefs.homeAddress.collectAsState()
@@ -124,8 +123,7 @@ private fun BehaviourGroup() {
     var workText by remember { mutableStateOf(work) }
 
     GroupTitle("CHOVÁNÍ APLIKACE")
-    Card("Horní lišta a upozornění", "Horní lišta Dash 407 nahradí lištu rádia šesti tlačítky (Aplikace, Domů, skladby, Nastavení, Zpět). Pojistka: podržením Domů na 3 s se vypne. Povolení a stav lišty najdeš níže v části Systém.") {
-        SwitchLine("Horní lišta Dash 407", topBar) { TopBar.setWanted(context, it) }
+    Card("Upozornění", "Lišty rádia a lišty Dash 407 se nastavují v části Systém (Nastavení › Lišty).") {
         SwitchLine("Zvukové výstrahy (dveře za jízdy, přehřátí, nízké napětí, nový chybový kód)", sound) { Opts.soundAlerts.set(it) }
         Text("Bez zvuku se výstraha ukáže jen jako krátké hlášení na obrazovce.", color = Palette.Muted, fontSize = 13.sp)
     }

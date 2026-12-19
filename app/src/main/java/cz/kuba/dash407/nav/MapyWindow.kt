@@ -24,6 +24,9 @@ import cz.kuba.dash407.MainActivity
  * Když má Dash 407 oprávnění WRITE_SECURE_SETTINGS (stejné jako pro skrytí lišt), zapne je sám.
  */
 object MapyWindow {
+    /** 5.1: plovoucí okna (freeform) jsou vypnutá, aplikace se otevírají normálně na celou obrazovku. */
+    const val DISABLED = true
+
     private const val FREEFORM = "enable_freeform_support"
     private const val RESIZABLE = "force_resizable_activities"
     /** WindowConfiguration.WINDOWING_MODE_FREEFORM (skrytá konstanta Androidu). */
@@ -43,11 +46,12 @@ object MapyWindow {
 
     /** Rádio umí okna freeform (vlastnost systému, nebo zapnuté nastavení – to platí až po restartu). */
     fun supported(context: Context): Boolean =
-        context.packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT) ||
-            global(context, FREEFORM) != 0
+        !DISABLED && (context.packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT) ||
+            global(context, FREEFORM) != 0)
 
     /** Zapne okna freeform v nastavení systému. Vrací text pro uživatele. */
     fun enable(context: Context): String {
+        if (DISABLED) return "Plovoucí okna jsou ve verzi 5.1 vypnutá"
         if (!hasPermission(context)) return "Chybí oprávnění – okna zapni jednou přes ADB (návod v Nastavení › Navigace)"
         return try {
             Settings.Global.putInt(context.contentResolver, FREEFORM, 1)

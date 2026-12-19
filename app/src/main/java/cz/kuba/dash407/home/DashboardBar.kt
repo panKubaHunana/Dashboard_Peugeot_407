@@ -33,7 +33,10 @@ fun DashboardBar() {
         UiBus.float = null
         when {
             context.packageManager.getLaunchIntentForPackage(pkg) == null -> toast(context, "$name není v rádiu nainstalovaný.")
-            !MapyWindow.supported(context) -> toast(context, "Zapni plovoucí okna v Nastavení › Navigace.")
+            // 5.1: bez plovoucích oken – aplikace se otevře normálně na celou obrazovku.
+            !MapyWindow.supported(context) -> try {
+                context.startActivity(context.packageManager.getLaunchIntentForPackage(pkg)!!.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (e: Exception) { toast(context, "$name se nepodařilo otevřít.") }
             !MapyWindow.openPackage(context, pkg) -> toast(context, "Okno $name se nepodařilo otevřít.")
         }
     }

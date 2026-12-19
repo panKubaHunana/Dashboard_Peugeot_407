@@ -154,9 +154,11 @@ private fun AppRoot() {
     }
     // Zkušebně skryté lišty rádia. Když je jednotka kreslí jako systémové lišty Androidu, zmizí;
     // tahem od okraje obrazovky se na chvíli ukážou.
-    val hideTop by Prefs.hideTopBar.collectAsState()
-    val hideBottom by Prefs.hideBottomBar.collectAsState()
-    val topBar by cz.kuba.dash407.bar.TopBar.wanted.collectAsState()
+    val topMode by cz.kuba.dash407.bar.BarModes.top.collectAsState()
+    val bottomMode by cz.kuba.dash407.bar.BarModes.bottom.collectAsState()
+    val hideTop = topMode == cz.kuba.dash407.bar.BarMode.HIDDEN
+    val hideBottom = bottomMode == cz.kuba.dash407.bar.BarMode.HIDDEN
+    val topBar = topMode == cz.kuba.dash407.bar.BarMode.DASH
     val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
     androidx.compose.runtime.LaunchedEffect(hideTop, hideBottom, topBar) {
         val w = activity?.window ?: return@LaunchedEffect

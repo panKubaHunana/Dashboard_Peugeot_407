@@ -1,3 +1,11 @@
+## Dash 407 – verze 5.1
+
+- Lišty: nová spodní lišta Dash 407 leží přesně na liště klimatizace rádia a překrývá ji (tlačítka zatím bez funkce)
+- Nastavení: jedno společné ovládání horní a spodní lišty (Rádio / Dash 407 / Skrytá) místo dřívějších oddělených voleb
+- Okna: plovoucí okna (freeform) vypnutá, aplikace se otevírají normálně na celou obrazovku
+
+Stáhni `Dash407-5.1.apk` (nabídne se samo).
+
 ## Dash 407 – verze 5.0
 
 Nová spodní lišta otevírá YouTube Music, Mapy.com a Pitomečka (ChatGPT) v plovoucích oknech, přechází do Diagnostiky a přímo na statistiku Knihy jízd. Dvě horní tlačítka ovládají hlasitost médií. Plovoucí okna vyžadují podporu rádia a nainstalované aplikace.
