@@ -422,10 +422,15 @@ private fun BarsCard() {
         val perm = cz.kuba.dash407.data.Bars.hasPermission(context)
         val sys = cz.kuba.dash407.data.Bars.supported
         val diag = remember(top, bottom, running, err) { cz.kuba.dash407.bar.TopBar.diagnostics(context) }
+        // 6.0.2: hodnota se zapisuje až po překreslení – přečíst ji s malým zpožděním, ať neukazuje předchozí stav.
+        val sysNow by androidx.compose.runtime.produceState<String?>(cz.kuba.dash407.data.Bars.current(context), top, bottom) {
+            kotlinx.coroutines.delay(700)
+            value = cz.kuba.dash407.data.Bars.current(context)
+        }
         Text(diag, color = Palette.Muted, fontSize = 13.sp)
         Text(
             "Systémové skrytí: ${if (sys) "rádio ho podporuje" else "tato verze Androidu ho nemá"}" +
-                (cz.kuba.dash407.data.Bars.current(context)?.let { " · nastaveno: $it" } ?: ""),
+                (sysNow?.let { " · nastaveno: $it" } ?: ""),
             color = Palette.Muted, fontSize = 13.sp
         )
         if (err.isNotBlank()) Text("Poslední chyba: $err", color = Palette.Amber, fontSize = 13.sp)

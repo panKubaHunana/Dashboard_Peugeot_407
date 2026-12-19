@@ -386,7 +386,7 @@ object ExternalNav {
             intent.addFlags(android.content.Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or android.content.Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
         }
         try {
-            context.startActivity(intent)
+            Mapy.startFull(context, intent)
         } catch (e: Exception) {
             Toast.makeText(context, "${label(target)} se nepodařilo otevřít", Toast.LENGTH_LONG).show()
         }

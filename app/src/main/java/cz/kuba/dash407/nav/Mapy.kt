@@ -93,6 +93,36 @@ object Mapy {
     fun isInstalled(context: Context): Boolean =
         context.packageManager.getLaunchIntentForPackage(APP) != null
 
+    /**
+     * 6.0.2: v rádiu zůstala zapnutá okna freeform (z verze 3.3/5.0), takže se Mapy.com otevíraly
+     * v plovoucím okně přes Dash. Bez rozdělené obrazovky si proto vyžádáme celou obrazovku
+     * (skryté API ActivityOptions.setLaunchWindowingMode, 1 = fullscreen); když nejde, nic se neděje.
+     */
+    fun fullscreenOptions(): android.os.Bundle? {
+        if (Prefs.splitScreen.value) return null
+        return try {
+            val o = android.app.ActivityOptions.makeBasic()
+            android.app.ActivityOptions::class.java
+                .getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType)
+                .invoke(o, 1)
+            o.toBundle()
+        } catch (e: Throwable) {
+            null
+        }
+    }
+
+    /** Spustí aktivitu jiné aplikace přes celou obrazovku (viz [fullscreenOptions]). */
+    fun startFull(context: Context, intent: Intent) {
+        val opts = fullscreenOptions()
+        try {
+            context.startActivity(intent, opts)
+        } catch (e: SecurityException) {
+            context.startActivity(intent)
+        } catch (e: IllegalArgumentException) {
+            context.startActivity(intent)
+        }
+    }
+
     private fun launchFlags(intent: Intent): Intent {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (Prefs.splitScreen.value) {
@@ -116,7 +146,7 @@ object Mapy {
     private fun start(context: Context, uri: Uri) {
         val intent = launchFlags(Intent(Intent.ACTION_VIEW, uri).setPackage(APP))
         try {
-            context.startActivity(intent)
+            startFull(context, intent)
         } catch (e: Exception) {
             Toast.makeText(context, "Aplikace Mapy.com není nainstalovaná", Toast.LENGTH_LONG).show()
         }
@@ -130,7 +160,7 @@ object Mapy {
             return
         }
         try {
-            context.startActivity(launchFlags(intent))
+            startFull(context, launchFlags(intent))
         } catch (e: Exception) {
             // Nejde spustit.
         }
