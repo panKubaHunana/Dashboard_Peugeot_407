@@ -4,6 +4,7 @@
 - Lišty: barevné ikony horní lišty, spodní lišta s kulatými chromovými tlačítky se svítícími ikonami (Claude místo ChatGPT)
 - Plochy: úpravy otevře podržení prstu 2 s kdekoli na ploše nebo na widgetu
 - Menu: odebrány Kam jedeme?, Auto a signály, Zvuk/volant/klima, OBD adaptér a Plochy (zůstávají dostupné jinde)
+- Tachometr: čte se z OBD, pokud ho řídicí jednotka posílá; jinak se po zadání dopočítává podle Tripu 2 z CAN boxu místo GPS
 - Widgety: Rychlá volba – nezadané kontakty šedé a bez jména, jméno se ukáže až po zadání
 - Widgety: Rychlá volba leží průhledně v pozadí pod ostatními widgety, klepnutí ji na 3 s ukáže navrch
 - Widgety: klepnutí na Hodiny a počasí aktualizuje počasí, na Počítač otevře zadání stavu tachometru

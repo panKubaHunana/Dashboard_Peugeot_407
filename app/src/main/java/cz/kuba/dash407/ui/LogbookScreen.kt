@@ -486,6 +486,17 @@ internal fun OdometerDialog(onClose: () -> Unit) {
                         color = Palette.Muted, fontSize = 13.sp
                     )
                 }
+                // 3.0.4: tachometr z OBD (PID A6) a dopočet podle Tripu 2 z CAN boxu.
+                val obd by cz.kuba.dash407.car.Obd.live.collectAsState()
+                Text(
+                    "Tachometr z OBD: " + when {
+                        obd.odoKm != null -> "čte se · ${odo(obd.odoKm!!)} km"
+                        !obd.connected -> "OBD adaptér není připojený"
+                        cz.kuba.dash407.car.Obd.odoSupported() == false -> "řídicí jednotka ho neposílá – po uložení se dopočítává podle Tripu 2 z CAN boxu"
+                        else -> "zjišťuji…"
+                    },
+                    color = Palette.Muted, fontSize = 13.sp
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         enabled = value != null && value > 0 && !searching,
