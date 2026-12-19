@@ -147,7 +147,7 @@ fun MapView(modifier: Modifier, zoomIn: Int) {
     val version by Tiles.version.collectAsState()
     val density = LocalDensity.current.density
     val tileSize = 256f * (density * 0.8f).coerceAtLeast(1f)
-    // Tmavé podklady (CARTO Tmavá, satelit) a noční varianty se nepřebarvují.
+    // Tmavé podklady (satelit) a noční varianty se nepřebarvují.
     val filter = if (look.darkMap && !src.dark && MapSources.of(look.mapStyle).night == null) nightFilter else null
     val style = src.id
     val accent = look.accent
@@ -661,3 +661,56 @@ fun DirectionsWidget(modifier: Modifier, preview: Boolean) {
         }
     }
 }
+
+/**
+ * 3.0.4 (Kuba 19. 12.): Rychlá navigace Domů / Práce – nízký proužek přes celou šířku pod okno Navigace.
+ * Dvě chromová kulatá tlačítka (stejný vzhled jako horní lišta) se jménem cíle a adresou.
+ * Bez zadané adresy otevře Nastavení, kde se adresa vyplní. Obsah se počítá z výšky widgetu.
+ */
+@Composable
+fun NavQuickWidget(modifier: Modifier, preview: Boolean) {
+    val context = LocalContext.current
+    val home by Prefs.homeAddress.collectAsState()
+    val work by Prefs.workAddress.collectAsState()
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
+        val h = maxHeight.value; val w = maxWidth.value
+        val ring = minOf(h * 0.8f, 72f, w * 0.16f).coerceAtLeast(30f)
+        val titleFs = (h * 0.24f).coerceIn(13f, 22f)
+        val subFs = (h * 0.15f).coerceIn(10f, 14f)
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            for ((icon, label, addr, tint) in listOf(
+                NavQuickItem(Icons.Filled.Home, "Domů", home, Color(0xFFF3D46B)),
+                NavQuickItem(Icons.Filled.Work, "Práce", work, Color(0xFF7FB2F0))
+            )) {
+                Row(
+                    Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(ring.dp / 2)).clickable(enabled = !preview) {
+                        if (addr.isBlank()) { toast(context, "Zadej adresu „$label“ v Nastavení › Navigace"); UiBus.open(Panel.SETTINGS) }
+                        else Navigator.go(context, addr)
+                    }.padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.size(ring.dp).clip(CircleShape).background(
+                            androidx.compose.ui.graphics.Brush.sweepGradient(
+                                listOf(Color(0xFFF7F8FA), Color(0xFF8B929B), Color(0xFFE6E9ED), Color(0xFF5F656D), Color(0xFFEEF0F3), Color(0xFF7C838C), Color(0xFFF7F8FA))
+                            )
+                        ).padding((ring * 0.07f).dp).clip(CircleShape).background(
+                            androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFF24282E), Color(0xFF0B0D10), Color(0xFF030405)))
+                        ),
+                        contentAlignment = Alignment.Center
+                    ) { Icon(icon, label, tint = if (addr.isBlank()) Color(0xFF5F656D) else tint, modifier = Modifier.size((ring * 0.5f).dp)) }
+                    Spacer(Modifier.width((ring * 0.2f).dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(label, color = Color(0xFFEEF2F6), fontSize = titleFs.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        if (h >= 56f) Text(
+                            addr.ifBlank { "Klepni a nastav adresu" }, color = Color(0xFF8D99A7), fontSize = subFs.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class NavQuickItem(val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String, val addr: String, val tint: Color)

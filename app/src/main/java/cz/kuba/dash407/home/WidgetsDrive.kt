@@ -89,61 +89,6 @@ fun rememberSpeedColor(speed: Int?, fallback: Color = Palette.Text): Color {
 }
 
 /**
- * Navigace (dřív Rychlost): uprostřed velká rychlost z GPS, v rozích okamžitá spotřeba a dojezd z auta
- * a při navigaci příjezd do cíle a zbývající km (hodnoty v barvě zvýraznění).
- * U nízkého widgetu zůstane jen rychlost.
- */
-@Composable
-fun SpeedWidget(modifier: Modifier) {
-    val look = LocalLook.current
-    val speed by Gps.speedKmh.collectAsState()
-    val car by CarRepo.state.collectAsState()
-    val nav by cz.kuba.dash407.nav.NavEngine.state.collectAsState()
-    // now jen vyvolá překreslení, aby se čas příjezdu průběžně přepočítával.
-    val now by rememberNow()
-    val speedColor = rememberSpeedColor(speed)
-    WidgetCard(null, modifier, padding = 10.dp) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val showRows = maxHeight > 150.dp && maxWidth > 150.dp
-            val labelSp = minOf(maxWidth.value / 17f, maxHeight.value / 11.5f, 18f).coerceAtLeast(12f)
-            val valueSp = labelSp * 1.4f
-            val navOn = nav.active && nav.route != null
-            val arrival = if (navOn) now.plusSeconds(nav.remainingS.toLong()).format(DateTimeFormatter.ofPattern("H:mm", Czech)) else DASH
-            val leftKm = if (navOn) nav.remainingM.let { if (it < 10_000) decimal(it / 1000.0) else String.format(Czech, "%.0f", it / 1000.0) } else DASH
-            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (showRows) {
-                    Row(Modifier.fillMaxWidth()) {
-                        SpeedReading("okamž. spotřeba", car.instantL100?.let { decimal(it) + " l" } ?: "$DASH l", labelSp, valueSp, look.accent, Modifier.weight(1f))
-                        SpeedReading(
-                            "dojezd km", car.rangeKm?.toString() ?: DASH, labelSp, valueSp,
-                            if ((car.rangeKm ?: 999) < 80) Palette.Amber else look.accent, Modifier.weight(1f)
-                        )
-                    }
-                }
-                FitText(speed?.toString() ?: DASH, Modifier.fillMaxWidth().weight(1f), color = speedColor, weight = FontWeight.Bold, maxSp = 160f, widthPerChar = 0.62f)
-                if (showRows) {
-                    Row(Modifier.fillMaxWidth()) {
-                        SpeedReading("příjezd do cíle", arrival, labelSp, valueSp, look.accent, Modifier.weight(1f))
-                        SpeedReading("zbývá km", leftKm, labelSp, valueSp, look.accent, Modifier.weight(1f))
-                    }
-                } else {
-                    Text("km/h", color = Palette.Muted, fontSize = 12.sp)
-                }
-            }
-        }
-    }
-}
-
-/** Popisek (bílý) a pod ním hodnota v barvě zvýraznění, na střed – rohy widgetu Navigace. */
-@Composable
-private fun SpeedReading(label: String, value: String, labelSp: Float, valueSp: Float, color: Color, modifier: Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, color = Palette.Text, fontSize = labelSp.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(value, color = color, fontSize = valueSp.sp, maxLines = 1)
-    }
-}
-
-/**
  * Rychloměr: oblouk s rychlostí z GPS a pod ním údaje palubního počítače z auta
  * (okamžitá a průměrná spotřeba, ujeto a dojezd). U nízkého widgetu zůstane jen oblouk.
  */
@@ -210,68 +155,6 @@ private fun GaugeReading(label: String, value: String, valueSp: Float, modifier:
     }
 }
 
-@Composable
-fun TripWidget(modifier: Modifier, preview: Boolean) {
-    val look = LocalLook.current
-    val t by Trip.state.collectAsState()
-    val refuels by FuelLog.entries.collectAsState()
-    val now by rememberNow()
-    val stats = FuelLog.stats(refuels)
-    val km = t.distanceM / 1000.0
-    val litres = stats.averageL100?.let { km * it / 100.0 }
-    val lastPricePerL = refuels.firstOrNull()?.let { if (it.litres > 0) it.price / it.litres else null }
-    val cost = if (litres != null && lastPricePerL != null) litres * lastPricePerL else null
-    val since = DateTimeFormatter.ofPattern("H:mm", Czech).format(Instant.ofEpochMilli(t.startedAt).atZone(ZoneId.systemDefault()))
-    WidgetCard("Jízda", modifier, action = {
-        Text(
-            "Vynulovat", color = look.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !preview) { Trip.endDriveNow() }.padding(horizontal = 4.dp)
-        )
-    }) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val wide = maxWidth > 260.dp
-            if (wide) {
-                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    TripMain(km, since, litres, cost, Modifier.weight(1f).fillMaxHeight())
-                    Spacer(Modifier.width(10.dp))
-                    TripStats(t, now.let { System.currentTimeMillis() - t.startedAt }, Modifier.weight(1.1f))
-                }
-            } else {
-                Column(Modifier.fillMaxSize()) {
-                    TripMain(km, since, litres, cost, Modifier.fillMaxWidth().weight(1f))
-                    TripStats(t, System.currentTimeMillis() - t.startedAt, Modifier.fillMaxWidth())
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TripMain(km: Double, since: String, litres: Double?, cost: Double?, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.Center) {
-        Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.Bottom) {
-            FitText(formatKm(km * 1000), Modifier.weight(1f).fillMaxHeight(), weight = FontWeight.Bold, maxSp = 56f,
-                align = androidx.compose.ui.text.style.TextAlign.Start)
-            Text(" KM", color = Palette.Muted, fontSize = 15.sp, modifier = Modifier.padding(bottom = 8.dp))
-        }
-        Text("od $since", color = Palette.Muted, fontSize = 14.sp, maxLines = 1)
-        Text(
-            (litres?.let { decimal(it) + " l" } ?: "– l") + ", " + (cost?.let { decimal(it, 0) + " Kč" } ?: "– Kč"),
-            color = Palette.Muted, fontSize = 14.sp, maxLines = 1
-        )
-    }
-}
-
-@Composable
-private fun TripStats(t: cz.kuba.dash407.data.TripStats, elapsedMs: Long, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        StatRow("Čas", formatDuration(elapsedMs))
-        StatRow("V pohybu", formatDuration(t.movingMs))
-        StatRow("Průměr", "${t.averageKmh.roundToInt()} km/h")
-        StatRow("Maximum", "${t.topKmh.roundToInt()} km/h")
-    }
-}
-
 /**
  * Denní kniha jízd: sedm řádků „popisek … hodnota“ přes celou výšku widgetu.
  * Ujeto, průměr, maximum a začátek patří k právě probíhající (nebo poslední) jízdě a vynulují se,
@@ -315,7 +198,9 @@ fun TripComputerWidget(modifier: Modifier, preview: Boolean) {
             }
         }
     }
-    if (confirm) {
+    // 3.0.4: při přechodu do úprav (podržení 2 s) se potvrzení zavře.
+    androidx.compose.runtime.LaunchedEffect(preview) { if (preview) confirm = false }
+    if (confirm && !preview) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text("Ukončit jízdu?") },
@@ -476,36 +361,6 @@ fun CompassWidget(modifier: Modifier) {
             }
         }
     }
-}
-
-@Composable
-fun GpsWidget(modifier: Modifier) {
-    val fix by Gps.fix.collectAsState()
-    val sats by Gps.satellites.collectAsState()
-    val allowed by Gps.allowed.collectAsState()
-    val now by rememberNow()
-    val age = fix?.let { (System.currentTimeMillis() - it.time) / 1000 }
-    val good = age != null && age < 5
-    WidgetCard("GPS", modifier, action = {
-        Text(if (good) "Fix" else "Bez fixu", color = if (good) Palette.Good else Palette.Amber, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-    }) {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
-            if (!allowed) {
-                Text("Povol polohu v Nastavení", color = Palette.Amber, fontSize = 16.sp)
-            }
-            Text("${sats.used} z ${sats.visible} satelitů", color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Row(Modifier.fillMaxWidth()) {
-                SmallValue("Přesnost", fix?.accuracy?.let { "±${it.roundToInt()} m" } ?: DASH, Modifier.weight(1f))
-                SmallValue("Výška", fix?.altitude?.let { "${it.roundToInt()} m" } ?: DASH, Modifier.weight(1f))
-            }
-            Row(Modifier.fillMaxWidth()) {
-                SmallValue("Rychlost", fix?.speedKmh?.let { "${it.roundToInt()} km/h" } ?: DASH, Modifier.weight(1f), rememberSpeedColor(fix?.speedKmh?.roundToInt()))
-                SmallValue("Stáří", age?.let { "$it s" } ?: DASH, Modifier.weight(1f))
-            }
-        }
-    }
-    // Udržuje stáří polohy aktuální.
-    now.second
 }
 
 @Composable

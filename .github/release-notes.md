@@ -1,3 +1,22 @@
+## Dash 407 – verze 6.0
+
+Vychází z ověřené řady 3.0.2 (funkční tachometr); plovoucí okna z 5.0 v ní nejsou.
+
+- Vzhled: nové pozadí Broušený kov přes celou obrazovku i lišty, widgety bez karet
+- Lišty: horní lišta Dash 407 s barevnými ikonami a nová spodní lišta přes lištu klimatizace
+- Lišty: tlačítka spodní lišty – hlasitost +/−, YouTube Music, Mapy.com, Auto a signály, Claude a Tankování
+- Plochy: úpravy otevře podržení prstu 2 s kdekoli na ploše nebo na widgetu
+- Menu: odebrány Kam jedeme?, Auto a signály, Zvuk/volant/klima, OBD adaptér a Plochy (zůstávají dostupné jinde)
+- Tachometr: čte se z OBD, pokud ho auto posílá; jinak se po zadání dopočítává podle Tripu 2 z CAN boxu
+- Mapy: místo CARTO (nově chce API klíč) výchozí podklad Esri Silniční, bez klíče
+- Rychlá volba: leží průhledně v pozadí, klepnutí na její místo ji na 3 s ukáže navrch i pod widgety přes celou plochu
+- Widgety: nové Peugeot 407SW, Hodiny a počasí, Počítač, Rychlá volba kov, Kniha vozu a Domů a Práce
+- Widgety: nové OBD widgety s živými hodnotami z adaptéru, Kontrola vozu, Chybové kódy a Monitory
+- Widgety: obsah se zvětšuje s velikostí widgetu na ploše
+- Widgety: odstraněny Stav vozu, Napětí, Navigace (rychlost), GPS, Počasí a Palubní počítač – na plochách je nahradí nové widgety
+
+Stáhni `Dash407-6.0.apk` (nabídne se samo).
+
 ## Dash 407 – verze 5.0
 
 Nová spodní lišta otevírá YouTube Music, Mapy.com a Pitomečka (ChatGPT) v plovoucích oknech, přechází do Diagnostiky a přímo na statistiku Knihy jízd. Dvě horní tlačítka ovládají hlasitost médií. Plovoucí okna vyžadují podporu rádia a nainstalované aplikace.

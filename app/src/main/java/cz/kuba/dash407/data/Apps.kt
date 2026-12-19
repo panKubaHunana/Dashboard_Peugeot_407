@@ -41,25 +41,7 @@ object AppsRepo {
         }
     }
 
-    private val _floating = MutableStateFlow(true)
-    /** 4.0: aplikace ze seznamu se otevírají v plovoucím okně nad plochou (když to rádio umí). */
-    val floating: StateFlow<Boolean> = _floating
-    private var floatingLoaded = false
-
-    fun floatingInit() {
-        if (floatingLoaded) return
-        floatingLoaded = true
-        _floating.value = try { Prefs.shared().getBoolean("apps_floating", true) } catch (e: Exception) { true }
-    }
-
-    fun setFloating(on: Boolean) {
-        _floating.value = on
-        try { Prefs.shared().edit().putBoolean("apps_floating", on).apply() } catch (e: Exception) { }
-    }
-
     fun launch(context: Context, packageName: String) {
-        floatingInit()
-        if (_floating.value && cz.kuba.dash407.nav.MapyWindow.openPackage(context, packageName)) return
         val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {

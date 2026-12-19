@@ -36,9 +36,6 @@ object MapSources {
         MapSource("outdoor", "Turistická", "Mapy.com", KeyNeed.MAPY, "© Seznam.cz a.s. a další", "https://api.mapy.com/copyright", 19, false),
         MapSource("winter", "Zimní", "Mapy.com", KeyNeed.MAPY, "© Seznam.cz a.s. a další", "https://api.mapy.com/copyright", 19, false),
         MapSource("aerial", "Letecká", "Mapy.com", KeyNeed.MAPY, "© Seznam.cz a.s. a další", "https://api.mapy.com/copyright", 19, false),
-        MapSource("carto_voyager", "Voyager", "CARTO", KeyNeed.NONE, "© OpenStreetMap © CARTO", "https://carto.com/attributions", 20, true, night = "carto_dark"),
-        MapSource("carto_dark", "Tmavá", "CARTO", KeyNeed.NONE, "© OpenStreetMap © CARTO", "https://carto.com/attributions", 20, true, dark = true),
-        MapSource("carto_light", "Světlá", "CARTO", KeyNeed.NONE, "© OpenStreetMap © CARTO", "https://carto.com/attributions", 20, true, night = "carto_dark"),
         MapSource("esri_street", "Silniční", "Esri", KeyNeed.NONE, "Esri, HERE, Garmin, © OpenStreetMap", "https://www.esri.com/en-us/legal/terms/full-master-agreement", 19, true),
         MapSource("esri_sat", "Satelit", "Esri", KeyNeed.NONE, "Esri, Maxar, Earthstar Geographics", "https://www.esri.com/en-us/legal/terms/full-master-agreement", 19, true, dark = true),
         MapSource("osm", "OpenStreetMap", "Open source", KeyNeed.NONE, "© přispěvatelé OpenStreetMap", "https://www.openstreetmap.org/copyright", 19, true),
@@ -54,7 +51,10 @@ object MapSources {
         return if (darkMap && s.night != null) of(s.night) else s
     }
 
-    fun of(id: String): MapSource = all.firstOrNull { it.id == id } ?: all.first()
+    /** Výchozí podklad bez klíče. CARTO od 12/2026 chce API klíč (vodoznak „API KEY REQUIRED“), proto Esri. */
+    const val FALLBACK = "esri_street"
+
+    fun of(id: String): MapSource = all.firstOrNull { it.id == id } ?: all.first { it.id == FALLBACK }
 
     fun hasKey(s: MapSource): Boolean = when (s.key) {
         KeyNeed.NONE -> true
@@ -67,9 +67,6 @@ object MapSources {
     /** Adresa dlaždice. Volat mimo hlavní vlákno (Google si napoprvé zakládá relaci). */
     fun url(id: String, z: Int, x: Int, y: Int): String = when (id) {
         "osm" -> "https://tile.openstreetmap.org/$z/$x/$y.png"
-        "carto_voyager" -> "https://${"abcd"[(x + y) % 4]}.basemaps.cartocdn.com/rastertiles/voyager/$z/$x/$y@2x.png"
-        "carto_dark" -> "https://${"abcd"[(x + y) % 4]}.basemaps.cartocdn.com/dark_all/$z/$x/$y@2x.png"
-        "carto_light" -> "https://${"abcd"[(x + y) % 4]}.basemaps.cartocdn.com/light_all/$z/$x/$y@2x.png"
         "esri_street" -> "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/$z/$y/$x"
         "esri_sat" -> "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$y/$x"
         "otm" -> "https://${"abc"[(x + y) % 3]}.tile.opentopomap.org/$z/$x/$y.png"

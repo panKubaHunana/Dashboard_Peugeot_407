@@ -57,6 +57,8 @@ data class ObdLive(
     val mafGs: Double? = null,
     val railBar: Int? = null,
     val baroKpa: Int? = null,
+    /** 3.0.4: stav tachometru z OBD (PID A6, km) – jen u aut, jejichž řídicí jednotka ho posílá. */
+    val odoKm: Int? = null,
     val updatedAt: Long = 0L
 )
 
@@ -258,6 +260,7 @@ object Obd {
                 can = clean(port.ask("ATDPN", 1500)).trimStart('A').firstOrNull()?.let { it in '6'..'9' } ?: false
                 var silent = 0
                 var round = 0
+                odoSupported = null
                 while (isActive) {
                     var l = _live.value
                     val rpmNow = pid(port, "010C", 2)?.let { (it[0] * 256 + it[1]) / 4 }
@@ -288,6 +291,17 @@ object Obd {
                             railBar = pid(port, "0123", 2)?.let { (it[0] * 256 + it[1]) * 10 / 100 } ?: l.railBar,
                             baroKpa = pid(port, "0133", 1)?.get(0) ?: l.baroKpa
                         )
+                    }
+                    // 3.0.4: tachometr z OBD (PID A6). Starší řídicí jednotky ho neznají – po první
+                    // odpovědi „NO DATA“ se už v tomto spojení nezkouší, aby nebrzdil ostatní hodnoty.
+                    if (odoSupported != false && round % 30 == 0) {
+                        val b = pid(port, "01A6", 4)
+                        if (b == null) { if (odoSupported == null) odoSupported = false }
+                        else {
+                            odoSupported = true
+                            val km = ((b[0].toLong() shl 24) or (b[1].toLong() shl 16) or (b[2].toLong() shl 8) or b[3].toLong()) / 10
+                            if (km in 1..2_000_000) { l = l.copy(odoKm = km.toInt()); odoAt = System.currentTimeMillis() }
+                        }
                     }
                     round++
                     _live.value = l.copy(status = "Čtu data z auta")
@@ -334,6 +348,15 @@ object Obd {
     }
 
     @Volatile private var can = false
+    /** null = ještě nezkoušeno, false = řídicí jednotka PID A6 (tachometr) nezná. */
+    @Volatile private var odoSupported: Boolean? = null
+    @Volatile private var odoAt = 0L
+
+    /** Stav tachometru z OBD, pokud přišel v posledních 5 minutách. */
+    fun freshOdoKm(): Int? = _live.value.odoKm?.takeIf { System.currentTimeMillis() - odoAt <= 300_000L }
+
+    /** Zná řídicí jednotka tachometr (PID A6)? null = zatím nezjištěno. */
+    fun odoSupported(): Boolean? = odoSupported
     private val diagRequest = java.util.concurrent.atomic.AtomicReference<String?>(null)
 
     /** Požádá o načtení ("read") nebo vymazání ("clear") chybových kódů; provede se v dalším kole čtení. */

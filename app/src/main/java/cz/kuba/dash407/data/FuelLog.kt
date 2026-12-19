@@ -114,10 +114,6 @@ object FuelLog {
         write(next)
         // Tankování se stavem tachometru opraví odhad tachometru v Knize jízd.
         if (newest) Odometer.calibrate(odometerKm, "tankování")
-        // 4.0: upozornění, když je poslední nádrž o 15 % horší než dlouhodobý průměr.
-        val st = stats(next)
-        val last = st.lastL100; val avg = st.averageL100
-        if (Opts.fuelRise.value && last != null && avg != null && last > avg * 1.15) cz.kuba.dash407.car.Alerts.notify("Spotřeba vzrostla: %.1f l/100 km proti průměru %.1f".format(last, avg))
     }
 
     fun remove(id: Long) {

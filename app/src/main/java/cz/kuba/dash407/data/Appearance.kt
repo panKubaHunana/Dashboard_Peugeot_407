@@ -3,22 +3,22 @@ package cz.kuba.dash407.data
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
+import cz.kuba.dash407.nav.MapSources
 
 /** Vzhled prostředí, který si uživatel nastaví v panelu Vzhled. */
 data class Appearance(
     val accent: Long = 0xFF4FC3F7,
-    /** 4.0: výchozí pozadí = kartáčovaný kov jako v Meridianu (index 7). */
+    /** 3.0.4: výchozí pozadí = 7 Broušený kov, widgety bez karet (průhledné). */
     val background: Int = 7,
-    val cardAlpha: Float = 0.72f,
+    val cardAlpha: Float = 0f,
     val corner: Int = 22,
     val gap: Int = 8,
-    /** 4.0 (připomínky 13. 12.): widgety bez rámečků, jen stín. */
     val border: Boolean = false,
     val textScale: Float = 1f,
     val animations: Boolean = true,
     val titles: Boolean = true,
     val darkMap: Boolean = true,
-    val mapStyle: String = "carto_voyager",
+    val mapStyle: String = "esri_street",
     val seconds: Boolean = false,
     val cardTint: Boolean = false,
     /** dark, light, auto (podle světlometů a času – zatím podle systému). */
@@ -30,10 +30,11 @@ data class Appearance(
     val introSeconds: Float = 4f
 )
 
+/** Index pozadí Broušený kov (obrázek res/drawable-nodpi/kov_pozadi.jpg přes celý displej). */
+const val METAL_BACKGROUND = 7
+
 object AppearanceStore {
     private const val KEY = "appearance_v1"
-    private const val METAL_FLAG = "look_metal_v40"
-    private const val NOBORDER_FLAG = "look_noborder_v40"
     private val _state = MutableStateFlow(Appearance())
     val state: StateFlow<Appearance> = _state
     private var loaded = false
@@ -43,8 +44,8 @@ object AppearanceStore {
         loaded = true
         val raw = try { Prefs.shared().getString(KEY, null) } catch (e: Exception) { null }
         if (raw == null) {
-            // Nová instalace: výchozí vzhled už odpovídá verzi 4.0.
-            try { Prefs.shared().edit().putBoolean(METAL_FLAG, true).putBoolean(NOBORDER_FLAG, true).putBoolean("map_migrated_v22", true).apply() } catch (e: Exception) { }
+            // Nová instalace: výchozí vzhled už je kovový, převod 3.0.4 není potřeba.
+            try { Prefs.shared().edit().putBoolean("kov_v304", true).apply() } catch (e: Exception) { }
             return
         }
         try {
@@ -77,17 +78,19 @@ object AppearanceStore {
         val flag = "map_migrated_v22"
         if (!Prefs.shared().getBoolean(flag, false)) {
             Prefs.shared().edit().putBoolean(flag, true).apply()
-            if (_state.value.mapStyle in setOf("basic", "osm")) update { it.copy(mapStyle = "carto_voyager") }
+            if (_state.value.mapStyle in setOf("basic", "osm")) update { it.copy(mapStyle = MapSources.FALLBACK) }
         }
-        // Verze 4.0: jednorázově pozadí kartáčovaný kov podle Meridianu (v panelu Vzhled jde vrátit).
-        if (!Prefs.shared().getBoolean(METAL_FLAG, false)) {
-            Prefs.shared().edit().putBoolean(METAL_FLAG, true).apply()
-            update { it.copy(background = 7) }
+        // Verze 3.0.4: CARTO chce API klíč – mapy CARTO se jednorázově vymění za Esri Silniční (Kuba si to přál).
+        val esri = "map_esri_v304"
+        if (!Prefs.shared().getBoolean(esri, false)) {
+            Prefs.shared().edit().putBoolean(esri, true).apply()
+            if (_state.value.mapStyle.startsWith("carto")) update { it.copy(mapStyle = MapSources.FALLBACK) }
         }
-        // Verze 4.0: jednorázově karty bez rámečků (Kubovo přání, v panelu Vzhled jde vrátit).
-        if (!Prefs.shared().getBoolean(NOBORDER_FLAG, false)) {
-            Prefs.shared().edit().putBoolean(NOBORDER_FLAG, true).apply()
-            update { it.copy(border = false) }
+        // Verze 3.0.4: jednorázově kovové pozadí a průhledné widgety (Kuba si to přál).
+        val kov = "kov_v304"
+        if (!Prefs.shared().getBoolean(kov, false)) {
+            Prefs.shared().edit().putBoolean(kov, true).apply()
+            update { it.copy(background = METAL_BACKGROUND, cardAlpha = 0f, border = false) }
         }
     }
 

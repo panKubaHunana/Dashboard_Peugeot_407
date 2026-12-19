@@ -47,7 +47,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridOn
@@ -79,6 +78,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -89,10 +91,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
 import cz.kuba.dash407.car.CarRepo
 import cz.kuba.dash407.ui.LocalLook
 import cz.kuba.dash407.ui.Palette
 import cz.kuba.dash407.ui.backgroundBrush
+import cz.kuba.dash407.ui.screenBackground
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -123,13 +127,13 @@ fun HomeRoot() {
         }
     }
 
-    androidx.compose.runtime.LaunchedEffect(slot, editing) { if (slot != Slot.CENTER || editing) UiBus.float = null }
-    Box(Modifier.fillMaxSize()) {
-    cz.kuba.dash407.ui.ScreenBackgroundLayer(look.background, look.accent, Modifier.fillMaxSize())
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().screenBackground(look.background, look.accent)) {
         Box(
             Modifier.weight(1f).fillMaxWidth().then(
-                if (editing) Modifier else Modifier.pointerInput(Unit) {
+                if (editing) Modifier else Modifier.holdToEdit(slot != Slot.MENU) {
+                    UiBus.selected = null
+                    UiBus.editing = true
+                }.pointerInput(Unit) {
                     var total = Offset.Zero
                     detectDragGestures(
                         onDragStart = { total = Offset.Zero },
@@ -162,13 +166,9 @@ fun HomeRoot() {
                 }
             }
             if (!editing) PageHint(pages, slot, Modifier.align(Alignment.BottomCenter))
-            // 4.0: plovoucí okna doku a rychlé nastavení nad plochou Domů.
-            FloatHost()
         }
-        // Při úpravě plochy uvolní spodní lišta místo ovládání widgetů.
+        // Spodní lišta zmizela (místo pro widgety); její tlačítka jsou na ploše Menu. Zůstává jen lišta úprav.
         if (editing && slot != Slot.MENU) EditBar(pages, undo)
-        if (!editing) DashboardBar()
-    }
     }
 
     when (UiBus.panel) {
@@ -224,39 +224,73 @@ fun PageGrid(page: Page, editing: Boolean, undo: MutableList<Pair<Slot, List<Cel
         if (editing) {
             // Klepnutí do prázdna zruší výběr.
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { UiBus.selected = null } })
-        } else {
-            // 4.0: plochy jsou odemčené – podržením prstu na volném místě začne úprava plochy.
-            // Na Domů klepnutí do volného místa otevře okno rychlého nastavení.
-            Box(Modifier.fillMaxSize().pointerInput(page.slot) {
-                detectTapGestures(
-                    onTap = {
-                        if (page.slot == Slot.CENTER) UiBus.float = if (UiBus.float == FloatWin.QUICK) null else FloatWin.QUICK
-                        else UiBus.float = null
-                    },
-                    onLongPress = {
-                        UiBus.float = null
-                        UiBus.selected = null
-                        UiBus.editing = true
-                    }
-                )
-            })
         }
         if (page.cells.isEmpty()) {
             Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Plocha „${page.name}“ je prázdná", color = Palette.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (editing) "Klepni na + a přidej widget" else "Podrž prst na ploše a přidej widgety",
+                    if (editing) "Klepni na + a přidej widget" else "V Menu klepni na Rozložení a přidej widgety",
                     color = Palette.Muted, fontSize = 15.sp
                 )
             }
         }
-        for (cell in page.cells) {
+        // Widgety v pozadí (Rychlá volba) se kreslí první, ostatní leží přes ně.
+        for (cell in page.cells.sortedBy { if (LayoutStore.isBack(it)) 0 else 1 }) {
             key(cell.id) {
                 CellBox(page, cell, editing, cw, ch, undo)
             }
         }
+        // 3.0.4 (Kuba 19. 12.): místo Rychlé volby v pozadí je dotyková zóna i nad widgety přes celou plochu
+        // (Hudba, Mapa, Kniha vozu…) – klepnutí do ní ukáže Rychlou volbu na 3 s navrch, pak teprve vytáčí.
+        if (!editing) for (cell in page.cells) {
+            if (!LayoutStore.isBack(cell) || UiBus.raisedBack == cell.id) continue
+            key("zona-" + cell.id) {
+                Box(
+                    Modifier
+                        .offset(cw * cell.x, ch * cell.y)
+                        .size(cw * cell.w, ch * cell.h)
+                        .zIndex(15f)
+                        .pointerInput(cell.id) { detectTapGestures { UiBus.raisedBack = cell.id } }
+                )
+            }
+        }
     }
 }
+
+/** Jak dlouho podržet prst na ploše pro vstup do úprav (3.0.4, jako Sandbox). */
+private const val EDIT_HOLD_MS = 2000L
+
+/**
+ * 3.0.4: podržení prstu 2 s kdekoli na ploše, i na widgetu, otevře úpravy plochy.
+ * Sleduje dotyk v průchodu Initial (dřív než widgety), nic nespotřebuje, dokud čas nevyprší;
+ * pak spolkne zbytek gesta, aby se po puštění nespustilo klepnutí na widget.
+ */
+private fun Modifier.holdToEdit(enabled: Boolean, onHold: () -> Unit): Modifier = if (!enabled) this else pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val slop = viewConfiguration.touchSlop
+        val held = withTimeoutOrNull(EDIT_HOLD_MS) {
+            var gone = false
+            while (!gone) {
+                val ev = awaitPointerEvent(PointerEventPass.Initial)
+                val ch = ev.changes.firstOrNull { it.id == down.id }
+                if (ch == null || !ch.pressed || (ch.position - down.position).getDistance() > slop || ev.changes.size > 1) gone = true
+            }
+            false
+        } ?: true
+        if (held) {
+            onHold()
+            do {
+                val ev = awaitPointerEvent(PointerEventPass.Initial)
+                ev.changes.forEach { it.consume() }
+            } while (ev.changes.any { it.pressed })
+        }
+    }
+}
+
+/** Rychlá volba v pozadí: průhlednost v klidu a jak dlouho zůstane navrchu po klepnutí (jako Sandbox). */
+private const val BACK_ALPHA = 0.3f
+private const val RAISE_MS = 3000L
 
 @Composable
 private fun CellBox(
@@ -287,32 +321,30 @@ private fun CellBox(
 
     val wDp = with(density) { (cell.w * cwPx + grow.x).coerceAtLeast(cwPx * 0.8f).toDp() }
     val hDp = with(density) { (cell.h * chPx + grow.y).coerceAtLeast(chPx * 0.8f).toDp() }
+    // 3.0.4: Rychlá volba v pozadí – průhledná pod ostatními; klepnutí ji na 3 s ukáže navrch (pak teprve vytáčí).
+    val back = LayoutStore.isBack(cell) && !editing
+    val raised = UiBus.raisedBack == cell.id
+    androidx.compose.runtime.LaunchedEffect(raised) {
+        if (raised) { kotlinx.coroutines.delay(RAISE_MS); if (UiBus.raisedBack == cell.id) UiBus.raisedBack = null }
+    }
     Box(
         Modifier
             .offset { IntOffset((cell.x * cwPx + drag.x).roundToInt(), (cell.y * chPx + drag.y).roundToInt()) }
             .size(wDp, hDp)
-            .zIndex(if (drag != Offset.Zero || grow != Offset.Zero) 2f else if (selected) 1f else 0f)
+            .zIndex(if (drag != Offset.Zero || grow != Offset.Zero) 2f else if (selected) 1f else if (back && raised) 20f else 0f)
+            .graphicsLayer { alpha = if (back && !raised) BACK_ALPHA else 1f }
             .padding(look.gap / 2)
     ) {
         val base = LocalDensity.current
+        // Jednotné škálování obsahu podle velikosti widgetu na ploše (3.0.4).
+        val zoom = cz.kuba.dash407.ui.widgetZoom((wDp - look.gap).value, (hDp - look.gap).value)
         androidx.compose.runtime.CompositionLocalProvider(
-            LocalDensity provides Density(base.density, base.fontScale * cell.scale)
+            LocalDensity provides Density(base.density, base.fontScale * cell.scale),
+            cz.kuba.dash407.ui.LocalWidgetZoom provides zoom
         ) {
-            // 4.2: na Domů rychlá volba, rychloměr a stav vozu bez rámečku (přímo na pozadí)
-            val bare = page.slot == Slot.CENTER && (type == WidgetType.PHONE_DIAL4 || type == WidgetType.SPEED_GAUGE || type == WidgetType.DOORS)
-            androidx.compose.runtime.CompositionLocalProvider(cz.kuba.dash407.ui.LocalBare provides bare) {
-                WidgetContent(type, cell, Modifier.fillMaxSize(), preview = editing)
-            }
+            WidgetContent(type, cell, Modifier.fillMaxSize(), preview = editing)
         }
-        // 4.1: na Domů rychloměr a stav vozu na dotyk nereagují – klepnutí otevře rychlé nastavení jako volné místo.
-        if (!editing && page.slot == Slot.CENTER && (type == WidgetType.SPEED_GAUGE || type == WidgetType.DOORS)) {
-            Box(Modifier.matchParentSize().pointerInput(Unit) {
-                detectTapGestures(
-                    onTap = { UiBus.float = if (UiBus.float == FloatWin.QUICK) null else FloatWin.QUICK },
-                    onLongPress = { UiBus.float = null; UiBus.selected = null; UiBus.editing = true }
-                )
-            })
-        }
+        // Klepnutí v klidu zachytí dotyková zóna nad plochou (viz Page), nevytáčí se naslepo.
         if (editing) {
             val shape = RoundedCornerShape(look.corner)
             Box(
@@ -492,32 +524,6 @@ fun EditBar(pages: List<Page>, undo: MutableList<Pair<Slot, List<Cell>>>) {
                     toast(context, "Velikost textu ${(next * 100).roundToInt()} %")
                 }
             }
-            // 4.0: vzhled widgetu – Původní a styly A–E, klepnutím dokola.
-            val selType = selected?.let { WidgetType.of(it.type) }
-            BarButton(Icons.Filled.Palette, when {
-                selType == WidgetType.QUICK_NAV -> if (selected?.look == 1) "2 × 2" else "1 × 2"
-                selType != null && WidgetLooks.has(selType) -> "Vzhled"
-                else -> null
-            }) {
-                val type = selType
-                when {
-                    selected == null || type == null -> toast(context, "Nejdřív klepni na widget")
-                    // Rychlá navigace: přepínání 1 × 2 (Domů, Práce) a 2 × 2 (+ dva vlastní cíle).
-                    type == WidgetType.QUICK_NAV -> {
-                        val next = if (selected.look == 1) 0 else 1
-                        undo.add(slot to page.cells)
-                        LayoutStore.setCells(slot, page.cells.map { if (it.id == selected.id) it.copy(look = next) else it })
-                        toast(context, if (next == 1) "Rychlá navigace: 4 cíle (2 × 2)" else "Rychlá navigace: Domů a Práce (1 × 2)")
-                    }
-                    !WidgetLooks.has(type) -> toast(context, "Styly A–E má rychloměr, počasí, stav vozu, hodiny a palubní počítač")
-                    else -> {
-                        val next = (selected.look + 1) % WidgetLooks.COUNT
-                        undo.add(slot to page.cells)
-                        LayoutStore.setCells(slot, page.cells.map { if (it.id == selected.id) it.copy(look = next) else it })
-                        toast(context, "Vzhled: ${WidgetLooks.names[next]}")
-                    }
-                }
-            }
             BarButton(Icons.Filled.Delete, null) {
                 if (selected == null) toast(context, "Nejdřív klepni na widget")
                 else {
@@ -529,7 +535,7 @@ fun EditBar(pages: List<Page>, undo: MutableList<Pair<Slot, List<Cell>>>) {
             BarButton(Icons.Filled.ContentCopy, null) {
                 if (selected == null) toast(context, "Nejdřív klepni na widget")
                 else {
-                    val spot = LayoutStore.findSpace(page.cells, selected.w, selected.h)
+                    val spot = LayoutStore.findSpace(page.cells, selected.w, selected.h, selected.type)
                     if (spot == null) toast(context, "Na ploše není místo pro kopii")
                     else {
                         undo.add(slot to page.cells)

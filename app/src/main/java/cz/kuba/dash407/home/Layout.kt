@@ -31,9 +31,7 @@ data class Cell(
     val y: Int,
     val w: Int,
     val h: Int,
-    val scale: Float = 1f,
-    /** Vzhled widgetu: 0 = původní, 1–5 = styly A–E (4.0). */
-    val look: Int = 0
+    val scale: Float = 1f
 ) {
     fun overlaps(o: Cell): Boolean = x < o.x + o.w && o.x < x + w && y < o.y + o.h && o.y < y + h
 }
@@ -69,10 +67,6 @@ object LayoutStore {
     private const val HOME_FLAG = "layout_home_v211"
     /** Všechny plochy jednorázově podle Kubova rozložení ze sandboxu (2.13). */
     private const val ALL_FLAG = "layout_all_v213"
-    /** Plocha nahoře jednorázově jako Navigace podle Meridianu – okno s aplikací Mapy.com (3.3). */
-    private const val NAV_FLAG = "layout_nav_v33"
-    /** Domů jednorázově podle Meridianu 6.0 – rychlá volba 4×, styly A, dok 4 ikon (4.0). */
-    private const val HOME40_FLAG = "layout_home_v40b"
     /** Rozložení už je ve čtverečkové mřížce 16 × 32. */
     private const val SQUARE_FLAG = "layout_grid_16x32"
     private const val KEY = "layout_v1"
@@ -91,7 +85,7 @@ object LayoutStore {
             _pages.value = defaults()
             try {
                 Prefs.shared().edit().putBoolean(GRID_FLAG, true).putBoolean(SQUARE_FLAG, true)
-                    .putBoolean(COLS24_FLAG, true).putBoolean(HOME_FLAG, true).putBoolean(ALL_FLAG, true).putBoolean(NAV_FLAG, true).putBoolean(HOME40_FLAG, true).apply()
+                    .putBoolean(COLS24_FLAG, true).putBoolean(HOME_FLAG, true).putBoolean(ALL_FLAG, true).apply()
             } catch (e: Exception) { }
             return
         }
@@ -107,11 +101,10 @@ object LayoutStore {
                     Cell(
                         c.getString("id"), c.getString("type"),
                         c.getInt("x"), c.getInt("y"), c.getInt("w"), c.getInt("h"),
-                        c.optDouble("scale", 1.0).toFloat(),
-                        c.optInt("look", 0)
+                        c.optDouble("scale", 1.0).toFloat()
                     )
                 }
-                list.add(Page(slot, o.optString("name", slot.where), o.optBoolean("enabled", true), cells.filterNot { it.type == WidgetType.DOCK_BAR.name }))
+                list.add(Page(slot, o.optString("name", slot.where), o.optBoolean("enabled", true), cells))
             }
             // Chybějící plochy doplníme z výchozího rozložení.
             val merged = defaults().map { d -> list.firstOrNull { it.slot == d.slot } ?: d }
@@ -122,15 +115,31 @@ object LayoutStore {
             migrate24()
             migrateHome()
             migrateAll213()
-            migrateNav33()
-            migrateHome40()
-            migrateBook44()
+            migrateRemoved()
         } catch (e: Exception) {
             _pages.value = defaults()
         }
     }
 
     fun page(slot: Slot): Page = _pages.value.first { it.slot == slot }
+
+    /**
+     * 3.0.4: odstraněné widgety (Stav vozu, Napětí, Navigace, GPS, Počasí, Palubní počítač, stará Jízda)
+     * se na plochách nahradí novými nebo podobnými (WidgetType.replaced). Velikost a místo zůstanou.
+     * Běží při každém startu, ale ukládá jen při změně.
+     */
+    private fun migrateRemoved() {
+        var changed = false
+        _pages.value = _pages.value.map { p ->
+            // Napětí na ploše, kde už je Stav vozu, by dalo dvakrát Peugeot 407SW – dostane Počítač.
+            val hasCar = p.cells.any { it.type == "DOORS" || it.type == WidgetType.PEUGEOT_407SW.name }
+            p.copy(cells = p.cells.map { c ->
+                val to = if (c.type == "VOLTAGE" && hasCar) WidgetType.COMPUTER else WidgetType.replaced[c.type]
+                if (to != null) { changed = true; c.copy(type = to.name) } else c
+            })
+        }
+        if (changed) save()
+    }
 
     /**
      * Jednorázový převod na verzi 2.0: widgety Palubní počítač a Jízda se sloučily do jednoho.
@@ -140,8 +149,8 @@ object LayoutStore {
     private fun migrateV2() {
         val flag = "layout_migrated_v2"
         if (Prefs.shared().getBoolean(flag, false)) return
-        val comp = WidgetType.CAR_COMPUTER.name
-        val trip = WidgetType.TRIP.name
+        val comp = "CAR_COMPUTER" // odstraněno ve 3.0.4
+        val trip = "TRIP" // odstraněno ve 3.0.4
         _pages.value = _pages.value.map { p ->
             val hasComp = p.cells.any { it.type == comp }
             val hasTrip = p.cells.any { it.type == trip }
@@ -185,57 +194,10 @@ object LayoutStore {
         Prefs.shared().edit().putBoolean(ALL_FLAG, true).apply()
     }
 
-    /** 3.3: plocha nahoře = Navigace (vypínač a okno s Mapy.com). Ostatní widgety zůstanou v nabídce. */
-    private fun migrateNav33() {
-        if (Prefs.shared().getBoolean(NAV_FLAG, false)) return
-        val nav = defaults().first { it.slot == Slot.UP }
-        _pages.value = _pages.value.map {
-            if (it.slot == Slot.UP) it.copy(cells = nav.cells, name = if (it.name == "Mapa") nav.name else it.name, enabled = true) else it
-        }
-        save()
-        Prefs.shared().edit().putBoolean(NAV_FLAG, true).apply()
-    }
-
-    /** 4.0: plocha Domů podle Meridianu. Původní widgety zůstanou v nabídce a na ostatních plochách. */
-    private fun migrateHome40() {
-        if (Prefs.shared().getBoolean(HOME40_FLAG, false)) return
-        // Domů a Diagnostika (dole) dostanou rozložení verze 4.0.
-        val d = defaults()
-        val home = d.first { it.slot == Slot.CENTER }
-        val down = d.first { it.slot == Slot.DOWN }
-        _pages.value = _pages.value.map {
-            when (it.slot) {
-                Slot.CENTER -> it.copy(cells = home.cells)
-                Slot.DOWN -> it.copy(name = down.name, cells = down.cells)
-                else -> it
-            }
-        }
-        save()
-        Prefs.shared().edit().putBoolean(HOME40_FLAG, true).apply()
-    }
-
-    /** 4.4: plocha Diagnostika (dole) = Kniha vozu. */
-    private fun migrateBook44() {
-        if (Prefs.shared().getBoolean("layout_book_v44", false)) return
-        val down = defaults().first { it.slot == Slot.DOWN }
-        _pages.value = _pages.value.map { if (it.slot == Slot.DOWN) it.copy(cells = down.cells) else it }
-        save()
-        Prefs.shared().edit().putBoolean("layout_book_v44", true).apply()
-    }
-
     private fun migrateHome() {
         if (Prefs.shared().getBoolean(HOME_FLAG, false)) return
-        // Domů a Diagnostika (dole) dostanou rozložení verze 4.0.
-        val d = defaults()
-        val home = d.first { it.slot == Slot.CENTER }
-        val down = d.first { it.slot == Slot.DOWN }
-        _pages.value = _pages.value.map {
-            when (it.slot) {
-                Slot.CENTER -> it.copy(cells = home.cells)
-                Slot.DOWN -> it.copy(name = down.name, cells = down.cells)
-                else -> it
-            }
-        }
+        val home = defaults().first { it.slot == Slot.CENTER }
+        _pages.value = _pages.value.map { if (it.slot == Slot.CENTER) it.copy(cells = home.cells) else it }
         save()
         Prefs.shared().edit().putBoolean(HOME_FLAG, true).apply()
     }
@@ -281,7 +243,7 @@ object LayoutStore {
                 cs.put(
                     JSONObject().put("id", c.id).put("type", c.type)
                         .put("x", c.x).put("y", c.y).put("w", c.w).put("h", c.h)
-                        .put("scale", c.scale.toDouble()).put("look", c.look)
+                        .put("scale", c.scale.toDouble())
                 )
             }
             a.put(JSONObject().put("slot", p.slot.name).put("name", p.name).put("enabled", p.enabled).put("cells", cs))
@@ -308,17 +270,28 @@ object LayoutStore {
     }
 
     /** Volné místo pro widget dané velikosti, nebo null. */
-    fun findSpace(cells: List<Cell>, w: Int, h: Int): Pair<Int, Int>? {
-        for (y in 0..ROWS - h) for (x in 0..COLS - w) {
-            val probe = Cell("_", "_", x, y, w, h)
-            if (cells.none { it.overlaps(probe) }) return x to y
+    /** 3.0.4: widgety „v pozadí“ (Rychlá volba): leží pod ostatními, ostatní se přes ně smí položit. */
+    val BACK_TYPES = setOf("PHONE_DIAL", "PHONE_DIAL_METAL")
+    fun isBack(c: Cell) = c.type in BACK_TYPES
+    /** Překážejí si dva widgety? Widget v pozadí nepřekáží nikomu a nikdo nepřekáží jemu. */
+    private fun blocks(a: Cell, b: Cell) = !isBack(a) && !isBack(b) && a.overlaps(b)
+
+    /** Volné místo pro widget dané velikosti, nebo null. Nejdřív úplně volné, pak i přes widgety v pozadí. */
+    fun findSpace(cells: List<Cell>, w: Int, h: Int, type: String = "_"): Pair<Int, Int>? {
+        val tests: List<(Cell, Cell) -> Boolean> = listOf(
+            { a, b -> a.overlaps(b) },
+            { a, b -> if (b.type in BACK_TYPES) isBack(a) && a.overlaps(b) else blocks(a, b) }
+        )
+        for (test in tests) for (y in 0..ROWS - h) for (x in 0..COLS - w) {
+            val probe = Cell("_", type, x, y, w, h)
+            if (cells.none { test(it, probe) }) return x to y
         }
         return null
     }
 
     fun fits(cells: List<Cell>, c: Cell): Boolean =
         c.x >= 0 && c.y >= 0 && c.w >= 1 && c.h >= 1 && c.x + c.w <= COLS && c.y + c.h <= ROWS &&
-            cells.none { it.id != c.id && it.overlaps(c) }
+            cells.none { it.id != c.id && blocks(it, c) }
 
     private var counter = 0
     fun newId(): String = "w" + System.currentTimeMillis().toString(36) + (counter++)
@@ -327,33 +300,31 @@ object LayoutStore {
     private fun c(type: WidgetType, x: Int, y: Int, w: Int, h: Int) = Grid.cell(Cell(newId(), type.name, x, y, w, h))
 
     // Widget zapsaný v mřížce 24 × 21 (tvar plochy rádia s lištami); řádky se přepočítají na aktuální.
-    private fun f(type: WidgetType, x: Int, y: Int, w: Int, h: Int, look: Int = 0) = scaleRows(Cell(newId(), type.name, x, y, w, h, look = look), 21, ROWS)
+    private fun f(type: WidgetType, x: Int, y: Int, w: Int, h: Int) = scaleRows(Cell(newId(), type.name, x, y, w, h), 21, ROWS)
 
     // Rozložení všech ploch podle Kubových obrázků ze sandboxu (15. 11. 2026), mřížka 24 × 21.
     fun defaults(): List<Page> = listOf(
         Page(
-            // 4.0 podle Meridianu a Kubových připomínek (13. 12.): rychlá volba 3 × 12, rychloměr, hodiny,
-            // stav vozu, rychlá navigace, spotřeba | dojezd, venkovní teplota a dok s pěti tlačítky.
             Slot.CENTER, "Domů", true, listOf(
-                f(WidgetType.PHONE_DIAL4, 0, 0, 3, 12),
-                f(WidgetType.SPEED_GAUGE, 3, 0, 12, 7, look = 1),
-                f(WidgetType.CLOCK, 3, 7, 12, 5, look = 1),
-                f(WidgetType.DOORS, 15, 0, 9, 12, look = 1),
-                f(WidgetType.QUICK_NAV, 0, 12, 18, 5),
-                f(WidgetType.ECON, 18, 12, 6, 2),
-                f(WidgetType.M_AMBIENT, 18, 14, 6, 3)
+                f(WidgetType.PHONE_DIAL, 0, 0, 3, 21),
+                f(WidgetType.SPEED_GAUGE, 3, 0, 10, 12),
+                f(WidgetType.TRIP_COMPUTER, 13, 0, 11, 12),
+                f(WidgetType.PEUGEOT_407SW, 3, 12, 13, 9),
+                f(WidgetType.MEDIA, 16, 12, 8, 9)
             )
         ),
         Page(
-            Slot.UP, "Navigace", true, listOf(
-                f(WidgetType.MAPY_WINDOW, 0, 0, 24, 21)
+            Slot.UP, "Mapa", true, listOf(
+                f(WidgetType.MAP, 0, 0, 24, 14),
+                f(WidgetType.SPEED_GAUGE, 0, 14, 12, 7),
+                f(WidgetType.MEDIA, 12, 14, 12, 7)
             )
         ),
         Page(
             Slot.LEFT, "Auto", true, listOf(
                 f(WidgetType.CLOCK, 0, 0, 24, 3),
                 f(WidgetType.TRIP_COMPUTER, 0, 3, 12, 9),
-                f(WidgetType.DOORS, 12, 3, 12, 9),
+                f(WidgetType.PEUGEOT_407SW, 12, 3, 12, 9),
                 f(WidgetType.SERVICE, 0, 12, 12, 6),
                 f(WidgetType.FUEL, 12, 12, 12, 6),
                 f(WidgetType.CAR_APPS, 0, 18, 24, 3)
@@ -367,11 +338,12 @@ object LayoutStore {
             )
         ),
         Page(
-            // 4.0: plocha Diagnostika (dřív Jízda) – kontrola vozu, monitory, chybové kódy a hodnoty z OBD.
-            // 4.4: Kniha vozu podle Meridianu (stav tachometru, dnes, tankování, servis a tlačítka knih).
-            // Kontrola vozu, chybové kódy a OBD hodnoty zůstávají v nabídce widgetů.
-            Slot.DOWN, "Diagnostika", true, listOf(
-                f(WidgetType.BOOK_OVERVIEW, 0, 0, 24, 21)
+            Slot.DOWN, "Jízda", true, listOf(
+                f(WidgetType.PERF, 0, 0, 24, 5),
+                f(WidgetType.COMPASS, 0, 5, 12, 7),
+                f(WidgetType.COMPUTER, 12, 5, 12, 7),
+                f(WidgetType.PEUGEOT_407SW, 0, 12, 12, 9),
+                f(WidgetType.TRIP_COMPUTER, 12, 12, 12, 9)
             )
         )
     )

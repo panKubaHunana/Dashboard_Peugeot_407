@@ -1,7 +1,5 @@
 package cz.kuba.dash407.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,16 +23,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
@@ -128,12 +129,31 @@ val AccentChoices = listOf(
 )
 
 /** Pozadí ploch. */
-val BackgroundNames = listOf("Noc", "Polární záře", "Grafit", "Černá", "Půlnoční modrá", "Západ slunce", "Les", "Kartáčovaný kov")
+val BackgroundNames = listOf("Noc", "Polární záře", "Grafit", "Černá", "Půlnoční modrá", "Západ slunce", "Les", "Broušený kov")
 
-/** 4.0: pozadí z fotografie kartáčovaného kovu (jako Meridian). */
-const val BG_METAL = 7
+/**
+ * 3.0.4: pozadí Broušený kov = obrázek res/drawable-nodpi/kov_pozadi.jpg (768 × 1024, stejný jako v Sandboxu),
+ * roztažený přes celý displej. Načte se jednou a sdílí ho plocha, panely i lišty Dash 407.
+ */
+object MetalBackground {
+    @Volatile private var bmp: android.graphics.Bitmap? = null
+    @Volatile private var failed = false
+    fun bitmap(res: android.content.res.Resources): android.graphics.Bitmap? {
+        bmp?.let { return it }
+        if (failed) return null
+        return try {
+            android.graphics.BitmapFactory.decodeResource(res, cz.kuba.dash407.R.drawable.kov_pozadi,
+                android.graphics.BitmapFactory.Options().apply { inScaled = false }).also { bmp = it; if (it == null) failed = true }
+        } catch (e: Throwable) { failed = true; null }
+    }
+}
 
-fun backgroundBrush(index: Int, accent: Color, light: Boolean = Palette.lightState.value): Brush = if (light) when (index) {
+/** Náhradní přechod kovu (náhled v panelu Vzhled, nebo když se obrázek nenačte). */
+private val MetalFallback = listOf(Color(0xFF59606B), Color(0xFF3A414B), Color(0xFF262C34))
+
+fun backgroundBrush(index: Int, accent: Color, light: Boolean = Palette.lightState.value): Brush = if (index == 7) Brush.linearGradient(
+    MetalFallback, start = Offset(900f, 0f), end = Offset(0f, 1400f)
+) else if (light) when (index) {
     1 -> Brush.linearGradient(
         listOf(Color(0xFFDCE8FA), Color(0xFFEADCF7), Color(0xFFF7DCE6), Color(0xFFF2F4F8)),
         start = Offset(0f, 0f), end = Offset(900f, 1400f)
@@ -154,17 +174,17 @@ fun backgroundBrush(index: Int, accent: Color, light: Boolean = Palette.lightSta
     4 -> Brush.verticalGradient(listOf(Color(0xFF0A2540), Color(0xFF050B18)))
     5 -> Brush.verticalGradient(listOf(Color(0xFF2B1530), Color(0xFF3A1E12), Color(0xFF0B0B10)))
     6 -> Brush.verticalGradient(listOf(Color(0xFF0E2A22), Color(0xFF06110E)))
-    BG_METAL -> Brush.verticalGradient(listOf(Color(0xFF232A33), Color(0xFF0E1115)))
     else -> Brush.verticalGradient(listOf(lerp(Color(0xFF0E1726), accent, 0.06f), Color(0xFF070A10)))
 }
 
 /**
- * Barvy pozadí pro kreslení mimo Compose (horní lišta Dash 407): stejné přechody jako [backgroundBrush].
- * Druhá hodnota = šikmý přechod (Polární záře). U Kartáčovaného kovu kreslí lišta fotografii.
+ * Barvy pozadí pro kreslení mimo Compose (lišty Dash 407): stejné přechody jako [backgroundBrush].
+ * Druhá hodnota = šikmý přechod (Polární záře).
  */
 fun backgroundColors(index: Int, accent: Long, light: Boolean): Pair<IntArray, Boolean> {
     fun c(v: Long) = v.toInt()
     val acc = Color(accent.toInt())
+    if (index == 7) return intArrayOf(c(0xFF59606B), c(0xFF3A414B), c(0xFF262C34)) to true
     return if (light) when (index) {
         1 -> intArrayOf(c(0xFFDCE8FA), c(0xFFEADCF7), c(0xFFF7DCE6), c(0xFFF2F4F8)) to true
         2 -> intArrayOf(c(0xFFE9EBEE), c(0xFFD5D9DF)) to false
@@ -180,68 +200,44 @@ fun backgroundColors(index: Int, accent: Long, light: Boolean): Pair<IntArray, B
         4 -> intArrayOf(c(0xFF0A2540), c(0xFF050B18)) to false
         5 -> intArrayOf(c(0xFF2B1530), c(0xFF3A1E12), c(0xFF0B0B10)) to false
         6 -> intArrayOf(c(0xFF0E2A22), c(0xFF06110E)) to false
-        BG_METAL -> intArrayOf(c(0xFF232A33), c(0xFF0E1115)) to false
         else -> intArrayOf(lerp(Color(0xFF0E1726), acc, 0.06f).toArgb(), c(0xFF070A10)) to false
     }
 }
 
 /**
- * Pozadí přes celou obrazovku (jeden celek s horní lištou Dash 407): obraz i přechod se počítají
- * pro celý displej a každá vrstva ukáže jen svůj výřez. Lišta kreslí stejný výpočet (TopBarView).
+ * Pozadí plochy počítané pro celý displej: každá vrstva ukáže jen svůj výřez, takže lišty Dash 407
+ * (kreslí stejný výpočet) a plocha na sebe navazují bez viditelného přechodu.
  */
-@Composable
-fun ScreenBackgroundLayer(index: Int, accent: Color, modifier: Modifier = Modifier) {
+fun Modifier.screenBackground(index: Int, accent: Color): Modifier = composed {
     val view = androidx.compose.ui.platform.LocalView.current
     val dm = view.resources.displayMetrics
     var top by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val light = Palette.lightState.value
-    val bmp = if (index == BG_METAL) androidx.compose.ui.graphics.ImageBitmap.imageResource(cz.kuba.dash407.R.drawable.brushed_metal) else null
-    androidx.compose.foundation.Canvas(
-        modifier.onGloballyPositioned { c ->
+    this
+        .onGloballyPositioned { c ->
             val loc = IntArray(2); view.getLocationOnScreen(loc)
             top = loc[1] + c.positionInWindow().y
         }
-    ) {
-        val sw = dm.widthPixels.toFloat(); val sh = dm.heightPixels.toFloat()
-        translate(0f, -top) {
-            if (bmp != null) {
-                val (sc, dx, dy) = coverFit(bmp.width.toFloat(), bmp.height.toFloat(), sw, sh)
+        .clipToBounds()
+        .drawBehind {
+            val sw = dm.widthPixels.toFloat(); val sh = dm.heightPixels.toFloat()
+            val metal = if (index == 7) MetalBackground.bitmap(view.resources) else null
+            if (metal != null) {
+                val img = metal.asImageBitmap()
                 drawImage(
-                    bmp, dstOffset = androidx.compose.ui.unit.IntOffset(dx.toInt(), dy.toInt()),
-                    dstSize = androidx.compose.ui.unit.IntSize((bmp.width * sc).toInt(), (bmp.height * sc).toInt())
+                    img, srcOffset = androidx.compose.ui.unit.IntOffset.Zero,
+                    srcSize = androidx.compose.ui.unit.IntSize(img.width, img.height),
+                    dstOffset = androidx.compose.ui.unit.IntOffset(0, (-top).toInt()),
+                    dstSize = androidx.compose.ui.unit.IntSize(sw.toInt(), sh.toInt())
                 )
-                if (light) drawRect(Color.White.copy(alpha = 0.55f), size = androidx.compose.ui.geometry.Size(sw, sh))
-            } else {
-                val (cols, diagonal) = backgroundColors(index, accent.toArgb().toLong() and 0xFFFFFFFFL, light)
-                val list = cols.map { Color(it) }
-                val brush = if (diagonal) Brush.linearGradient(list, start = Offset(0f, 0f), end = Offset(900f, 1400f))
-                else Brush.verticalGradient(list, startY = 0f, endY = sh)
-                drawRect(brush, size = androidx.compose.ui.geometry.Size(sw, sh))
+                return@drawBehind
             }
+            val (cols, diagonal) = backgroundColors(index, accent.toArgb().toLong() and 0xFFFFFFFFL, light)
+            val list = cols.map { Color(it) }
+            val brush = if (diagonal) Brush.linearGradient(list, start = Offset(0f, 0f), end = Offset(900f, 1400f))
+            else Brush.verticalGradient(list, startY = 0f, endY = sh)
+            translate(0f, -top) { drawRect(brush, size = androidx.compose.ui.geometry.Size(sw, sh)) }
         }
-    }
-}
-
-/** Obraz „cover“ přes obrazovku: měřítko a posun (stejné v aplikaci i v liště). */
-fun coverFit(bw: Float, bh: Float, sw: Float, sh: Float): Triple<Float, Float, Float> {
-    val sc = maxOf(sw / bw, sh / bh)
-    return Triple(sc, (sw - bw * sc) / 2f, (sh - bh * sc) / 2f)
-}
-
-/** Pozadí plochy: přechod, nebo u Kartáčovaného kovu fotografie (ve světlém motivu zesvětlená). */
-@Composable
-fun BackgroundLayer(index: Int, accent: Color, modifier: Modifier = Modifier) {
-    if (index == BG_METAL) {
-        Box(modifier) {
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(cz.kuba.dash407.R.drawable.brushed_metal), null,
-                Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop
-            )
-            if (Palette.lightState.value) Box(Modifier.matchParentSize().background(Color.White.copy(alpha = 0.55f)))
-        }
-    } else {
-        Box(modifier.background(backgroundBrush(index, accent)))
-    }
 }
 
 /** Rodiny písma: systémová písma Androidu, takže nic nepřibývá do APK. */

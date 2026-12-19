@@ -4,7 +4,6 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
-import cz.kuba.dash407.ui.CallBar
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -80,19 +79,6 @@ class MainActivity : ComponentActivity() {
                 AppRoot()
             }
         }
-        handleGo(intent)
-    }
-
-    /** Tlačítka horní lišty: Domů a Aplikace. */
-    private fun handleGo(intent: Intent?) {
-        when (intent?.getStringExtra(EXTRA_GO)) {
-            "home" -> UiBus.home()
-            "apps" -> {
-                UiBus.home()
-                UiBus.open(cz.kuba.dash407.home.Panel.APPS)
-            }
-        }
-        intent?.removeExtra(EXTRA_GO)
     }
 
     /** Tlačítko Domů, když už je aplikace vpředu: zavřít panely a zpět na střední plochu. */
@@ -102,10 +88,25 @@ class MainActivity : ComponentActivity() {
         handleGo(intent)
     }
 
+    /** Tlačítka lišty Dash 407: Domů a Aplikace. */
+    private fun handleGo(intent: Intent?) {
+        when (intent?.getStringExtra(EXTRA_GO)) {
+            "home" -> UiBus.home()
+            "apps" -> {
+                UiBus.home()
+                UiBus.open(cz.kuba.dash407.home.Panel.APPS)
+            }
+            // 3.0.4: tlačítka spodní lišty
+            "car" -> { UiBus.home(); UiBus.open(cz.kuba.dash407.home.Panel.CAR) }
+            "fuel" -> { UiBus.home(); UiBus.open(cz.kuba.dash407.home.Panel.FUEL) }
+        }
+        intent?.removeExtra(EXTRA_GO)
+    }
+
     override fun onResume() {
         super.onResume()
         cz.kuba.dash407.car.Engine.onAcc(true)
-        // 4.0: vlastní horní lišta – rádio službu po startu maže, zapíše se znovu.
+        // Lišty Dash 407: rádio službu po startu maže, zapíše se znovu.
         cz.kuba.dash407.bar.TopBar.ensure(this)
         Gps.start(this)
         DriveService.start(this)
@@ -154,9 +155,11 @@ private fun AppRoot() {
     }
     // Zkušebně skryté lišty rádia. Když je jednotka kreslí jako systémové lišty Androidu, zmizí;
     // tahem od okraje obrazovky se na chvíli ukážou.
-    val hideTop by Prefs.hideTopBar.collectAsState()
-    val hideBottom by Prefs.hideBottomBar.collectAsState()
-    val topBar by cz.kuba.dash407.bar.TopBar.wanted.collectAsState()
+    val topMode by cz.kuba.dash407.bar.BarModes.top.collectAsState()
+    val bottomMode by cz.kuba.dash407.bar.BarModes.bottom.collectAsState()
+    val hideTop = topMode == cz.kuba.dash407.bar.BarMode.HIDDEN
+    val hideBottom = bottomMode == cz.kuba.dash407.bar.BarMode.HIDDEN
+    val topBar = topMode == cz.kuba.dash407.bar.BarMode.DASH
     val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
     androidx.compose.runtime.LaunchedEffect(hideTop, hideBottom, topBar) {
         val w = activity?.window ?: return@LaunchedEffect
@@ -196,6 +199,5 @@ private fun AppRoot() {
                 intro = false
             }
         }
-        CallBar()
     }
 }

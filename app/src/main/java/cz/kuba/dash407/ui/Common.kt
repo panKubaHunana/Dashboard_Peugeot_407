@@ -28,7 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -39,10 +39,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Karta widgetu: poloprůhledné pozadí, zaoblení, nadpis v barvě zvýraznění a volitelná akce vpravo. */
-/** 4.2: widget bez rámečku a karty (Domů: rychlá volba, rychloměr, stav vozu). */
-val LocalBare = androidx.compose.runtime.compositionLocalOf { false }
+/**
+ * Jednotné škálování (3.0.4): kolikrát je widget na ploše větší než referenční velikost [WIDGET_REF_W] × [WIDGET_REF_H].
+ * Plochu nastaví Home.kt pro každou buňku. Obsah karty (nadpis, čísla, popisky, ikony) se tím koeficientem zvětší,
+ * karta, rohy a okraj zůstávají stejné. Menší widgety se kreslí jako dřív (koeficient 1). Stejně v sandboxu (zoomOf).
+ */
+val LocalWidgetZoom = androidx.compose.runtime.staticCompositionLocalOf { 1f }
+const val WIDGET_REF_W = 280f
+const val WIDGET_REF_H = 210f
+fun widgetZoom(widthDp: Float, heightDp: Float): Float =
+    minOf(widthDp / WIDGET_REF_W, heightDp / WIDGET_REF_H).coerceIn(1f, 3f)
 
+/** Karta widgetu: poloprůhledné pozadí, zaoblení, nadpis v barvě zvýraznění a volitelná akce vpravo. */
 @Composable
 fun WidgetCard(
     title: String?,
@@ -51,39 +59,54 @@ fun WidgetCard(
     padding: Dp = 14.dp,
     background: Color? = null,
     action: (@Composable RowScope.() -> Unit)? = null,
+    brush: androidx.compose.ui.graphics.Brush? = null,
+    decor: (androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(look.corner)
-    // 4.0: lehký 3D efekt – stín pod kartou místo rámečku. 4.2: „bez rámečku“ = bez karty (obsah přímo na pozadí).
-    val bare = LocalBare.current
-    var m = if (bare) modifier.fillMaxSize()
-    else modifier.fillMaxSize().shadow(10.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape).background(background ?: look.card, shape)
+    var m = modifier.fillMaxSize().clip(shape)
+    // 3.0.4: průhledné widgety (karta s nulovou průhledností) – bez karty, kovu i vlastního pozadí,
+    // hodnoty a ikony leží přímo na pozadí aplikace.
+    val bare = look.card.alpha < 0.01f
+    if (!bare) {
+        m = if (brush != null) m.background(brush, shape) else m.background(background ?: look.card, shape)
+        if (decor != null) m = m.drawBehind(decor)
+    }
     val border = look.border
-    if (border != null && !bare) m = m.border(1.dp, border, shape)
+    if (border != null) m = m.border(1.dp, border, shape)
     if (onClick != null) m = m.clickable { onClick() }
-    Column(m.padding(padding)) {
-        if (look.titles && (title != null || action != null)) {
-            Row(Modifier.fillMaxWidth().height(22.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (title != null) {
-                    Text(
-                        title.uppercase(),
-                        color = look.accent,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.3.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                } else {
-                    Spacer(Modifier.weight(1f))
+    val zoom = LocalWidgetZoom.current
+    val base = LocalDensity.current
+    Box(m.padding(padding)) {
+        // Obsah se kreslí jako v referenční velikosti a celý se zvětší (dp i sp) koeficientem zoom.
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalDensity provides androidx.compose.ui.unit.Density(base.density * zoom, base.fontScale)
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                if (look.titles && (title != null || action != null)) {
+                    Row(Modifier.fillMaxWidth().height(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (title != null) {
+                            Text(
+                                title.uppercase(),
+                                color = look.accent,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.3.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
+                        if (action != null) action()
+                    }
+                    Spacer(Modifier.height(4.dp))
                 }
-                if (action != null) action()
+                Box(Modifier.fillMaxWidth().weight(1f), content = content)
             }
-            Spacer(Modifier.height(4.dp))
         }
-        Box(Modifier.fillMaxWidth().weight(1f), content = content)
     }
 }
 

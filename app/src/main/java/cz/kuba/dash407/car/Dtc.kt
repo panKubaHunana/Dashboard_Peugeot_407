@@ -40,7 +40,6 @@ object Dtc {
             monitors = mon?.let { monitors(it) } ?: _state.value.monitors,
             message = if (codes == null) "Řídicí jednotka na dotaz neodpověděla" else null
         )
-        if (codes != null) Alerts.onCodes(old, codes)
     }
 
     /**

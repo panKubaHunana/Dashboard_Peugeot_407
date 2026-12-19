@@ -100,7 +100,7 @@ fun TrackMap(
         KeyNeed.MAPY -> mapyKey.isNotBlank()
         KeyNeed.GOOGLE -> googleKey.isNotBlank()
     }
-    if (!hasKey) src = MapSources.effective("carto_voyager", look.darkMap)
+    if (!hasKey) src = MapSources.effective(MapSources.FALLBACK, look.darkMap)
     val filter = if (look.darkMap && !src.dark && MapSources.of(look.mapStyle).night == null) nightFilter else null
     val version by Tiles.version.collectAsState()
     val density = LocalDensity.current.density

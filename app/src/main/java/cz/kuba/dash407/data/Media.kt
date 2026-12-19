@@ -30,17 +30,7 @@ class MediaListener : NotificationListenerService() {
         }
     }
 
-    override fun onListenerDisconnected() {
-        try { cz.kuba.dash407.data.CallState.onListenerDisconnected() } catch (e: Exception) {
-            android.util.Log.w("Dash407Call", "Listener disconnect handling failed: ${e.javaClass.simpleName}")
-        }
-        super.onListenerDisconnected()
-    }
-
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        if (sbn != null) try { cz.kuba.dash407.data.CallState.onNotification(sbn) } catch (e: Exception) {
-            android.util.Log.w("Dash407Call", "onNotification failed: ${e.javaClass.simpleName}")
-        }
         if (sbn == null || sbn.packageName != Mapy.APP) return
         val n = sbn.notification ?: return
         val extras = n.extras ?: return
@@ -58,9 +48,6 @@ class MediaListener : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
-        if (sbn != null) try { cz.kuba.dash407.data.CallState.onNotificationRemoved(sbn) } catch (e: Exception) {
-            android.util.Log.w("Dash407Call", "onNotificationRemoved failed: ${e.javaClass.simpleName}")
-        }
         if (sbn != null && sbn.packageName == Mapy.APP) NavNotice.clear(sbn.key)
     }
 }

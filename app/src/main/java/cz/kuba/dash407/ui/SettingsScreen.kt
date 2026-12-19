@@ -73,8 +73,10 @@ fun SettingsScreen() {
     val demo by Prefs.demo.collectAsState()
     val gpsAllowed by Gps.allowed.collectAsState()
     val media by NowPlaying.state.collectAsState()
-    val hideTop by Prefs.hideTopBar.collectAsState()
-    val hideBottom by Prefs.hideBottomBar.collectAsState()
+    val mapyKey by Prefs.mapyKey.collectAsState()
+    val home by Prefs.homeAddress.collectAsState()
+    val work by Prefs.workAddress.collectAsState()
+    val split by Prefs.splitScreen.collectAsState()
     val drive by Prefs.driveService.collectAsState()
     val navTarget by Prefs.navTarget.collectAsState()
     val googleKey by Prefs.googleKey.collectAsState()
@@ -83,7 +85,12 @@ fun SettingsScreen() {
     val navVoice by Prefs.navVoice.collectAsState()
     val navHeading by Prefs.navHeadingUp.collectAsState()
     val pages by LayoutStore.pages.collectAsState()
+    var keyText by remember { mutableStateOf(mapyKey) }
+    var showMapy by remember { mutableStateOf(false) }
     var showGoogle by remember { mutableStateOf(false) }
+    var keyResult by remember { mutableStateOf<String?>(null) }
+    var homeText by remember { mutableStateOf(home) }
+    var workText by remember { mutableStateOf(work) }
     var confirmReset by remember { mutableStateOf(false) }
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         Gps.start(context)
@@ -94,8 +101,6 @@ fun SettingsScreen() {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        SettingsSections()
-
         SettingCard(
             stringResource(R.string.settings_home_title),
             stringResource(R.string.settings_home_text),
@@ -107,67 +112,60 @@ fun SettingsScreen() {
             "Otevřít zkratky"
         ) { UiBus.open(Panel.CARAPPS) }
 
-        val topBar by cz.kuba.dash407.bar.TopBar.wanted.collectAsState()
-        val topBarErr by cz.kuba.dash407.bar.TopBar.error.collectAsState()
-        val topBarRun by cz.kuba.dash407.bar.TopBarService.running.collectAsState()
-        Card("Horní lišta Dash 407 – stav a povolení", "Místo lišty rádia nahoře vlastní lišta se šesti tlačítky: Aplikace, Domů, předchozí a další skladba, Nastavení Androidu a Zpět. Lišta je vidět i nad ostatními aplikacemi, spodní lišta s klimatizací zůstává. Pojistka: podržením Domů na 3 s se lišta vypne.") {
-            SwitchLine("Zapnout horní lištu Dash 407", topBar) { cz.kuba.dash407.bar.TopBar.setWanted(context, it) }
-            val topBarDiag = remember(topBar, topBarRun, topBarErr) { cz.kuba.dash407.bar.TopBar.diagnostics(context) }
-            Text(topBarDiag, color = Palette.Muted, fontSize = 13.sp)
-            if (topBarErr.isNotBlank()) Text("Poslední chyba: $topBarErr", color = Palette.Amber, fontSize = 13.sp)
-            if (!cz.kuba.dash407.bar.TopBar.hasPermission(context)) {
-                Text(
-                    "Lišta potřebuje jednorázové povolení z počítače přes ADB: " +
-                        "adb shell pm grant cz.kuba.dash407 android.permission.WRITE_SECURE_SETTINGS",
-                    color = Palette.Amber, fontSize = 13.sp
-                )
-            }
-            Text("Lištu Meridianu Dash při zapnutí vypne, aby nebyly dvě lišty přes sebe.", color = Palette.Muted, fontSize = 13.sp)
-        }
+        SettingCard(
+            "OBD adaptér", "Bluetooth nebo Wi-Fi adaptér ELM327: otáčky, teplota motoru, tlak v sání a další data z řídicí jednotky.",
+            "Otevřít nastavení OBD"
+        ) { UiBus.open(Panel.OBD) }
 
-        Card("Lišty rádia (zkušebně)", "Skryje lišty jednotky, dokud je Dash 407 vpředu, a uvolní tak místo pro widgety. Funguje jen tehdy, když je rádio kreslí jako systémové lišty Androidu. Tahem prstem od horního (dolního) okraje se lišta na chvíli ukáže.") {
-            SwitchLine("Skrýt horní lištu (napětí, hlasitost, ikony aplikací)", hideTop) { Prefs.setHideTopBar(it) }
-            SwitchLine("Skrýt spodní lištu (klimatizace, hlasitost, Domů)", hideBottom) { Prefs.setHideBottomBar(it) }
-            // Diagnostika: co rádio umí a jestli je přidělené oprávnění přes ADB.
-            val perm = cz.kuba.dash407.data.Bars.hasPermission(context)
-            val sys = cz.kuba.dash407.data.Bars.supported
-            Text(
-                "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}) · " +
-                    "systémové skrytí: ${if (sys) "rádio ho podporuje" else "tato verze Androidu ho nemá"} · " +
-                    "oprávnění z ADB: ${if (perm) "ano" else "ne"}" +
-                    (cz.kuba.dash407.data.Bars.current(context)?.let { " · nastaveno: $it" } ?: ""),
-                color = Palette.Muted, fontSize = 13.sp
+        SettingCard(
+            "Servisní knížka", "SPZ, VIN, motorizace, olej, filtry a brzdy s upozorněním na termín.",
+            "Otevřít servisní knížku"
+        ) { UiBus.open(Panel.SERVICE) }
+
+        Card("Mapy.com", "Mapa v rádiu, hledání míst a plánování trasy používají REST API Mapy.com. " +
+            "Bezplatný API klíč získáš na developer.mapy.com (Můj účet › API klíče). Klíč zůstává jen v rádiu. " +
+            "Hlasová navigace běží v aplikaci Mapy.com a klíč nepotřebuje.") {
+            OutlinedTextField(
+                value = keyText, onValueChange = { keyText = it.trim() }, singleLine = true,
+                label = { Text("API klíč") }, modifier = Modifier.fillMaxWidth(),
+                // Klíč je skrytý tečkami; okem se dá dočasně zobrazit.
+                visualTransformation = if (showMapy) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { showMapy = !showMapy }) {
+                        Icon(if (showMapy) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, if (showMapy) "Skrýt klíč" else "Zobrazit klíč")
+                    }
+                }
             )
-            if (sys && !perm) {
-                Text(
-                    "Když lišty nezmizí: rádio ignoruje běžnou žádost aplikace. Pomůže jednorázové povolení z počítače přes ADB " +
-                        "(postup ti pošle Claude): adb shell pm grant cz.kuba.dash407 android.permission.WRITE_SECURE_SETTINGS",
-                    color = Palette.Amber, fontSize = 13.sp
-                )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    Prefs.setMapyKey(keyText)
+                    Tiles.clear()
+                    keyResult = "Ověřuji…"
+                    scope.launch { keyResult = withContext(Dispatchers.IO) { Tiles.test(keyText) } }
+                }, shape = RoundedCornerShape(16.dp)) { Text("Uložit a ověřit", fontSize = 16.sp) }
+                OutlinedButton(onClick = { Mapy.openWeb(context, "https://developer.mapy.com/") }, shape = RoundedCornerShape(16.dp)) {
+                    Text("Získat klíč", fontSize = 16.sp)
+                }
+            }
+            keyResult?.let { Text(it, color = Palette.Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp)) }
+            Spacer(Modifier.height(8.dp))
+            SwitchLine("Otevírat Mapy.com v rozdělené obrazovce (zkušebně – jen pokud to jednotka umí)", split) { Prefs.setSplitScreen(it) }
+            if (!Mapy.isInstalled(context)) {
+                Text("Aplikace Mapy.com v rádiu není. Nainstaluj ji z Obchodu Play.", color = Palette.Amber, fontSize = 15.sp)
             }
         }
 
-        var winInfo by remember { mutableStateOf<String?>(null) }
-        Card("Navigace – okno Mapy.com", "Vypínač na ploše Navigace otevře plnohodnotnou aplikaci Mapy.com v plovoucím okně nad plochou. Rádio musí mít zapnutá okna (freeform); po jejich zapnutí je potřeba rádio restartovat.") {
-            Text(cz.kuba.dash407.nav.MapyWindow.diagnostics(context), color = Palette.Muted, fontSize = 13.sp)
-            winInfo?.let { Text(it, color = Palette.Amber, fontSize = 13.sp) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { winInfo = cz.kuba.dash407.nav.MapyWindow.enable(context) }, shape = RoundedCornerShape(16.dp)) { Text("Zapnout okna") }
-            }
-            if (!cz.kuba.dash407.nav.MapyWindow.hasPermission(context)) {
-                Text(
-                    "Bez oprávnění zapni okna jednou z počítače přes ADB a restartuj rádio: " +
-                        "adb shell settings put global enable_freeform_support 1 a " +
-                        "adb shell settings put global force_resizable_activities 1 " +
-                        "(nebo jednou: adb shell pm grant cz.kuba.dash407 android.permission.WRITE_SECURE_SETTINGS)",
-                    color = Palette.Amber, fontSize = 13.sp
-                )
-            }
+        val autoFuel by cz.kuba.dash407.data.FuelStops.enabled.collectAsState()
+        Card("Automatické tankování", "Když auto stojí aspoň minutu u čerpací stanice (podle OpenStreetMap), Dash 407 nabídne zápis tankování s předvyplněným tachometrem. Okno zmizí při rozjezdu a ukáže se ještě jednou při další zastávce.") {
+            SwitchLine("Nabízet zápis tankování u pumpy", autoFuel) { cz.kuba.dash407.data.FuelStops.setEnabled(it) }
         }
+
+        BarsCard()
 
         var phoneInfo by remember { mutableStateOf<String?>(null) }
         var choosePhone by remember { mutableStateOf(false) }
-        Card("Telefon a kontakty", "Vyber skutečnou aplikaci Bluetooth telefonu rádia. Rychlá volba používá dosavadní systémové vytáčení; stav a tlačítka hovoru Dash přebírá jen z důvěryhodných oznámení. Pokud je rádio neposkytuje, otevři Telefon přímo z lišty hovoru. Datová SIM se tímto nastavením nevybírá.") {
+        Card("Telefon a kontakty", "Rychlá volba čte kontakty uložené v rádiu. Telefonní seznam z mobilu má rádio jen ve své aplikaci pro Bluetooth – tu otevírá tlačítko Kontakty.") {
             val apps by cz.kuba.dash407.data.AppsRepo.apps.collectAsState()
             val pkg = cz.kuba.dash407.data.QuickDial.phoneApp()
             Text(
@@ -241,6 +239,18 @@ fun SettingsScreen() {
         Card("Otevřené mapy", "OpenStreetMap a OpenTopoMap fungují bez klíče a zdarma. Bez klíče Mapy.com se cíle hledají v otevřených datech OpenStreetMap " +
             "(Nominatim) a trasa i pokyny jdou z otevřeného routeru Valhalla. Dlaždice se pamatují na disku (aspoň 7 dní, jak žádají pravidla OpenStreetMap) a bez internetu se použijí i starší.") {
             Text("Podklad přepneš ve Vzhledu (✦) › Mapa.", color = Palette.Text, fontSize = 15.sp)
+        }
+
+        Card("Rychlé cíle", "Tlačítka Domů a Práce na widgetu Navigace. Stačí adresa, Mapy.com ji samy najdou.") {
+            OutlinedTextField(value = homeText, onValueChange = { homeText = it }, singleLine = true, label = { Text("Domů") }, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(6.dp))
+            OutlinedTextField(value = workText, onValueChange = { workText = it }, singleLine = true, label = { Text("Práce") }, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = {
+                Prefs.setHomeAddress(homeText.trim())
+                Prefs.setWorkAddress(workText.trim())
+                android.widget.Toast.makeText(context, "Cíle uloženy", android.widget.Toast.LENGTH_SHORT).show()
+            }, shape = RoundedCornerShape(16.dp)) { Text("Uložit cíle", fontSize = 16.sp) }
         }
 
         Card("Hudba", "Widget Právě hraje má přednost u zvolené aplikace. Když nic nehraje, klepnutí otevře její aplikaci. Výchozí je YouTube Music.") {
@@ -336,7 +346,7 @@ fun SettingsScreen() {
 }
 
 @Composable
-internal fun Card(title: String, text: String, content: @Composable ColumnScope.() -> Unit) {
+private fun Card(title: String, text: String, content: @Composable ColumnScope.() -> Unit) {
     Surface(shape = RoundedCornerShape(24.dp), color = Palette.Tile, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp)) {
             Text(title, color = Palette.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
@@ -348,7 +358,7 @@ internal fun Card(title: String, text: String, content: @Composable ColumnScope.
 }
 
 @Composable
-internal fun SwitchLine(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchLine(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Palette.Text, fontSize = 16.sp, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
@@ -378,6 +388,53 @@ private fun open(context: Context, action: String) {
         try {
             context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (ignored: Exception) {
+        }
+    }
+}
+
+
+/** Jediné místo pro lišty: horní i spodní zvlášť – lišta rádia, lišta Dash 407 přes ni, nebo skrytá. */
+@Composable
+private fun BarsCard() {
+    val context = LocalContext.current
+    val top by cz.kuba.dash407.bar.BarModes.top.collectAsState()
+    val bottom by cz.kuba.dash407.bar.BarModes.bottom.collectAsState()
+    val err by cz.kuba.dash407.bar.TopBar.error.collectAsState()
+    val running by cz.kuba.dash407.bar.TopBarService.running.collectAsState()
+    Card(
+        "Lišty",
+        "Horní i spodní lišta má tři stavy. Rádio = původní lišta výrobce. Dash 407 = naše lišta nakreslená přesně přes ni. " +
+            "Skrytá = lišta zmizí a plocha se zvětší. Pojistka: podržením Domů na horní liště Dash 407 na 3 s se naše lišty vypnou a vrátí se lišty rádia."
+    ) {
+        val modes = listOf(
+            cz.kuba.dash407.bar.BarMode.RADIO to "Rádio",
+            cz.kuba.dash407.bar.BarMode.DASH to "Dash 407",
+            cz.kuba.dash407.bar.BarMode.HIDDEN to "Skrytá"
+        )
+        Text("Horní lišta (napětí, hlasitost, ikony aplikací)", color = Palette.Text, fontSize = 16.sp)
+        Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            modes.forEach { (m, name) -> cz.kuba.dash407.ui.Pill(name, top == m) { cz.kuba.dash407.bar.BarModes.set(context, true, m) } }
+        }
+        Text("Spodní lišta (klimatizace, hlasitost)", color = Palette.Text, fontSize = 16.sp)
+        Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            modes.forEach { (m, name) -> cz.kuba.dash407.ui.Pill(name, bottom == m) { cz.kuba.dash407.bar.BarModes.set(context, false, m) } }
+        }
+        val perm = cz.kuba.dash407.data.Bars.hasPermission(context)
+        val sys = cz.kuba.dash407.data.Bars.supported
+        val diag = remember(top, bottom, running, err) { cz.kuba.dash407.bar.TopBar.diagnostics(context) }
+        Text(diag, color = Palette.Muted, fontSize = 13.sp)
+        Text(
+            "Systémové skrytí: ${if (sys) "rádio ho podporuje" else "tato verze Androidu ho nemá"}" +
+                (cz.kuba.dash407.data.Bars.current(context)?.let { " · nastaveno: $it" } ?: ""),
+            color = Palette.Muted, fontSize = 13.sp
+        )
+        if (err.isNotBlank()) Text("Poslední chyba: $err", color = Palette.Amber, fontSize = 13.sp)
+        if (!perm) {
+            Text(
+                "Lišty Dash 407 i skrytí lišt potřebují jednorázové povolení z počítače přes ADB: " +
+                    "adb shell pm grant cz.kuba.dash407 android.permission.WRITE_SECURE_SETTINGS",
+                color = Palette.Amber, fontSize = 13.sp
+            )
         }
     }
 }

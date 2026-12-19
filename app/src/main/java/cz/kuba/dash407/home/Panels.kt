@@ -96,6 +96,7 @@ import cz.kuba.dash407.ui.ObdScreen
 import cz.kuba.dash407.ui.ServiceScreen
 import cz.kuba.dash407.ui.CarAppsScreen
 import cz.kuba.dash407.ui.backgroundBrush
+import cz.kuba.dash407.ui.screenBackground
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -111,7 +112,7 @@ fun PanelHost() {
         AppearancePanel()
         return
     }
-    Column(Modifier.fillMaxSize().background(backgroundBrush(look.background, look.accent))) {
+    Column(Modifier.fillMaxSize().screenBackground(look.background, look.accent)) {
         val title = when (p) {
             Panel.APPS -> "Aplikace"
             Panel.SETTINGS -> "Nastavení"
@@ -122,7 +123,7 @@ fun PanelHost() {
             Panel.OBD -> "OBD adaptér"
             Panel.SERVICE -> "Servisní knížka"
             Panel.CARAPPS -> "Zvuk, volant a klimatizace"
-            Panel.LOGBOOK, Panel.LOGBOOK_STATS -> "Kniha jízd"
+            Panel.LOGBOOK -> "Kniha jízd"
             else -> ""
         }
         PanelHeader(title, onBack = { UiBus.close() })
@@ -137,7 +138,7 @@ fun PanelHost() {
                 Panel.OBD -> ObdScreen()
                 Panel.SERVICE -> ServiceScreen()
                 Panel.CARAPPS -> CarAppsScreen()
-                Panel.LOGBOOK, Panel.LOGBOOK_STATS -> cz.kuba.dash407.ui.LogbookScreen(p == Panel.LOGBOOK_STATS)
+                Panel.LOGBOOK -> cz.kuba.dash407.ui.LogbookScreen()
                 else -> Unit
             }
         }
@@ -151,7 +152,6 @@ fun PickerPanel() {
     val look = LocalLook.current
     var category by remember { mutableStateOf<Category?>(null) }
     var query by remember { mutableStateOf("") }
-    var styles by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Pill("Widgety", UiBus.pickerTab == 0) { UiBus.pickerTab = 0 }
@@ -174,19 +174,14 @@ fun PickerPanel() {
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Pill("Vše", category == null && !styles) { category = null; styles = false }
-            Pill("Styly A–E", styles) { styles = true; category = null }
-            for (c in Category.values()) Pill(c.label, category == c && !styles) { category = c; styles = false }
+            Pill("Vše", category == null) { category = null }
+            for (c in Category.values()) Pill(c.label, category == c) { category = c }
         }
-        // Každý widget jako dvojice (typ, vzhled); v záložce Styly všech pět variant hlavních widgetů.
-        val list: List<Pair<WidgetType, Int>> = if (styles) {
-            WidgetLooks.supported.flatMap { t -> (1 until WidgetLooks.COUNT).map { t to it } }
-                .filter { (t, k) -> query.isBlank() || t.title.contains(query, true) || WidgetLooks.names[k].contains(query, true) }
-        } else WidgetType.values().filter {
+        val list = WidgetType.values().filter {
             it !in WidgetType.retired &&
             (category == null || it.category == category) &&
                 (query.isBlank() || it.title.contains(query, true) || it.description.contains(query, true))
-        }.map { it to 0 }
+        }
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             contentPadding = PaddingValues(12.dp),
@@ -194,19 +189,19 @@ fun PickerPanel() {
             verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            items(list, key = { it.first.name + it.second }) { (type, lk) ->
+            items(list, key = { it.name }) { type ->
                 Column(
-                    Modifier.clip(RoundedCornerShape(18.dp)).clickable { addWidget(context, type, lk) }
+                    Modifier.clip(RoundedCornerShape(18.dp)).clickable { addWidget(context, type) }
                 ) {
                     // Živý náhled widgetu; klepnutí kamkoli ho přidá na aktuální plochu.
                     val ratio = type.h.toFloat() / type.w.toFloat() // buňky mřížky jsou čtverce
                     val height = (170f * ratio.coerceIn(0.45f, 1.6f)).dp
                     Box(Modifier.fillMaxWidth().height(height)) {
-                        WidgetContent(type, if (lk == 0) null else Cell("_", type.name, 0, 0, type.w, type.h, look = lk), Modifier.fillMaxSize(), preview = true)
-                        Box(Modifier.fillMaxSize().clickable { addWidget(context, type, lk) })
+                        WidgetContent(type, null, Modifier.fillMaxSize(), preview = true)
+                        Box(Modifier.fillMaxSize().clickable { addWidget(context, type) })
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(if (lk == 0) type.title else "${type.title} · ${WidgetLooks.names[lk]}", color = Palette.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text(type.title, color = Palette.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Text(type.description, color = Palette.Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text("${type.w} × ${type.h} · ${type.category.label}", color = look.accent, fontSize = 12.sp)
                 }
@@ -215,21 +210,21 @@ fun PickerPanel() {
     }
 }
 
-private fun addWidget(context: android.content.Context, type: WidgetType, look: Int = 0) {
+private fun addWidget(context: android.content.Context, type: WidgetType) {
     val slot = UiBus.slot
     val page = LayoutStore.page(slot)
     var w = type.w
     var h = type.h
-    var spot = LayoutStore.findSpace(page.cells, w, h)
+    var spot = LayoutStore.findSpace(page.cells, w, h, type.name)
     while (spot == null && (w > type.minW || h > type.minH)) {
         if (h > type.minH) h-- else w--
-        spot = LayoutStore.findSpace(page.cells, w, h)
+        spot = LayoutStore.findSpace(page.cells, w, h, type.name)
     }
     if (spot == null) {
         toast(context, "Na ploše „${page.name}“ není místo. Zmenši nebo smaž jiný widget.")
         return
     }
-    val cell = Cell(LayoutStore.newId(), type.name, spot.first, spot.second, w, h, look = look)
+    val cell = Cell(LayoutStore.newId(), type.name, spot.first, spot.second, w, h)
     LayoutStore.setCells(slot, page.cells + cell)
     UiBus.editing = true
     UiBus.selected = cell.id
@@ -283,9 +278,9 @@ fun AppearancePanel() {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     BackgroundNames.forEachIndexed { i, name ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { AppearanceStore.update { it.copy(background = i) } }) {
-                            cz.kuba.dash407.ui.BackgroundLayer(
-                                i, look.accent,
+                            Box(
                                 Modifier.size(64.dp, 86.dp).clip(RoundedCornerShape(12.dp))
+                                    .background(backgroundBrush(i, look.accent))
                                     .border(if (a.background == i) 3.dp else 1.dp, if (a.background == i) look.accent else Palette.Text.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
                             )
                             Text(name, color = Palette.Muted, fontSize = 12.sp, maxLines = 1)
@@ -351,8 +346,7 @@ fun AppearancePanel() {
                     val note = when (group) {
                         "Mapy.com" -> "klíč Mapy.com"
                         "Google" -> "klíč Google, placené nad limit"
-                        "CARTO" -> "zdarma, bez klíče, ostré dlaždice; s tmavou mapou se Voyager i Světlá přepnou na Tmavou"
-                        "Esri" -> "zdarma, bez klíče, satelit ve vysokém rozlišení"
+                        "Esri" -> "zdarma, bez klíče, silniční mapa a satelit ve vysokém rozlišení"
                         else -> "zdarma, bez klíče"
                     }
                     Text("$group · $note", color = Palette.Muted, fontSize = 13.sp)
@@ -377,7 +371,7 @@ private fun Section(text: String) {
 }
 
 @Composable
-internal fun SliderRow(label: String, value: String, current: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+private fun SliderRow(label: String, value: String, current: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
     Column {
         Row {
             Text(label, color = Palette.Text, fontSize = 16.sp, modifier = Modifier.weight(1f))

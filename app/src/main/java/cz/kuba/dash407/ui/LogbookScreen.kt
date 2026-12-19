@@ -121,13 +121,13 @@ private sealed class Entry(val at: Long) {
  * teplotní mapa a export do Excelu. Klepnutím na jízdu se otevře detail a trasa na mapě.
  */
 @Composable
-fun LogbookScreen(startInStats: Boolean = false) {
+fun LogbookScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val all by DriveLog.entries.collectAsState()
     val refuels by FuelLog.entries.collectAsState()
     val t by Trip.state.collectAsState()
-    var tab by remember(startInStats) { mutableStateOf(if (startInStats) Tab.STATS else Tab.DRIVES) }
+    var tab by remember { mutableStateOf(Tab.DRIVES) }
     var range by remember { mutableStateOf(Range.MONTH) }
     var detail by remember { mutableStateOf<DriveRecord?>(null) }
     var route by remember { mutableStateOf<DriveRecord?>(null) }
@@ -453,7 +453,7 @@ private fun RowScope.Cell(text: String, w: Float, end: Boolean = false, bold: Bo
 
 /** Ruční zadání stavu tachometru a naučení tachometru z CAN boxu. */
 @Composable
-private fun OdometerDialog(onClose: () -> Unit) {
+internal fun OdometerDialog(onClose: () -> Unit) {
     var text by remember { mutableStateOf(Odometer.km()?.toString() ?: "") }
     val value = parseNumber(text)?.toInt()
     val field by cz.kuba.dash407.car.CanOdometer.field.collectAsState()
@@ -486,6 +486,17 @@ private fun OdometerDialog(onClose: () -> Unit) {
                         color = Palette.Muted, fontSize = 13.sp
                     )
                 }
+                // 3.0.4: tachometr z OBD (PID A6) a dopočet podle Tripu 2 z CAN boxu.
+                val obd by cz.kuba.dash407.car.Obd.live.collectAsState()
+                Text(
+                    "Tachometr z OBD: " + when {
+                        obd.odoKm != null -> "čte se · ${odo(obd.odoKm!!)} km"
+                        !obd.connected -> "OBD adaptér není připojený"
+                        cz.kuba.dash407.car.Obd.odoSupported() == false -> "řídicí jednotka ho neposílá – po uložení se dopočítává podle Tripu 2 z CAN boxu"
+                        else -> "zjišťuji…"
+                    },
+                    color = Palette.Muted, fontSize = 13.sp
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         enabled = value != null && value > 0 && !searching,
