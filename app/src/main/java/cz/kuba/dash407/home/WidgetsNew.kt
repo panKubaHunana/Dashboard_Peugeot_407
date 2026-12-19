@@ -163,7 +163,7 @@ fun Peugeot407Widget(modifier: Modifier) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val cw = maxWidth.value
             val ch = maxHeight.value
-            val f = minOf(cw / 14f, ch / 12.5f, cw / 3f / 7.4f).coerceIn(8f, 60f)
+            val f = minOf(cw / 14f, ch / 10.5f, cw / 3f / 7.4f).coerceIn(8f, 60f)
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 StatusItem("VÝSTRAHY VOZIDLA", st.warn, f, Modifier.fillMaxWidth())
                 BoxWithConstraints(
