@@ -235,7 +235,7 @@ fun PageGrid(page: Page, editing: Boolean, undo: MutableList<Pair<Slot, List<Cel
             }
         }
         // Widgety v pozadí (Rychlá volba) se kreslí první, ostatní leží přes ně.
-        for (cell in page.cells.sortedBy { if (LayoutStore.isBack(it)) 0 else 1 }) {
+        for (cell in page.cells.sortedBy { if (LayoutStore.isBack(it)) 0 else if (LayoutStore.isOver(it)) 2 else 1 }) {
             key(cell.id) {
                 CellBox(page, cell, editing, cw, ch, undo)
             }
@@ -362,7 +362,7 @@ private fun CellBox(
         Modifier
             .offset { IntOffset((cell.x * cwPx + drag.x).roundToInt(), (cell.y * chPx + drag.y).roundToInt()) }
             .size(wDp, hDp)
-            .zIndex(if (drag != Offset.Zero || grow != Offset.Zero) 2f else if (selected) 1f else if (back && raised) 20f else 0f)
+            .zIndex(if (drag != Offset.Zero || grow != Offset.Zero) 5f else if (selected) 4f else if (back && raised) 20f else if (LayoutStore.isOver(cell)) 3f else 0f)
             .graphicsLayer { alpha = if (back && !raised) BACK_ALPHA else 1f }
             // 6.0 (Kuba 19. 12.): pod jinými widgety není Rychlá volba vidět, jinde zůstává průhledná.
             .then(if (back && !raised) Modifier.clip(UncoveredShape(cell, page.cells)) else Modifier)

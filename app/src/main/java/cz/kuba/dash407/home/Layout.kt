@@ -274,7 +274,10 @@ object LayoutStore {
     val BACK_TYPES = setOf("PHONE_DIAL", "PHONE_DIAL_METAL")
     fun isBack(c: Cell) = c.type in BACK_TYPES
     /** Překážejí si dva widgety? Widget v pozadí nepřekáží nikomu a nikdo nepřekáží jemu. */
-    private fun blocks(a: Cell, b: Cell) = !isBack(a) && !isBack(b) && a.overlaps(b)
+    /** 6.0 (Kuba 19. 12.): widgety „navrch“ (Počítač): průhledné, smí ležet přes jiné widgety a kreslí se nad nimi. */
+    val OVER_TYPES = setOf("COMPUTER")
+    fun isOver(c: Cell) = c.type in OVER_TYPES
+    private fun blocks(a: Cell, b: Cell) = !isBack(a) && !isBack(b) && isOver(a) == isOver(b) && a.overlaps(b)
 
     /** Volné místo pro widget dané velikosti, nebo null. Nejdřív úplně volné, pak i přes widgety v pozadí. */
     fun findSpace(cells: List<Cell>, w: Int, h: Int, type: String = "_"): Pair<Int, Int>? {
