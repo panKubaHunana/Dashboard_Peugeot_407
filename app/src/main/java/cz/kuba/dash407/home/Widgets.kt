@@ -40,7 +40,7 @@ enum class WidgetType(
     FUEL("Spotřeba z tankování", "Dlouhodobý průměr a poslední nádrž", Category.VEHICLE, 2, 2, 2, 2),
     CLOCK("Hodiny", "Čas a datum", Category.INFO, 4, 2, 1, 1),
     MEDIA("Právě hraje", "Skladba, obal alba a ovládání přehrávání", Category.MEDIA, 2, 3, 2, 2),
-    PHONE_DIAL("Rychlá volba", "Pět kontaktů v zelených kolečkách se jménem a seznam kontaktů, volání jedním klepnutím", Category.PHONE, 1, 7, 1, 1),
+    PHONE_DIAL("Rychlá volba", "Pět kontaktů na kovových tlačítkách se jménem a seznam kontaktů, volání jedním klepnutím", Category.PHONE, 1, 7, 1, 1),
     DOCK("Dok aplikací", "Oblíbené aplikace na jedno klepnutí", Category.MEDIA, 4, 2, 1, 1),
     // Nové widgety 3.0.4 podle Kubových obrázků (19. 12. 2026).
     PEUGEOT_407SW("Peugeot 407SW", "Auto shora, výstrahy, napětí, ruční brzda a světla – zeleně v pořádku, červeně problém", Category.VEHICLE, 2, 5, 2, 3),

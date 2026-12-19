@@ -70,12 +70,12 @@ import kotlin.math.roundToInt
  */
 
 /** Tmavý broušený kov jako na předlohách: šikmý přechod a jemné vodorovné tahy. */
-private val MetalBrush = Brush.linearGradient(
+internal val MetalBrush = Brush.linearGradient(
     0f to Color(0xFF4A5563), 0.45f to Color(0xFF2C343F), 0.75f to Color(0xFF1F262F), 1f to Color(0xFF2A323D),
     start = Offset(0f, 0f), end = Offset(180f, 1000f)
 )
 
-private val MetalStreaks: DrawScope.() -> Unit = {
+internal val MetalStreaks: DrawScope.() -> Unit = {
     // Pevná „náhoda“, aby se tahy při překreslení nehýbaly.
     var seed = 407
     var y = 0f
