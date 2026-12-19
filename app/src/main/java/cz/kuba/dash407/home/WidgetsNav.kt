@@ -147,7 +147,7 @@ fun MapView(modifier: Modifier, zoomIn: Int) {
     val version by Tiles.version.collectAsState()
     val density = LocalDensity.current.density
     val tileSize = 256f * (density * 0.8f).coerceAtLeast(1f)
-    // Tmavé podklady (CARTO Tmavá, satelit) a noční varianty se nepřebarvují.
+    // Tmavé podklady (satelit) a noční varianty se nepřebarvují.
     val filter = if (look.darkMap && !src.dark && MapSources.of(look.mapStyle).night == null) nightFilter else null
     val style = src.id
     val accent = look.accent

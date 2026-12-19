@@ -3,6 +3,7 @@ package cz.kuba.dash407.data
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
+import cz.kuba.dash407.nav.MapSources
 
 /** Vzhled prostředí, který si uživatel nastaví v panelu Vzhled. */
 data class Appearance(
@@ -17,7 +18,7 @@ data class Appearance(
     val animations: Boolean = true,
     val titles: Boolean = true,
     val darkMap: Boolean = true,
-    val mapStyle: String = "carto_voyager",
+    val mapStyle: String = "esri_street",
     val seconds: Boolean = false,
     val cardTint: Boolean = false,
     /** dark, light, auto (podle světlometů a času – zatím podle systému). */
@@ -77,7 +78,13 @@ object AppearanceStore {
         val flag = "map_migrated_v22"
         if (!Prefs.shared().getBoolean(flag, false)) {
             Prefs.shared().edit().putBoolean(flag, true).apply()
-            if (_state.value.mapStyle in setOf("basic", "osm")) update { it.copy(mapStyle = "carto_voyager") }
+            if (_state.value.mapStyle in setOf("basic", "osm")) update { it.copy(mapStyle = MapSources.FALLBACK) }
+        }
+        // Verze 3.0.4: CARTO chce API klíč – mapy CARTO se jednorázově vymění za Esri Silniční (Kuba si to přál).
+        val esri = "map_esri_v304"
+        if (!Prefs.shared().getBoolean(esri, false)) {
+            Prefs.shared().edit().putBoolean(esri, true).apply()
+            if (_state.value.mapStyle.startsWith("carto")) update { it.copy(mapStyle = MapSources.FALLBACK) }
         }
         // Verze 3.0.4: jednorázově kovové pozadí a průhledné widgety (Kuba si to přál).
         val kov = "kov_v304"
