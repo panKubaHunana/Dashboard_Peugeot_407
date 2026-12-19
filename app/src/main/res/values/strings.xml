@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">Dash 407</string>
     <string name="media_listener_label">Dash 407 – právě hraje</string>
+    <string name="top_bar_label">Dash 407 – lišty</string>
+    <string name="top_bar_desc">Vlastní horní a spodní lišta Dash 407 místo lišt rádia. Horní má šest tlačítek (Aplikace, Domů, předchozí a další skladba, Nastavení Androidu, Zpět). Nic nečte a nesleduje.</string>
 
     <!-- Spodní lišta -->
     <string name="tab_home">Domů</string>

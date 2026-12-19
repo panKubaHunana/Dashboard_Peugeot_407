@@ -92,6 +92,7 @@ import cz.kuba.dash407.car.CarRepo
 import cz.kuba.dash407.ui.LocalLook
 import cz.kuba.dash407.ui.Palette
 import cz.kuba.dash407.ui.backgroundBrush
+import cz.kuba.dash407.ui.screenBackground
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -122,7 +123,7 @@ fun HomeRoot() {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(backgroundBrush(look.background, look.accent))) {
+    Column(Modifier.fillMaxSize().screenBackground(look.background, look.accent)) {
         Box(
             Modifier.weight(1f).fillMaxWidth().then(
                 if (editing) Modifier else Modifier.pointerInput(Unit) {

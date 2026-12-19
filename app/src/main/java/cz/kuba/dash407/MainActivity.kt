@@ -45,12 +45,18 @@ import kotlinx.coroutines.launch
  * horní lišta s ikonami a spodní lišta klimatizace a hlasitosti rádia zůstávají vidět.
  */
 class MainActivity : ComponentActivity() {
+    companion object {
+        /** Co ukázat po klepnutí na horní liště Dash 407: "home" nebo "apps". */
+        const val EXTRA_GO = "cz.kuba.dash407.GO"
+    }
+
     private val scope = CoroutineScope(Dispatchers.Main)
     private var poll: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
+        cz.kuba.dash407.bar.TopBar.init(this)
         AppearanceStore.init()
         LayoutStore.init()
         Trip.init(this)
@@ -79,11 +85,26 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) UiBus.home()
+        handleGo(intent)
+    }
+
+    /** Tlačítka lišty Dash 407: Domů a Aplikace. */
+    private fun handleGo(intent: Intent?) {
+        when (intent?.getStringExtra(EXTRA_GO)) {
+            "home" -> UiBus.home()
+            "apps" -> {
+                UiBus.home()
+                UiBus.open(cz.kuba.dash407.home.Panel.APPS)
+            }
+        }
+        intent?.removeExtra(EXTRA_GO)
     }
 
     override fun onResume() {
         super.onResume()
         cz.kuba.dash407.car.Engine.onAcc(true)
+        // Lišty Dash 407: rádio službu po startu maže, zapíše se znovu.
+        cz.kuba.dash407.bar.TopBar.ensure(this)
         Gps.start(this)
         DriveService.start(this)
         NowPlaying.refresh(this)
@@ -131,10 +152,13 @@ private fun AppRoot() {
     }
     // Zkušebně skryté lišty rádia. Když je jednotka kreslí jako systémové lišty Androidu, zmizí;
     // tahem od okraje obrazovky se na chvíli ukážou.
-    val hideTop by Prefs.hideTopBar.collectAsState()
-    val hideBottom by Prefs.hideBottomBar.collectAsState()
+    val topMode by cz.kuba.dash407.bar.BarModes.top.collectAsState()
+    val bottomMode by cz.kuba.dash407.bar.BarModes.bottom.collectAsState()
+    val hideTop = topMode == cz.kuba.dash407.bar.BarMode.HIDDEN
+    val hideBottom = bottomMode == cz.kuba.dash407.bar.BarMode.HIDDEN
+    val topBar = topMode == cz.kuba.dash407.bar.BarMode.DASH
     val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
-    androidx.compose.runtime.LaunchedEffect(hideTop, hideBottom) {
+    androidx.compose.runtime.LaunchedEffect(hideTop, hideBottom, topBar) {
         val w = activity?.window ?: return@LaunchedEffect
         val c = androidx.core.view.WindowCompat.getInsetsController(w, w.decorView)
         c.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -154,7 +178,7 @@ private fun AppRoot() {
             else w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
         }
         // Systémový způsob (jako aplikace „Fullscreen Immersive“): jen s oprávněním přiděleným přes ADB.
-        cz.kuba.dash407.data.Bars.applySystem(activity, hideTop, hideBottom)
+        cz.kuba.dash407.data.Bars.applySystem(activity, hideTop, hideBottom, topBar)
     }
     Box(Modifier.fillMaxSize()) {
         HomeRoot()

@@ -1,3 +1,9 @@
+## Dash 407 – verze 3.0.3 (test)
+
+- Lišty: nová spodní lišta Dash 407 leží přesně na liště klimatizace rádia a překrývá ji, tlačítka zatím nemají funkci
+- Lišty: horní lišta Dash 407 se šesti tlačítky z verze 4.0
+- Nastavení: jedno společné ovládání horní a spodní lišty (Rádio / Dash 407 / Skrytá) místo dřívějších oddělených voleb
+
 ## Dash 407 – verze 3.0.2
 
 - Tankování a servisní knížka: data se ukládají bezpečně a výpadek proudu je už nesmaže

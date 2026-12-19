@@ -96,6 +96,7 @@ import cz.kuba.dash407.ui.ObdScreen
 import cz.kuba.dash407.ui.ServiceScreen
 import cz.kuba.dash407.ui.CarAppsScreen
 import cz.kuba.dash407.ui.backgroundBrush
+import cz.kuba.dash407.ui.screenBackground
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -111,7 +112,7 @@ fun PanelHost() {
         AppearancePanel()
         return
     }
-    Column(Modifier.fillMaxSize().background(backgroundBrush(look.background, look.accent))) {
+    Column(Modifier.fillMaxSize().screenBackground(look.background, look.accent)) {
         val title = when (p) {
             Panel.APPS -> "Aplikace"
             Panel.SETTINGS -> "Nastavení"

@@ -23,6 +23,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -144,6 +152,57 @@ fun backgroundBrush(index: Int, accent: Color, light: Boolean = Palette.lightSta
     5 -> Brush.verticalGradient(listOf(Color(0xFF2B1530), Color(0xFF3A1E12), Color(0xFF0B0B10)))
     6 -> Brush.verticalGradient(listOf(Color(0xFF0E2A22), Color(0xFF06110E)))
     else -> Brush.verticalGradient(listOf(lerp(Color(0xFF0E1726), accent, 0.06f), Color(0xFF070A10)))
+}
+
+/**
+ * Barvy pozadí pro kreslení mimo Compose (lišty Dash 407): stejné přechody jako [backgroundBrush].
+ * Druhá hodnota = šikmý přechod (Polární záře).
+ */
+fun backgroundColors(index: Int, accent: Long, light: Boolean): Pair<IntArray, Boolean> {
+    fun c(v: Long) = v.toInt()
+    val acc = Color(accent.toInt())
+    return if (light) when (index) {
+        1 -> intArrayOf(c(0xFFDCE8FA), c(0xFFEADCF7), c(0xFFF7DCE6), c(0xFFF2F4F8)) to true
+        2 -> intArrayOf(c(0xFFE9EBEE), c(0xFFD5D9DF)) to false
+        3 -> intArrayOf(c(0xFFFFFFFF), c(0xFFFFFFFF)) to false
+        4 -> intArrayOf(c(0xFFD8E8F8), c(0xFFC3D6EC)) to false
+        5 -> intArrayOf(c(0xFFF6DDE8), c(0xFFF8E4D4), c(0xFFF1F1F4)) to false
+        6 -> intArrayOf(c(0xFFD7EFE4), c(0xFFC4E0D3)) to false
+        else -> intArrayOf(lerp(Color(0xFFF4F7FB), acc, 0.08f).toArgb(), c(0xFFE6EBF2)) to false
+    } else when (index) {
+        1 -> intArrayOf(c(0xFF0B1D3A), c(0xFF1B0F33), c(0xFF2A0F1F), c(0xFF0A0E14)) to true
+        2 -> intArrayOf(c(0xFF1C1F24), c(0xFF0E1013)) to false
+        3 -> intArrayOf(c(0xFF000000), c(0xFF000000)) to false
+        4 -> intArrayOf(c(0xFF0A2540), c(0xFF050B18)) to false
+        5 -> intArrayOf(c(0xFF2B1530), c(0xFF3A1E12), c(0xFF0B0B10)) to false
+        6 -> intArrayOf(c(0xFF0E2A22), c(0xFF06110E)) to false
+        else -> intArrayOf(lerp(Color(0xFF0E1726), acc, 0.06f).toArgb(), c(0xFF070A10)) to false
+    }
+}
+
+/**
+ * Pozadí plochy počítané pro celý displej: každá vrstva ukáže jen svůj výřez, takže lišty Dash 407
+ * (kreslí stejný výpočet) a plocha na sebe navazují bez viditelného přechodu.
+ */
+fun Modifier.screenBackground(index: Int, accent: Color): Modifier = composed {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val dm = view.resources.displayMetrics
+    var top by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val light = Palette.lightState.value
+    this
+        .onGloballyPositioned { c ->
+            val loc = IntArray(2); view.getLocationOnScreen(loc)
+            top = loc[1] + c.positionInWindow().y
+        }
+        .clipToBounds()
+        .drawBehind {
+            val sw = dm.widthPixels.toFloat(); val sh = dm.heightPixels.toFloat()
+            val (cols, diagonal) = backgroundColors(index, accent.toArgb().toLong() and 0xFFFFFFFFL, light)
+            val list = cols.map { Color(it) }
+            val brush = if (diagonal) Brush.linearGradient(list, start = Offset(0f, 0f), end = Offset(900f, 1400f))
+            else Brush.verticalGradient(list, startY = 0f, endY = sh)
+            translate(0f, -top) { drawRect(brush, size = androidx.compose.ui.geometry.Size(sw, sh)) }
+        }
 }
 
 /** Rodiny písma: systémová písma Androidu, takže nic nepřibývá do APK. */
