@@ -6,7 +6,7 @@
 - Menu: odebrány Kam jedeme?, Auto a signály, Zvuk/volant/klima, OBD adaptér a Plochy (zůstávají dostupné jinde)
 - Tachometr: čte se z OBD, pokud ho řídicí jednotka posílá; jinak se po zadání dopočítává podle Tripu 2 z CAN boxu místo GPS
 - Widgety: Rychlá volba – nezadané kontakty šedé a bez jména, jméno se ukáže až po zadání
-- Widgety: Rychlá volba leží průhledně v pozadí pod ostatními widgety, klepnutí ji na 3 s ukáže navrch
+- Widgety: Rychlá volba leží průhledně v pozadí, klepnutí na její místo ji na 3 s ukáže navrch i pod widgety přes celou plochu
 - Widgety: klepnutí na Hodiny a počasí aktualizuje počasí, na Počítač otevře zadání stavu tachometru
 - Widgety: nový Peugeot 407SW – auto shora, výstrahy, napětí, ruční brzda a světla (zeleně v pořádku, červeně problém)
 - Widgety: nové Hodiny a počasí – velký čas, teplota, stav počasí a předpověď na 5 dní

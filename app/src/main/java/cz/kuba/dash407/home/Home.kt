@@ -240,6 +240,20 @@ fun PageGrid(page: Page, editing: Boolean, undo: MutableList<Pair<Slot, List<Cel
                 CellBox(page, cell, editing, cw, ch, undo)
             }
         }
+        // 3.0.4 (Kuba 19. 12.): místo Rychlé volby v pozadí je dotyková zóna i nad widgety přes celou plochu
+        // (Hudba, Mapa, Kniha vozu…) – klepnutí do ní ukáže Rychlou volbu na 3 s navrch, pak teprve vytáčí.
+        if (!editing) for (cell in page.cells) {
+            if (!LayoutStore.isBack(cell) || UiBus.raisedBack == cell.id) continue
+            key("zona-" + cell.id) {
+                Box(
+                    Modifier
+                        .offset(cw * cell.x, ch * cell.y)
+                        .size(cw * cell.w, ch * cell.h)
+                        .zIndex(15f)
+                        .pointerInput(cell.id) { detectTapGestures { UiBus.raisedBack = cell.id } }
+                )
+            }
+        }
     }
 }
 
@@ -309,9 +323,9 @@ private fun CellBox(
     val hDp = with(density) { (cell.h * chPx + grow.y).coerceAtLeast(chPx * 0.8f).toDp() }
     // 3.0.4: Rychlá volba v pozadí – průhledná pod ostatními; klepnutí ji na 3 s ukáže navrch (pak teprve vytáčí).
     val back = LayoutStore.isBack(cell) && !editing
-    var raised by remember { mutableStateOf(false) }
+    val raised = UiBus.raisedBack == cell.id
     androidx.compose.runtime.LaunchedEffect(raised) {
-        if (raised) { kotlinx.coroutines.delay(RAISE_MS); raised = false }
+        if (raised) { kotlinx.coroutines.delay(RAISE_MS); if (UiBus.raisedBack == cell.id) UiBus.raisedBack = null }
     }
     Box(
         Modifier
@@ -330,10 +344,7 @@ private fun CellBox(
         ) {
             WidgetContent(type, cell, Modifier.fillMaxSize(), preview = editing)
         }
-        if (back && !raised) {
-            // Zachytí klepnutí, aby se nevytáčelo naslepo: první klepnutí jen ukáže Rychlou volbu.
-            Box(Modifier.fillMaxSize().pointerInput(cell.id) { detectTapGestures { raised = true } })
-        }
+        // Klepnutí v klidu zachytí dotyková zóna nad plochou (viz Page), nevytáčí se naslepo.
         if (editing) {
             val shape = RoundedCornerShape(look.corner)
             Box(

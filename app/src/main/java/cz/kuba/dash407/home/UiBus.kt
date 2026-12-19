@@ -13,6 +13,8 @@ object UiBus {
     var editing by mutableStateOf(false)
     var slot by mutableStateOf(Slot.CENTER)
     var selected by mutableStateOf<String?>(null)
+    /** 3.0.4: Rychlá volba v pozadí, která je právě na 3 s ukázaná navrchu (id buňky). */
+    var raisedBack by mutableStateOf<String?>(null)
     var showGrid by mutableStateOf(true)
     /** 0 = widgety, 1 = aplikace do doku. */
     var pickerTab by mutableStateOf(0)
