@@ -49,6 +49,8 @@ import kotlinx.coroutines.flow.StateFlow
  */
 class TopBarService : AccessibilityService() {
     private var bar: TopBarView? = null
+    private var bottomBar: BottomBarView? = null
+    private var watch: kotlinx.coroutines.Job? = null
     private val wake = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) { cz.kuba.dash407.data.AutoStart.launch(context, "probuzení") }
     }
@@ -60,20 +62,43 @@ class TopBarService : AccessibilityService() {
             registerReceiver(wake, android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) })
         } catch (e: Exception) { }
         cz.kuba.dash407.data.AutoStart.launch(this, "služba")
+        TopBar.init(this)
+        // Lišty se přidávají a odebírají podle jediného nastavení BarModes (horní a spodní zvlášť).
+        watch?.cancel()
+        watch = kotlinx.coroutines.MainScope().launch {
+            kotlinx.coroutines.flow.combine(BarModes.top, BarModes.bottom) { t, b -> t to b }.collect { (t, b) ->
+                showBars(t == BarMode.DASH, b == BarMode.DASH)
+            }
+        }
+    }
+
+    private fun showBars(top: Boolean, bottom: Boolean) {
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val v = TopBarView(this)
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT, HEIGHT,
+        fun params(height: Int, gravity: Int) = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT, height,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
-        )
-        lp.gravity = Gravity.TOP or Gravity.START
+        ).also { it.gravity = gravity }
         try {
-            wm.addView(v, lp)
-            bar = v
+            if (top && bar == null) {
+                val v = TopBarView(this)
+                wm.addView(v, params(HEIGHT, Gravity.TOP or Gravity.START))
+                bar = v
+            } else if (!top) {
+                bar?.let { v -> try { wm.removeView(v) } catch (e: Exception) { } }
+                bar = null
+            }
+            if (bottom && bottomBar == null) {
+                val v = BottomBarView(this)
+                wm.addView(v, params(BOTTOM_HEIGHT, Gravity.BOTTOM or Gravity.START))
+                bottomBar = v
+            } else if (!bottom) {
+                bottomBar?.let { v -> try { wm.removeView(v) } catch (e: Exception) { } }
+                bottomBar = null
+            }
             running.value = true
             TopBar.note(this, "")
         } catch (e: Exception) {
@@ -86,8 +111,11 @@ class TopBarService : AccessibilityService() {
 
     override fun onDestroy() {
         try { unregisterReceiver(wake) } catch (e: Exception) { }
-        bar?.let { v -> try { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) } catch (e: Exception) { } }
-        bar = null
+        watch?.cancel(); watch = null
+        val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        bar?.let { v -> try { wm.removeView(v) } catch (e: Exception) { } }
+        bottomBar?.let { v -> try { wm.removeView(v) } catch (e: Exception) { } }
+        bar = null; bottomBar = null
         running.value = false
         super.onDestroy()
     }
@@ -131,14 +159,16 @@ class TopBarService : AccessibilityService() {
     }
 
     fun switchOff() {
-        TopBar.setWanted(this, false)
-        Toast.makeText(this, "Lišta Dash 407 vypnutá, lišta rádia je zpět (zapneš ji v Nastavení)", Toast.LENGTH_LONG).show()
+        BarModes.dashOff(this)
+        Toast.makeText(this, "Lišty Dash 407 vypnuté, lišty rádia jsou zpět (zapneš je v Nastavení › Lišty)", Toast.LENGTH_LONG).show()
         disableSelf()
     }
 
     companion object {
         /** Výška lišty v pixelech (rádio 768 × 1024, 1 dp = 1 px). */
         const val HEIGHT = 160
+        /** Výška spodní lišty (překrývá lištu rádia s klimatizací, 170 px). */
+        const val BOTTOM_HEIGHT = 170
         val running = MutableStateFlow(false)
     }
 }
@@ -157,7 +187,8 @@ object TopBar {
 
     fun init(c: Context) {
         val p = c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-        _wanted.value = p.getBoolean("wanted", false)
+        BarModes.init(c)
+        _wanted.value = BarModes.anyDash
         _error.value = p.getString("err", "") ?: ""
     }
 
@@ -262,31 +293,7 @@ class TopBarView(private val svc: TopBarService) : View(svc) {
         return FloatArray(6) { left + it * step }
     }
 
-    private fun drawBg(c: Canvas, w: Float, h: Float) {
-        // Pozadí lišty = pozadí aplikace počítané přes celou obrazovku (ScreenBackgroundLayer),
-        // takže lišta a plocha navazují bez viditelného přechodu. Mění se spolu se Vzhledem.
-        val a = cz.kuba.dash407.data.AppearanceStore.state.value
-        val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val light = cz.kuba.dash407.ui.isLightTheme(a, night)
-        val dm = resources.displayMetrics
-        val sw = dm.widthPixels.toFloat(); val sh = dm.heightPixels.toFloat()
-        val loc = IntArray(2); getLocationOnScreen(loc)
-        p.style = Paint.Style.FILL
-        c.save()
-        c.translate(-loc[0].toFloat(), -loc[1].toFloat())
-        val m = if (a.background == cz.kuba.dash407.ui.BG_METAL) metal else null
-        if (m != null) {
-            val (sc, dx, dy) = cz.kuba.dash407.ui.coverFit(m.width.toFloat(), m.height.toFloat(), sw, sh)
-            c.drawBitmap(m, Rect(0, 0, m.width, m.height), RectF(dx, dy, dx + m.width * sc, dy + m.height * sc), p)
-            if (light) { p.color = Color.argb(140, 255, 255, 255); c.drawRect(0f, 0f, sw, sh, p) }
-        } else {
-            val (cols, diagonal) = cz.kuba.dash407.ui.backgroundColors(a.background, a.accent, light)
-            p.shader = if (diagonal) LinearGradient(0f, 0f, 900f, 1400f, cols, null, Shader.TileMode.CLAMP)
-            else LinearGradient(0f, 0f, 0f, sh, cols, null, Shader.TileMode.CLAMP)
-            c.drawRect(0f, 0f, sw, sh, p); p.shader = null
-        }
-        c.restore()
-    }
+    private fun drawBg(c: Canvas, w: Float, h: Float) = BarBackground.draw(this, c, p, metal)
 
     private val metal: Bitmap? by lazy { try { BitmapFactory.decodeResource(resources, cz.kuba.dash407.R.drawable.brushed_metal) } catch (e: Throwable) { null } }
     private var watch: kotlinx.coroutines.Job? = null
