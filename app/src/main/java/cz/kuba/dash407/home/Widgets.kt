@@ -46,6 +46,7 @@ enum class WidgetType(
     PEUGEOT_407SW("Peugeot 407SW", "Auto shora, výstrahy, napětí, ruční brzda a světla – zeleně v pořádku, červeně problém", Category.VEHICLE, 2, 5, 2, 3),
     CLOCK_WEATHER("Hodiny a počasí", "Velký čas a datum, teplota, stav počasí a předpověď na 5 dní", Category.INFO, 4, 3, 2, 2),
     PHONE_DIAL_METAL("Rychlá volba kov", "Stejné kontakty jako Rychlá volba na lesklých kovových tlačítkách, prázdné místo „Nezadáno“", Category.PHONE, 1, 7, 1, 1),
+    CAR_BOOK("Kniha vozu", "Stav tachometru, dnešní jízdy, poslední tankování a příští servis; tlačítka Kniha jízd, Tankování a Servis – navržené přes celou plochu", Category.VEHICLE, 4, 12, 2, 4),
     COMPUTER("Počítač", "Rychlost, tachometr a palubní počítač auta: Trip 1 / Trip 2, dojezd, průměrná spotřeba a rychlost", Category.VEHICLE, 2, 4, 2, 3);
 
     // Velikosti se počítají z aktuální mřížky (24 sloupců, řádků podle tvaru plochy).
@@ -95,6 +96,7 @@ fun WidgetContent(type: WidgetType, cell: Cell?, modifier: Modifier = Modifier, 
         WidgetType.PEUGEOT_407SW -> Peugeot407Widget(modifier)
         WidgetType.CLOCK_WEATHER -> ClockWeatherWidget(modifier)
         WidgetType.COMPUTER -> ComputerWidget(modifier, preview)
+        WidgetType.CAR_BOOK -> CarBookWidget(modifier, preview)
         WidgetType.PHONE_DIAL_METAL -> QuickDialWidget(modifier, preview, metal = true)
     }
 }

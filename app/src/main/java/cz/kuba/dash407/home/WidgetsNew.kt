@@ -411,3 +411,99 @@ fun ComputerWidget(modifier: Modifier, preview: Boolean) {
         }
     }
 }
+
+private fun jizdWord(n: Int): String = when (n) {
+    1 -> "jízda"
+    2, 3, 4 -> "jízdy"
+    else -> "jízd"
+}
+
+/** Kniha vozu (3.0.4): obsah plochy podle Kubova obrázku – tachometr, dnešní jízdy, poslední tankování, příští servis a tři tlačítka. */
+@Composable
+fun CarBookWidget(modifier: Modifier, preview: Boolean) {
+    val drives by cz.kuba.dash407.data.DriveLog.entries.collectAsState()
+    val fuel by cz.kuba.dash407.data.FuelLog.entries.collectAsState()
+    val service by cz.kuba.dash407.data.ServiceBook.entries.collectAsState()
+    val intervals by cz.kuba.dash407.data.ServiceBook.intervals.collectAsState()
+    val now by rememberNow()
+    val km = now.let { cz.kuba.dash407.data.ServiceBook.currentKm(fuel) }
+    val dayStart = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val today = drives.filter { it.start >= dayStart }
+    val todayText = "${today.size} ${jizdWord(today.size)} · ${decimal(today.sumOf { it.distanceM } / 1000.0)} km"
+    val last = fuel.maxByOrNull { it.at }
+    val fuelText = last?.let {
+        val d = java.time.Instant.ofEpochMilli(it.at).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        "${d.dayOfMonth}. ${d.monthValue}. · ${decimal(it.litres)} l"
+    } ?: DASH
+    // service a intervals jen spouštějí přepočet po změně v knížce.
+    val due = remember(service, intervals, km) { cz.kuba.dash407.data.ServiceBook.mostUrgent(km) }
+    val serviceText = due?.let { d ->
+        val m = d.remainingKm?.let { if (it >= 0) "zbývá ${cz.kuba.dash407.ui.kmText(it)}" else "o ${cz.kuba.dash407.ui.kmText(-it)} přes" }
+            ?: d.remainingDays?.let { if (it >= 0) "za $it dní" else "o ${-it} dní přes" }
+        d.kind.label + (m?.let { " · $it" } ?: "")
+    } ?: DASH
+    WidgetCard(null, modifier, padding = 14.dp, brush = MetalBrush, decor = MetalStreaks) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val cw = maxWidth.value
+            val ch = maxHeight.value
+            // Rozložení podle předlohy (obsah plochy ~ 740 × 640, šířka obsahu ~ 480); u = měřítko k ní.
+            val u = minOf(cw / 480f, ch / 520f).coerceAtLeast(0.3f)
+            val muted = Color(0xFFAEB7C4)
+            @Composable
+            fun Label(t: String, sz: Float, col: Color = muted) = Text(
+                t.uppercase(Czech), color = col, fontSize = dpSp(sz), letterSpacing = dpSp(sz * 0.12f), maxLines = 1, softWrap = false
+            )
+            Column(Modifier.align(Alignment.TopStart)) {
+                Text("KNIHA VOZU", color = MetalText, fontSize = dpSp(34 * u), lineHeight = dpSp(37 * u), fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text("Peugeot 407 SW · kniha jízd, tankování, servis", color = MetalLabel, fontSize = dpSp(14 * u), maxLines = 1)
+            }
+            Column(Modifier.fillMaxWidth().offset(y = (ch * 0.17f).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Label("Stav tachometru", 12 * u)
+                Spacer(Modifier.height((12 * u).dp))
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = MetalText, fontSize = dpSp(30 * u), fontWeight = FontWeight.Bold)) {
+                            append(km?.let { String.format(Czech, "%,d", it) } ?: "—")
+                        }
+                        withStyle(SpanStyle(color = muted, fontSize = dpSp(18 * u))) { append("  km") }
+                    },
+                    maxLines = 1, softWrap = false
+                )
+            }
+            val rows = listOf(
+                Triple(Color(0xFF4EA3F5), "Dnes", todayText),
+                Triple(Color(0xFFF5A623), "Poslední tankování", fuelText),
+                Triple(Color(0xFFB48CF5), "Příští servis", serviceText)
+            )
+            rows.forEachIndexed { i, (dot, label, value) ->
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = (cw * 0.07f).dp).offset(y = (ch * (0.37f + 0.12f * i)).dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size((12 * u).dp).clip(androidx.compose.foundation.shape.CircleShape).background(dot))
+                    Spacer(Modifier.size((16 * u).dp))
+                    Box(Modifier.weight(1f)) { Label(label, 13 * u, MetalLabel) }
+                    Text(value, color = MetalText, fontSize = dpSp(17 * u), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                }
+            }
+            val d = 92 * u
+            val buttons = listOf(
+                Triple(Color(0xFF4EA3F5), androidx.compose.material.icons.Icons.Filled.MenuBook, Panel.LOGBOOK),
+                Triple(Color(0xFFF5A623), androidx.compose.material.icons.Icons.Filled.LocalGasStation, Panel.FUEL),
+                Triple(Color(0xFFB48CF5), androidx.compose.material.icons.Icons.Filled.Build, Panel.SERVICE)
+            )
+            buttons.forEachIndexed { i, (col, ic, panel) ->
+                val cx = cw / 2f + (i - 1) * 130 * u
+                Box(
+                    Modifier.offset((cx - d / 2f).dp, (ch - d - 6 * u).dp).size(d.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(Brush.radialGradient(listOf(Color(0xFF2A3340), Color(0xFF141A22))))
+                        .border((2 * u).dp, col, androidx.compose.foundation.shape.CircleShape)
+                        .clickable(enabled = !preview) { UiBus.open(panel) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(ic, null, tint = col, modifier = Modifier.size((40 * u).dp))
+                }
+            }
+        }
+    }
+}
