@@ -134,10 +134,11 @@ fun QuickDialWidget(modifier: Modifier, preview: Boolean, metal: Boolean = false
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (metal) {
                         if (i < QuickDial.SLOTS) {
-                            val c = slots.getOrNull(i)
-                            Name(c?.name ?: "Nezadáno", if (c != null) MetalText else DialEmpty)
+                            // 3.0.4: nezadaný kontakt (bez čísla) = šedá ikona bez jména; jméno až po zadání.
+                            val c = slots.getOrNull(i)?.takeIf { it.number.isNotBlank() }
+                            Name(c?.name ?: "", MetalText)
                             MetalDialButton(
-                                icon, green = c != null, glyph = Icons.Filled.Call, glyphTint = if (c != null) Color.White else MetalPhoneGreen,
+                                icon, green = c != null, glyph = Icons.Filled.Call, glyphTint = if (c != null) Color.White else MetalEmptyGlyph,
                                 description = c?.name ?: "Přidat kontakt",
                                 modifier = Modifier.combinedClickable(
                                     enabled = !preview,
@@ -160,8 +161,8 @@ fun QuickDialWidget(modifier: Modifier, preview: Boolean, metal: Boolean = false
                         }
                     } else {
                         if (i < QuickDial.SLOTS) {
-                            val c = slots.getOrNull(i)
-                            Name(c?.name ?: "Přidat", if (c != null) Palette.Text else Palette.Muted)
+                            val c = slots.getOrNull(i)?.takeIf { it.number.isNotBlank() }
+                            Name(c?.name ?: "", Palette.Text)
                             Box(
                                 Modifier.size(icon).clip(CircleShape)
                                     .background(if (c != null) DialGreen else Palette.Text.copy(alpha = 0.08f))
@@ -223,9 +224,10 @@ fun QuickDialWidget(modifier: Modifier, preview: Boolean, metal: Boolean = false
 /** Výrazná zelená kolečka kontaktů. */
 private val DialGreen = Color(0xFF10E01A)
 /** Zelené sluchátko na kovovém tlačítku prázdného místa. */
-private val MetalPhoneGreen = Color(0xFF14C21F)
 private val MetalText = Color(0xFFF2F5F9)
 private val DialEmpty = Color(0xFF8E959E)
+/** Šedá ikona nezadaného kontaktu na kovovém tlačítku (3.0.4). */
+private val MetalEmptyGlyph = Color(0xFF5F656D)
 
 /**
  * Kovové tlačítko rychlé volby (stejně jako metalDial v sandboxu): leštěný rám,
