@@ -323,6 +323,8 @@ class TopBarView(private val svc: TopBarService) : View(svc) {
             // barevná ikona (3.0.4, Kubovo zadání): Aplikace 4 barvy, Domů žlutá, skladby modrá, Nastavení cihlová, Zpět červená
             p.color = IconColors[i]
             p.setShadowLayer(3f, 0f, 1f, Color.argb(200, 0, 0, 0))
+            // 3.0.4: ikony o čtvrtinu větší (Kubovo přání), zvětšené kolem středu tlačítka.
+            c.save(); c.scale(ICON_SCALE, ICON_SCALE, x, cy)
             if (i == 4) {
                 p.style = Paint.Style.FILL
                 c.drawPath(gear(x, cy), p)
@@ -337,9 +339,12 @@ class TopBarView(private val svc: TopBarService) : View(svc) {
                 p.style = Paint.Style.STROKE; p.strokeWidth = 3.4f; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
                 c.drawPath(icon(i, x, cy), p)
             }
+            c.restore()
             p.clearShadowLayer()
         }
     }
+
+    private val ICON_SCALE = 1.25f
 
     /** Barvy ikon zleva: Aplikace, Domů, Předchozí, Další, Nastavení, Zpět (stejné jako v Sandboxu lista.js). */
     private val IconColors = intArrayOf(0xFFFFFFFF.toInt(), 0xFFF3D46B.toInt(), 0xFF7FB2F0.toInt(), 0xFF7FB2F0.toInt(), 0xFFD2693C.toInt(), 0xFFF0504A.toInt())
