@@ -303,15 +303,16 @@ private const val FADE_K = 8; private const val FADE_R = 12; private const val F
 private fun backFadeMask(cell: Cell, cells: List<Cell>): androidx.compose.ui.graphics.ImageBitmap? {
     val others = cells.filter { it.id != cell.id && !LayoutStore.isBack(it) }
     val w = (cell.w + 2 * FADE_PAD) * FADE_K; val h = (cell.h + 2 * FADE_PAD) * FADE_K
-    var a = FloatArray(w * h); var any = false
+    // Kuba 19. 12.: od prvního zakrytého řádku dolů je Rychlá volba skrytá celá (i tam, kde ji nic nepřekrývá).
+    val cut = (cell.y until cell.y + cell.h).firstOrNull { gy ->
+        (cell.x until cell.x + cell.w).any { gx -> others.any { gx >= it.x && gx < it.x + it.w && gy >= it.y && gy < it.y + it.h } }
+    } ?: return null
+    var a = FloatArray(w * h)
     for (y in 0 until h) for (x in 0 until w) {
         val gx = cell.x - FADE_PAD + x / FADE_K; val gy = cell.y - FADE_PAD + y / FADE_K
         val inside = gx >= cell.x && gx < cell.x + cell.w && gy >= cell.y && gy < cell.y + cell.h
-        val cov = inside && others.any { gx >= it.x && gx < it.x + it.w && gy >= it.y && gy < it.y + it.h }
-        if (cov) any = true
-        a[y * w + x] = if (cov) 0f else 1f
+        a[y * w + x] = if (inside && gy >= cut) 0f else 1f
     }
-    if (!any) return null
     fun box(src: FloatArray, horiz: Boolean): FloatArray {
         val out = FloatArray(w * h); val n = if (horiz) w else h; val m = if (horiz) h else w
         for (j in 0 until m) {

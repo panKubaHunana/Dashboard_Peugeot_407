@@ -1,6 +1,6 @@
 ## Dash 407 – verze 6.0.1 (návrh)
 
-- Rychlá volba: pod jinými widgety není vidět a k nim se plynule ztrácí, ve volných místech zůstává průhledná; klepnutí ji ukáže celou
+- Rychlá volba: od prvního widgetu, který ji překrývá, se plynule ztrácí a níž už není vidět; nad ním zůstává průhledná, klepnutí ji ukáže celou
 - Widgety: Počítač je průhledný a smí ležet přes jiné widgety
 
 ## Dash 407 – verze 3.0.4 (test)
