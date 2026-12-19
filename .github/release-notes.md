@@ -1,3 +1,12 @@
+## Dash 407 – verze 6.0.1
+
+- Plochy: nové rozložení všech pěti ploch podle Sandboxu (Rychlá volba kov všude, OBD na ploše Auto, Kniha vozu na ploše Jízda)
+- Vzhled: ostré rohy, bez animací a nadpisů widgetů, satelitní mapa, úvod 3 s
+- Rychlá volba: od prvního widgetu, který ji překrývá, se plynule ztrácí a níž už není vidět; nad ním zůstává průhledná, klepnutí ji ukáže celou
+- Widgety: Počítač je průhledný a smí ležet přes jiné widgety
+
+Stáhni `Dash407-6.0.1.apk` (nabídne se samo).
+
 ## Dash 407 – verze 6.0
 
 Vychází z ověřené řady 3.0.2 (funkční tachometr); plovoucí okna z 5.0 v ní nejsou.

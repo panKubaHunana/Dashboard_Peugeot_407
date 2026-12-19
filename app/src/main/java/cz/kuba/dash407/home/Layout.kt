@@ -116,6 +116,7 @@ object LayoutStore {
             migrateHome()
             migrateAll213()
             migrateRemoved()
+            migrateAll601()
         } catch (e: Exception) {
             _pages.value = defaults()
         }
@@ -192,6 +193,16 @@ object LayoutStore {
         _pages.value = _pages.value.map { p -> d.firstOrNull { it.slot == p.slot }?.let { p.copy(cells = it.cells) } ?: p }
         save()
         Prefs.shared().edit().putBoolean(ALL_FLAG, true).apply()
+    }
+
+    /** 6.0.1: jednorázově všech pět ploch podle Kubova Sandboxu (19. 12. 2026); názvy a zapnutí ploch zůstanou. */
+    private fun migrateAll601() {
+        val flag = "layout_all_v601"
+        if (Prefs.shared().getBoolean(flag, false)) return
+        val d = defaults()
+        _pages.value = _pages.value.map { p -> d.firstOrNull { it.slot == p.slot }?.let { p.copy(cells = it.cells) } ?: p }
+        save()
+        Prefs.shared().edit().putBoolean(flag, true).apply()
     }
 
     private fun migrateHome() {
@@ -274,7 +285,10 @@ object LayoutStore {
     val BACK_TYPES = setOf("PHONE_DIAL", "PHONE_DIAL_METAL")
     fun isBack(c: Cell) = c.type in BACK_TYPES
     /** Překážejí si dva widgety? Widget v pozadí nepřekáží nikomu a nikdo nepřekáží jemu. */
-    private fun blocks(a: Cell, b: Cell) = !isBack(a) && !isBack(b) && a.overlaps(b)
+    /** 6.0 (Kuba 19. 12.): widgety „navrch“ (Počítač): průhledné, smí ležet přes jiné widgety a kreslí se nad nimi. */
+    val OVER_TYPES = setOf("COMPUTER")
+    fun isOver(c: Cell) = c.type in OVER_TYPES
+    private fun blocks(a: Cell, b: Cell) = !isBack(a) && !isBack(b) && isOver(a) == isOver(b) && a.overlaps(b)
 
     /** Volné místo pro widget dané velikosti, nebo null. Nejdřív úplně volné, pak i přes widgety v pozadí. */
     fun findSpace(cells: List<Cell>, w: Int, h: Int, type: String = "_"): Pair<Int, Int>? {
@@ -302,48 +316,50 @@ object LayoutStore {
     // Widget zapsaný v mřížce 24 × 21 (tvar plochy rádia s lištami); řádky se přepočítají na aktuální.
     private fun f(type: WidgetType, x: Int, y: Int, w: Int, h: Int) = scaleRows(Cell(newId(), type.name, x, y, w, h), 21, ROWS)
 
-    // Rozložení všech ploch podle Kubových obrázků ze sandboxu (15. 11. 2026), mřížka 24 × 21.
+    // 6.0.1: rozložení všech ploch podle Kubova Sandboxu (19. 12. 2026 19:58), mřížka 24 × 21.
     fun defaults(): List<Page> = listOf(
         Page(
             Slot.CENTER, "Domů", true, listOf(
-                f(WidgetType.PHONE_DIAL, 0, 0, 3, 21),
-                f(WidgetType.SPEED_GAUGE, 3, 0, 10, 12),
-                f(WidgetType.TRIP_COMPUTER, 13, 0, 11, 12),
-                f(WidgetType.PEUGEOT_407SW, 3, 12, 13, 9),
-                f(WidgetType.MEDIA, 16, 12, 8, 9)
+                f(WidgetType.PHONE_DIAL_METAL, 0, 0, 3, 21),
+                f(WidgetType.MEDIA, 11, 13, 13, 8),
+                f(WidgetType.PEUGEOT_407SW, 0, 13, 11, 8),
+                f(WidgetType.CLOCK, 3, 0, 7, 4),
+                f(WidgetType.COMPUTER, 5, 3, 13, 10)
             )
         ),
         Page(
             Slot.UP, "Mapa", true, listOf(
-                f(WidgetType.MAP, 0, 0, 24, 14),
-                f(WidgetType.SPEED_GAUGE, 0, 14, 12, 7),
-                f(WidgetType.MEDIA, 12, 14, 12, 7)
+                f(WidgetType.MAP, 0, 0, 24, 18),
+                f(WidgetType.PHONE_DIAL_METAL, 0, 0, 3, 21),
+                f(WidgetType.NAV_QUICK, 0, 18, 24, 3)
             )
         ),
         Page(
             Slot.LEFT, "Auto", true, listOf(
-                f(WidgetType.CLOCK, 0, 0, 24, 3),
-                f(WidgetType.TRIP_COMPUTER, 0, 3, 12, 9),
-                f(WidgetType.PEUGEOT_407SW, 12, 3, 12, 9),
-                f(WidgetType.SERVICE, 0, 12, 12, 6),
-                f(WidgetType.FUEL, 12, 12, 12, 6),
-                f(WidgetType.CAR_APPS, 0, 18, 24, 3)
+                f(WidgetType.M_RPM, 0, 0, 8, 4),
+                f(WidgetType.M_COOLANT, 0, 4, 8, 4),
+                f(WidgetType.M_BATTERY, 16, 0, 8, 4),
+                f(WidgetType.M_INTAKE, 8, 4, 8, 4),
+                f(WidgetType.M_MAP, 16, 4, 8, 4),
+                f(WidgetType.M_LOAD, 0, 8, 8, 4),
+                f(WidgetType.M_MAF, 8, 0, 8, 4),
+                f(WidgetType.M_RAIL, 8, 8, 8, 4),
+                f(WidgetType.M_BOOST, 16, 8, 8, 4),
+                f(WidgetType.DTC, 14, 12, 10, 9),
+                f(WidgetType.CAR_CHECK, 0, 12, 14, 9)
             )
         ),
         Page(
             Slot.RIGHT, "Hudba", true, listOf(
-                f(WidgetType.MEDIA, 0, 0, 24, 14),
-                f(WidgetType.SPEED_GAUGE, 0, 14, 12, 7),
-                f(WidgetType.CLOCK, 12, 14, 12, 7)
+                f(WidgetType.MEDIA, 0, 0, 24, 17),
+                f(WidgetType.CLOCK, 8, 17, 8, 4),
+                f(WidgetType.PHONE_DIAL_METAL, 0, 0, 3, 21)
             )
         ),
         Page(
             Slot.DOWN, "Jízda", true, listOf(
-                f(WidgetType.PERF, 0, 0, 24, 5),
-                f(WidgetType.COMPASS, 0, 5, 12, 7),
-                f(WidgetType.COMPUTER, 12, 5, 12, 7),
-                f(WidgetType.PEUGEOT_407SW, 0, 12, 12, 9),
-                f(WidgetType.TRIP_COMPUTER, 12, 12, 12, 9)
+                f(WidgetType.CAR_BOOK, 0, 0, 24, 21),
+                f(WidgetType.PHONE_DIAL_METAL, 0, 0, 3, 21)
             )
         )
     )
