@@ -75,8 +75,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -291,35 +293,47 @@ private fun Modifier.holdToEdit(enabled: Boolean, onHold: () -> Unit): Modifier 
 /** Rychlá volba v pozadí: průhlednost v klidu a jak dlouho zůstane navrchu po klepnutí (jako Sandbox). */
 private const val BACK_ALPHA = 0.3f
 
-/**
- * Tvar widgetu v pozadí oříznutý na čtverce mřížky, které nezakrývá žádný jiný widget
- * (stejně jako backClip v ui.js Sandboxu). Celá plocha zakrytá = prázdný tvar.
- */
-private class UncoveredShape(private val cell: Cell, cells: List<Cell>) : androidx.compose.ui.graphics.Shape {
-    private val others = cells.filter { it.id != cell.id && !LayoutStore.isBack(it) }
-    private fun covered(x: Int, y: Int) = others.any { x >= it.x && x < it.x + it.w && y >= it.y && y < it.y + it.h }
+private const val FADE_K = 8; private const val FADE_R = 12; private const val FADE_PAD = 4
 
-    override fun createOutline(
-        size: androidx.compose.ui.geometry.Size,
-        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-        density: Density
-    ): androidx.compose.ui.graphics.Outline {
-        val uw = size.width / cell.w; val uh = size.height / cell.h
-        val path = androidx.compose.ui.graphics.Path()
-        for (gx in 0 until cell.w) {
-            var gy = 0
-            while (gy < cell.h) {
-                if (covered(cell.x + gx, cell.y + gy)) { gy++; continue }
-                val start = gy
-                while (gy < cell.h && !covered(cell.x + gx, cell.y + gy)) gy++
-                path.addRect(androidx.compose.ui.geometry.Rect(gx * uw, start * uh, (gx + 1) * uw, gy * uh))
+/**
+ * Maska widgetu v pozadí (stejný výpočet jako backFadeMask v ui.js Sandboxu): čtverce mřížky nezakryté jiným
+ * widgetem = 1, dvakrát rozmazat, pak vzít jen vnitřní polovinu přechodu – na hraně zakrytí je 0 a směrem
+ * do volného místa plynule přibývá. Nic nezakrývá = null (bez masky).
+ */
+private fun backFadeMask(cell: Cell, cells: List<Cell>): androidx.compose.ui.graphics.ImageBitmap? {
+    val others = cells.filter { it.id != cell.id && !LayoutStore.isBack(it) }
+    val w = (cell.w + 2 * FADE_PAD) * FADE_K; val h = (cell.h + 2 * FADE_PAD) * FADE_K
+    var a = FloatArray(w * h); var any = false
+    for (y in 0 until h) for (x in 0 until w) {
+        val gx = cell.x - FADE_PAD + x / FADE_K; val gy = cell.y - FADE_PAD + y / FADE_K
+        val inside = gx >= cell.x && gx < cell.x + cell.w && gy >= cell.y && gy < cell.y + cell.h
+        val cov = inside && others.any { gx >= it.x && gx < it.x + it.w && gy >= it.y && gy < it.y + it.h }
+        if (cov) any = true
+        a[y * w + x] = if (cov) 0f else 1f
+    }
+    if (!any) return null
+    fun box(src: FloatArray, horiz: Boolean): FloatArray {
+        val out = FloatArray(w * h); val n = if (horiz) w else h; val m = if (horiz) h else w
+        for (j in 0 until m) {
+            fun at(i: Int) = src[if (horiz) j * w + i else i * w + j]
+            var sum = 0f
+            for (i in -FADE_R..FADE_R) sum += at(i.coerceIn(0, n - 1))
+            for (i in 0 until n) {
+                out[if (horiz) j * w + i else i * w + j] = sum / (2 * FADE_R + 1)
+                sum += at((i + FADE_R + 1).coerceAtMost(n - 1)) - at((i - FADE_R).coerceAtLeast(0))
             }
         }
-        return androidx.compose.ui.graphics.Outline.Generic(path)
+        return out
     }
-
-    override fun equals(other: Any?) = other is UncoveredShape && other.cell == cell && other.others == others
-    override fun hashCode() = cell.hashCode() * 31 + others.hashCode()
+    repeat(2) { a = box(box(a, true), false) }
+    val cw = cell.w * FADE_K; val ch = cell.h * FADE_K
+    val px = IntArray(cw * ch)
+    for (y in 0 until ch) for (x in 0 until cw) {
+        val v = a[(y + FADE_PAD * FADE_K) * w + x + FADE_PAD * FADE_K]
+        val al = (255 * ((v - 0.5f) * 2f).coerceIn(0f, 1f)).roundToInt()
+        px[y * cw + x] = (al shl 24) or 0xFFFFFF
+    }
+    return android.graphics.Bitmap.createBitmap(px, cw, ch, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 private const val RAISE_MS = 3000L
 
@@ -355,6 +369,8 @@ private fun CellBox(
     // 3.0.4: Rychlá volba v pozadí – průhledná pod ostatními; klepnutí ji na 3 s ukáže navrch (pak teprve vytáčí).
     val back = LayoutStore.isBack(cell) && !editing
     val raised = UiBus.raisedBack == cell.id
+    val fadeMask = remember(cell, page.cells) { if (LayoutStore.isBack(cell)) backFadeMask(cell, page.cells) else null }
+    val fade = if (back && !raised) fadeMask else null
     androidx.compose.runtime.LaunchedEffect(raised) {
         if (raised) { kotlinx.coroutines.delay(RAISE_MS); if (UiBus.raisedBack == cell.id) UiBus.raisedBack = null }
     }
@@ -363,9 +379,20 @@ private fun CellBox(
             .offset { IntOffset((cell.x * cwPx + drag.x).roundToInt(), (cell.y * chPx + drag.y).roundToInt()) }
             .size(wDp, hDp)
             .zIndex(if (drag != Offset.Zero || grow != Offset.Zero) 5f else if (selected) 4f else if (back && raised) 20f else if (LayoutStore.isOver(cell)) 3f else 0f)
-            .graphicsLayer { alpha = if (back && !raised) BACK_ALPHA else 1f }
-            // 6.0 (Kuba 19. 12.): pod jinými widgety není Rychlá volba vidět, jinde zůstává průhledná.
-            .then(if (back && !raised) Modifier.clip(UncoveredShape(cell, page.cells)) else Modifier)
+            .graphicsLayer {
+                alpha = if (back && !raised) BACK_ALPHA else 1f
+                if (fade != null) compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+            }
+            // 6.0 (Kuba 19. 12.): pod jinými widgety není Rychlá volba vidět, jinde zůstává průhledná
+            // a k zakrytému místu se plynule ztrácí (maska backFadeMask).
+            .then(if (fade != null) Modifier.drawWithContent {
+                drawContent()
+                drawImage(
+                    fade, dstSize = androidx.compose.ui.unit.IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
+                )
+            } else Modifier)
             .padding(look.gap / 2)
     ) {
         val base = LocalDensity.current
