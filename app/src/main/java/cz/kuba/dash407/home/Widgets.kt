@@ -49,6 +49,7 @@ enum class WidgetType(
     PHONE_DIAL_METAL("Rychlá volba kov", "Stejné kontakty jako Rychlá volba na lesklých kovových tlačítkách, prázdné místo „Nezadáno“", Category.PHONE, 1, 7, 1, 1),
     CAR_BOOK("Kniha vozu", "Stav tachometru, dnešní jízdy, poslední tankování a příští servis; tlačítka Kniha jízd, Tankování a Servis – navržené přes celou plochu", Category.VEHICLE, 4, 12, 2, 4),
     COMPUTER("Počítač", "Rychlost, tachometr a palubní počítač auta: Trip 1 / Trip 2, dojezd, průměrná spotřeba a rychlost", Category.VEHICLE, 2, 4, 2, 3),
+    NAV_QUICK("Domů a Práce", "Rychlá navigace domů nebo do práce – nízký proužek přes celou šířku, např. pod okno Navigace", Category.NAVIGATION, 4, 2, 2, 1),
     // Živé hodnoty z OBD adaptéru (převzato z 5.0, 19. 12. 2026).
     M_RPM("Otáčky", "Otáčky motoru z OBD s průběhem", Category.DIAG, 2, 3, 1, 2),
     M_SPEED("Rychlost", "Rychlost z GPS, bez GPS z OBD, s průběhem", Category.DIAG, 2, 3, 1, 2),
@@ -114,6 +115,7 @@ fun WidgetContent(type: WidgetType, cell: Cell?, modifier: Modifier = Modifier, 
         WidgetType.CLOCK_WEATHER -> ClockWeatherWidget(modifier)
         WidgetType.COMPUTER -> ComputerWidget(modifier, preview)
         WidgetType.CAR_BOOK -> CarBookWidget(modifier, preview)
+        WidgetType.NAV_QUICK -> NavQuickWidget(modifier, preview)
         WidgetType.M_RPM -> ObdTileWidget(ObdTile.RPM, modifier, preview)
         WidgetType.M_SPEED -> ObdTileWidget(ObdTile.SPEED, modifier, preview)
         WidgetType.M_COOLANT -> ObdTileWidget(ObdTile.COOLANT, modifier, preview)
