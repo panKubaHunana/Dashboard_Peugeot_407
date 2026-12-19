@@ -233,11 +233,12 @@ fun ObdTileWidget(t: ObdTile, modifier: Modifier, preview: Boolean) {
     BoxWithConstraints(modifier.obdCard().then(if (preview) Modifier else Modifier.clickable { UiBus.open(Panel.OBD) })) {
         val w = maxWidth; val h = maxHeight
         val small = h < 130.dp
+        val narrow = w < 260.dp // úzká dlaždice: graf pod nadpisem, aby ho nepřekryl
         val fs = minOf(h.value * (if (small) 0.36f else 0.32f), w.value * 0.2f).coerceIn(22f, 72f)
-        val vh = (h.value * (if (small) 0.22f else 0.3f)).coerceIn(18f, 70f)
+        val vh = (h.value * (if (small || narrow) 0.2f else 0.3f)).coerceIn(18f, 70f)
         PCaption(t.title, Modifier.padding(start = w * 0.08f, top = h * 0.1f))
         Canvas(
-            Modifier.align(Alignment.TopEnd).padding(end = w * 0.06f, top = if (small) h * 0.4f else h * 0.1f)
+            Modifier.align(Alignment.TopEnd).padding(end = w * 0.06f, top = if (small) h * 0.4f else if (narrow) h * 0.24f else h * 0.1f)
                 .size(w * (if (small) 0.4f else 0.46f), vh.dp)
         ) { gauge(t.gauge, v, t.hist?.let { hist[it] } ?: emptyList(), col) }
         Column(Modifier.align(Alignment.BottomStart).padding(start = w * 0.08f, bottom = h * 0.1f)) {

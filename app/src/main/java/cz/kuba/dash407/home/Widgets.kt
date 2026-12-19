@@ -62,7 +62,7 @@ enum class WidgetType(
     M_BOOST("Plnicí tlak turba", "Přetlak turba nad atmosférickým tlakem (OBD)", Category.DIAG, 2, 3, 1, 2),
     M_AMBIENT("Venkovní teplota", "Venkovní teplota z OBD", Category.DIAG, 2, 3, 1, 2),
     M_THROTTLE("Plyn", "Poloha plynu (škrticí klapky) z OBD", Category.DIAG, 2, 3, 1, 2),
-    CAR_CHECK("Kontrola vozu", "Motor, dobíjení, dveře a výstrahy na jednom místě; tlačítkem spustíš úplný test", Category.DIAG, 2, 7, 2, 3),
+    CAR_CHECK("Kontrola vozu", "Motor, dobíjení, dveře a výstrahy na jednom místě; tlačítkem spustíš úplný test", Category.DIAG, 2, 7, 2, 5),
     DTC("Chybové kódy", "Načtení a vymazání chybových kódů motoru (OBD) s popisem z databáze", Category.DIAG, 3, 4, 2, 3),
     MONITORS("Monitory", "Připravenost testů emisí a kontrolka motoru (OBD)", Category.DIAG, 3, 3, 2, 2);
 
