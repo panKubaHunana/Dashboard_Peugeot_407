@@ -78,6 +78,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -127,7 +130,10 @@ fun HomeRoot() {
     Column(Modifier.fillMaxSize().screenBackground(look.background, look.accent)) {
         Box(
             Modifier.weight(1f).fillMaxWidth().then(
-                if (editing) Modifier else Modifier.pointerInput(Unit) {
+                if (editing) Modifier else Modifier.holdToEdit(slot != Slot.MENU) {
+                    UiBus.selected = null
+                    UiBus.editing = true
+                }.pointerInput(Unit) {
                     var total = Offset.Zero
                     detectDragGestures(
                         onDragStart = { total = Offset.Zero },
@@ -233,6 +239,37 @@ fun PageGrid(page: Page, editing: Boolean, undo: MutableList<Pair<Slot, List<Cel
             key(cell.id) {
                 CellBox(page, cell, editing, cw, ch, undo)
             }
+        }
+    }
+}
+
+/** Jak dlouho podržet prst na ploše pro vstup do úprav (3.0.4, jako Sandbox). */
+private const val EDIT_HOLD_MS = 2000L
+
+/**
+ * 3.0.4: podržení prstu 2 s kdekoli na ploše, i na widgetu, otevře úpravy plochy.
+ * Sleduje dotyk v průchodu Initial (dřív než widgety), nic nespotřebuje, dokud čas nevyprší;
+ * pak spolkne zbytek gesta, aby se po puštění nespustilo klepnutí na widget.
+ */
+private fun Modifier.holdToEdit(enabled: Boolean, onHold: () -> Unit): Modifier = if (!enabled) this else pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val slop = viewConfiguration.touchSlop
+        val held = withTimeoutOrNull(EDIT_HOLD_MS) {
+            var gone = false
+            while (!gone) {
+                val ev = awaitPointerEvent(PointerEventPass.Initial)
+                val ch = ev.changes.firstOrNull { it.id == down.id }
+                if (ch == null || !ch.pressed || (ch.position - down.position).getDistance() > slop || ev.changes.size > 1) gone = true
+            }
+            false
+        } ?: true
+        if (held) {
+            onHold()
+            do {
+                val ev = awaitPointerEvent(PointerEventPass.Initial)
+                ev.changes.forEach { it.consume() }
+            } while (ev.changes.any { it.pressed })
         }
     }
 }

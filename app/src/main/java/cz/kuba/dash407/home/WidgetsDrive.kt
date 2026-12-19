@@ -198,7 +198,9 @@ fun TripComputerWidget(modifier: Modifier, preview: Boolean) {
             }
         }
     }
-    if (confirm) {
+    // 3.0.4: při přechodu do úprav (podržení 2 s) se potvrzení zavře.
+    androidx.compose.runtime.LaunchedEffect(preview) { if (preview) confirm = false }
+    if (confirm && !preview) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text("Ukončit jízdu?") },

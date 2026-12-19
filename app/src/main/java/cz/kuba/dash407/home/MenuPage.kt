@@ -63,14 +63,11 @@ fun MenuPage(pages: List<Page>) {
         MenuItem(Icons.Filled.Apps, "Aplikace") { UiBus.open(Panel.APPS) },
         MenuItem(Icons.Filled.AutoAwesome, "Vzhled") { UiBus.open(Panel.APPEARANCE) },
         MenuItem(Icons.Filled.Settings, "Nastavení") { UiBus.open(Panel.SETTINGS) },
-        MenuItem(Icons.Filled.Search, "Kam jedeme?") { UiBus.open(Panel.DESTINATION) },
         MenuItem(Icons.Filled.LocalGasStation, "Tankování") { UiBus.open(Panel.FUEL) },
         MenuItem(Icons.Filled.MenuBook, "Kniha jízd") { UiBus.open(Panel.LOGBOOK) },
-        MenuItem(Icons.Filled.DirectionsCar, "Auto a signály") { UiBus.open(Panel.CAR) },
-        MenuItem(Icons.Filled.Build, "Servisní knížka") { UiBus.open(Panel.SERVICE) },
-        MenuItem(Icons.Filled.Tune, "Zvuk, volant, klima") { UiBus.open(Panel.CARAPPS) },
-        MenuItem(Icons.Filled.Bluetooth, "OBD adaptér") { UiBus.open(Panel.OBD) },
-        MenuItem(Icons.Filled.GridView, "Plochy") { UiBus.open(Panel.PAGES) }
+        MenuItem(Icons.Filled.Build, "Servisní knížka") { UiBus.open(Panel.SERVICE) }
+        // 3.0.4: Kam jedeme?, Auto a signály, Zvuk/volant/klima, OBD adaptér a Plochy z Menu odebrány (Kubovo přání).
+        // Dostupné dál: widget Navigace (Kam?), AUTO v záhlaví Menu, Nastavení (zkratky a OBD), křížek v úpravách plochy.
     )
     val shape = RoundedCornerShape(look.corner.coerceAtMost(28.dp))
 

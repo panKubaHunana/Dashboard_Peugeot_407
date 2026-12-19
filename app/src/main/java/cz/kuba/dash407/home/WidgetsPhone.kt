@@ -214,8 +214,10 @@ fun QuickDialWidget(modifier: Modifier, preview: Boolean, metal: Boolean = false
             }
         }
     }
-    editing?.let { i -> SlotDialog(i, slots.getOrNull(i)) { editing = null } }
-    if (choosingApp) cz.kuba.dash407.ui.PhoneAppDialog { choosingApp = false }
+    // 3.0.4: když podržení prstu 2 s přepne plochu do úprav, okno z dlouhého stisku se zavře.
+    androidx.compose.runtime.LaunchedEffect(preview) { if (preview) { editing = null; choosingApp = false } }
+    if (!preview) editing?.let { i -> SlotDialog(i, slots.getOrNull(i)) { editing = null } }
+    if (choosingApp && !preview) cz.kuba.dash407.ui.PhoneAppDialog { choosingApp = false }
 }
 
 /** Výrazná zelená kolečka kontaktů. */

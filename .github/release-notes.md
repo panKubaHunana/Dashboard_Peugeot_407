@@ -2,6 +2,8 @@
 
 - Vzhled: nové pozadí Broušený kov přes celou obrazovku i lišty, widgety bez karet – údaje a ikony leží přímo na kovu
 - Lišty: barevné ikony horní i spodní lišty
+- Plochy: úpravy otevře podržení prstu 2 s kdekoli na ploše nebo na widgetu
+- Menu: odebrány Kam jedeme?, Auto a signály, Zvuk/volant/klima, OBD adaptér a Plochy (zůstávají dostupné jinde)
 - Widgety: Rychlá volba leží průhledně v pozadí pod ostatními widgety, klepnutí ji na 3 s ukáže navrch
 - Widgety: klepnutí na Hodiny a počasí aktualizuje počasí, na Počítač otevře zadání stavu tachometru
 - Widgety: nový Peugeot 407SW – auto shora, výstrahy, napětí, ruční brzda a světla (zeleně v pořádku, červeně problém)
