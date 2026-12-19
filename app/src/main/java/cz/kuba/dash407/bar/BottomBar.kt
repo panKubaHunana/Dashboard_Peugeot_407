@@ -50,8 +50,9 @@ object BarBackground {
 
 /**
  * 5.3: spodní lišta Dash 407 (768 × 170 px). Leží přesně na místě lišty rádia s klimatizací
- * a překrývá ji. Tlačítka (hlasitost, šest tlačítek klimatizace, pět velkých ikon) jsou zatím jen obrázek:
- * žádné z nich nemá přiřazenou funkci, dotyk se jen zachytí, aby neprošel na lištu rádia pod ní.
+ * a překrývá ji. 3.0.4: hlasitost +/− a pět velkých tlačítek mají funkci (YouTube Music, Mapy.com,
+ * Auto a signály, Claude, Tankování); šest tlačítek klimatizace je zatím jen obrázek.
+ * Dotyk se vždy zachytí, aby neprošel na lištu rádia pod ní.
  * Obrázek res/drawable-nodpi/spodni_lista.png je stejný jako v náhledu v Sandboxu.
  */
 @SuppressLint("ViewConstructor")
@@ -111,11 +112,30 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
         return -1
     }
 
+    /** Funkce tlačítek (pořadí jako [keys]). Klimatizace (2–7) zatím nic nedělá. */
+    private fun action(i: Int) {
+        when (i) {
+            0 -> svc.volume(true)
+            1 -> svc.volume(false)
+            8 -> svc.app(cz.kuba.dash407.data.Prefs.YT_MUSIC, "YouTube Music")
+            9 -> cz.kuba.dash407.nav.Mapy.openApp(svc)
+            10 -> svc.dash("car")
+            11 -> svc.app(CLAUDE, "Claude", "https://claude.ai/new")
+            12 -> svc.dash("fuel")
+        }
+    }
+
+    private companion object { const val CLAUDE = "com.anthropic.claude" }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { pressed = hit(e.x, e.y); invalidate() }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { pressed = -1; invalidate() }
+            MotionEvent.ACTION_UP -> {
+                val k = pressed; pressed = -1; invalidate()
+                if (k >= 0 && hit(e.x, e.y) == k) action(k)
+            }
+            MotionEvent.ACTION_CANCEL -> { pressed = -1; invalidate() }
         }
         return true // dotyk nesmí projít na lištu rádia pod námi
     }

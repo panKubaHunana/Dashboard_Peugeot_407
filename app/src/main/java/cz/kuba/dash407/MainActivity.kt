@@ -96,6 +96,9 @@ class MainActivity : ComponentActivity() {
                 UiBus.home()
                 UiBus.open(cz.kuba.dash407.home.Panel.APPS)
             }
+            // 3.0.4: tlačítka spodní lišty
+            "car" -> { UiBus.home(); UiBus.open(cz.kuba.dash407.home.Panel.CAR) }
+            "fuel" -> { UiBus.home(); UiBus.open(cz.kuba.dash407.home.Panel.FUEL) }
         }
         intent?.removeExtra(EXTRA_GO)
     }

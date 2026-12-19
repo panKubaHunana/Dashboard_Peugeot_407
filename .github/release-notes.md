@@ -2,6 +2,7 @@
 
 - Vzhled: nové pozadí Broušený kov přes celou obrazovku i lišty, widgety bez karet – údaje a ikony leží přímo na kovu
 - Lišty: barevné ikony horní lišty, spodní lišta s kulatými chromovými tlačítky se svítícími ikonami (Claude místo ChatGPT)
+- Lišty: tlačítka spodní lišty – hlasitost +/−, YouTube Music, Mapy.com, Auto a signály, Claude a Tankování
 - Plochy: úpravy otevře podržení prstu 2 s kdekoli na ploše nebo na widgetu
 - Menu: odebrány Kam jedeme?, Auto a signály, Zvuk/volant/klima, OBD adaptér a Plochy (zůstávají dostupné jinde)
 - Tachometr: čte se z OBD, pokud ho řídicí jednotka posílá; jinak se po zadání dopočítává podle Tripu 2 z CAN boxu místo GPS

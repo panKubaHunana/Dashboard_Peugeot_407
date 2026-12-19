@@ -122,6 +122,27 @@ class TopBarService : AccessibilityService() {
         } catch (e: Exception) { }
     }
 
+    /** 3.0.4: hlasitost z tlačítek spodní lišty (hudba, se systémovým ukazatelem hlasitosti). */
+    fun volume(up: Boolean) {
+        try {
+            val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,
+                if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+        } catch (e: Exception) { }
+    }
+
+    /** 3.0.4: spustí aplikaci podle balíčku; když chybí, otevře [web] (nebo ohlásí, že není nainstalovaná). */
+    fun app(pkg: String, name: String, web: String? = null) {
+        val launch = packageManager.getLaunchIntentForPackage(pkg)
+        try {
+            if (launch != null) { startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return }
+        } catch (e: Exception) { }
+        if (web != null) try {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(web)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return
+        } catch (e: Exception) { }
+        Toast.makeText(this, "$name se nepodařilo otevřít", Toast.LENGTH_SHORT).show()
+    }
+
     fun androidSettings() {
         try {
             startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
