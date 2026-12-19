@@ -11,14 +11,14 @@ data class Appearance(
     /** 3.0.4: výchozí pozadí = 7 Broušený kov, widgety bez karet (průhledné). */
     val background: Int = 7,
     val cardAlpha: Float = 0f,
-    val corner: Int = 22,
+    val corner: Int = 0,
     val gap: Int = 8,
     val border: Boolean = false,
     val textScale: Float = 1f,
-    val animations: Boolean = true,
-    val titles: Boolean = true,
-    val darkMap: Boolean = true,
-    val mapStyle: String = "esri_street",
+    val animations: Boolean = false,
+    val titles: Boolean = false,
+    val darkMap: Boolean = false,
+    val mapStyle: String = "esri_sat",
     val seconds: Boolean = false,
     val cardTint: Boolean = false,
     /** dark, light, auto (podle světlometů a času – zatím podle systému). */
@@ -27,7 +27,7 @@ data class Appearance(
     val intro: Boolean = true,
     /** photo, modern, retro, custom */
     val introStyle: String = "photo",
-    val introSeconds: Float = 4f
+    val introSeconds: Float = 3f
 )
 
 /** Index pozadí Broušený kov (obrázek res/drawable-nodpi/kov_pozadi.jpg přes celý displej). */
@@ -91,6 +91,18 @@ object AppearanceStore {
         if (!Prefs.shared().getBoolean(kov, false)) {
             Prefs.shared().edit().putBoolean(kov, true).apply()
             update { it.copy(background = METAL_BACKGROUND, cardAlpha = 0f, border = false) }
+        }
+        // Verze 6.0.1: jednorázově vzhled ze Sandboxu (Kuba 19. 12. 2026) – ostré rohy, bez animací a nadpisů,
+        // světlá satelitní mapa, úvod 3 s.
+        val v601 = "vzhled_v601"
+        if (!Prefs.shared().getBoolean(v601, false)) {
+            Prefs.shared().edit().putBoolean(v601, true).apply()
+            update {
+                it.copy(
+                    background = METAL_BACKGROUND, cardAlpha = 0f, border = false, corner = 0,
+                    animations = false, titles = false, darkMap = false, mapStyle = "esri_sat", introSeconds = 3f
+                )
+            }
         }
     }
 
