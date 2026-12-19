@@ -357,7 +357,8 @@ fun ComputerWidget(modifier: Modifier, preview: Boolean) {
                 )
                 Row(
                     Modifier.fillMaxWidth().height(midH.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
+                    // Trip 1 / Trip 2 v řádku s číslem tachometru jako na předloze.
+                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom
                 ) {
                     for (n in listOf(1, 0, 2)) {
                         if (n == 0) {
