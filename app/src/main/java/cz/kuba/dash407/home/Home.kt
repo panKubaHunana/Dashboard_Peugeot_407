@@ -272,8 +272,11 @@ private fun CellBox(
             .padding(look.gap / 2)
     ) {
         val base = LocalDensity.current
+        // Jednotné škálování obsahu podle velikosti widgetu na ploše (3.0.4).
+        val zoom = cz.kuba.dash407.ui.widgetZoom((wDp - look.gap).value, (hDp - look.gap).value)
         androidx.compose.runtime.CompositionLocalProvider(
-            LocalDensity provides Density(base.density, base.fontScale * cell.scale)
+            LocalDensity provides Density(base.density, base.fontScale * cell.scale),
+            cz.kuba.dash407.ui.LocalWidgetZoom provides zoom
         ) {
             WidgetContent(type, cell, Modifier.fillMaxSize(), preview = editing)
         }

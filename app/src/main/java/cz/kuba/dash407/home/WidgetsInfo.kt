@@ -100,7 +100,7 @@ fun ClockWidget(modifier: Modifier) {
     }
 }
 
-private fun weatherIcon(code: Int?, day: Boolean): ImageVector = when (code) {
+internal fun weatherIcon(code: Int?, day: Boolean): ImageVector = when (code) {
     0, 1 -> if (day) Icons.Filled.WbSunny else Icons.Filled.NightsStay
     2 -> Icons.Filled.WbCloudy
     3, 45, 48 -> Icons.Filled.Cloud
@@ -108,97 +108,6 @@ private fun weatherIcon(code: Int?, day: Boolean): ImageVector = when (code) {
     95, 96, 99 -> Icons.Filled.Bolt
     null -> Icons.Filled.Cloud
     else -> Icons.Filled.Grain
-}
-
-/** Barva ikony počasí: slunce žluté, mraky šedé, déšť a sníh modré, bouřka oranžová. */
-private fun weatherTint(code: Int?, day: Boolean): Color = when (code) {
-    0, 1 -> if (day) Color(0xFFFFD60A) else Color(0xFFB0BEC5)
-    2, 3, 45, 48, null -> Color(0xFFC9C3C4)
-    95, 96, 99 -> Color(0xFFFFB300)
-    else -> Color(0xFF4FC3F7)
-}
-
-/**
- * Počasí: nahoře vpravo místo a obnovení, pod tím předpověď na pět dní
- * a dole velká ikona s aktuální teplotou.
- */
-@Composable
-fun WeatherWidget(modifier: Modifier, preview: Boolean) {
-    DisposableEffect(Unit) {
-        Weather.acquire()
-        onDispose { Weather.release() }
-    }
-    val w by Weather.state.collectAsState()
-    val place = w.place?.let { if (w.approximate) "$it (bez GPS)" else it }
-    WidgetCard(null, modifier, padding = 14.dp) {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                if (place != null) {
-                    Icon(Icons.Filled.LocationOn, null, tint = WeatherMuted, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(place, color = WeatherMuted, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    Spacer(Modifier.width(14.dp))
-                }
-                Icon(
-                    Icons.Filled.Refresh, "Obnovit", tint = WeatherMuted,
-                    modifier = Modifier.size(30.dp).clip(CircleShape).clickable(enabled = !preview) { Weather.refresh() }
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            ForecastRow(w.days)
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                val temp = w.tempC?.let { "${it.roundToInt()} °C" }
-                if (temp == null && w.error != null) {
-                    Text(w.error ?: "", color = Palette.Muted, fontSize = 16.sp, maxLines = 2)
-                } else {
-                    val text = temp ?: "– °C"
-                    val iconSize = minOf(maxHeight * 0.8f, maxWidth * 0.3f, 150.dp)
-                    val density = androidx.compose.ui.platform.LocalDensity.current
-                    val byHeight = maxHeight.value * 0.82f
-                    val byWidth = (maxWidth - iconSize - 28.dp).value / (text.length * 0.58f)
-                    val sp = (minOf(byHeight, byWidth).coerceAtLeast(16f) / density.fontScale).coerceAtMost(130f)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(weatherIcon(w.code, w.isDay), null, tint = weatherTint(w.code, w.isDay), modifier = Modifier.size(iconSize))
-                        Spacer(Modifier.width(28.dp))
-                        Text(text, color = Palette.Text, fontSize = sp.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Místo a ikona obnovení: světle šedé. */
-private val WeatherMuted: Color
-    @Composable get() = if (Palette.lightState.value) Palette.Muted else Color(0xFFAEB7C4)
-
-/** Denní předpověď: dnes a další dny, u každého ikona a nejvyšší / nejnižší teplota. */
-@Composable
-private fun ForecastRow(days: List<DayForecast>) {
-    if (days.isEmpty()) return
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val count = when {
-            maxWidth < 230.dp -> 3
-            maxWidth < 330.dp -> 4
-            else -> 5
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            days.take(count).forEachIndexed { i, d ->
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        if (i == 0) "Dnes" else d.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Czech).replaceFirstChar { it.uppercase() },
-                        color = WeatherMuted, fontSize = 17.sp, maxLines = 1
-                    )
-                    Icon(weatherIcon(d.code, true), null, tint = weatherTint(d.code, true), modifier = Modifier.size(34.dp))
-                    Text(
-                        (d.maxC?.let { "${it.roundToInt()}°" } ?: "–") + " / " + (d.minC?.let { "${it.roundToInt()}°" } ?: "–"),
-                        color = Palette.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1
-                    )
-                }
-            }
-        }
-    }
 }
 
 /**

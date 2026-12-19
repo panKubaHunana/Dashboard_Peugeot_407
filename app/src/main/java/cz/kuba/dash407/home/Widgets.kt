@@ -31,24 +31,21 @@ enum class WidgetType(
     DIRECTIONS("Navigační pokyny", "Další manévr z Mapy.com, cíl a příjezd, rychlé cíle Domů a Práce", Category.NAVIGATION, 2, 3, 2, 2),
     SPEED_LIMIT("Povolená rychlost", "Omezení na silnici, kde jedeš (OpenStreetMap)", Category.NAVIGATION, 1, 2, 1, 2),
     COMPASS("Kompas", "Směr jízdy, nadmořská výška a rychlost z GPS", Category.NAVIGATION, 2, 3, 1, 2),
-    GPS("GPS", "Satelity, přesnost, výška a stáří polohy", Category.NAVIGATION, 2, 3, 2, 2),
-    SPEED("Navigace", "Velká rychlost z GPS, spotřeba a dojezd z auta, příjezd do cíle a zbývající km", Category.NAVIGATION, 2, 3, 1, 2),
     SPEED_GAUGE("Rychloměr a spotřeba", "Obloukový rychloměr a pod ním okamžitá a průměrná spotřeba, ujeto a dojezd z auta", Category.DRIVING, 2, 4, 2, 2),
-    TRIP("Jízda", "Ujetá vzdálenost, čas, průměr, maximum, odhad paliva a ceny", Category.DRIVING, 2, 3, 2, 2),
     GFORCE("Přetížení", "Boční a podélné přetížení v g se špičkami", Category.DRIVING, 2, 3, 2, 2),
     PERF("Časomíra", "0–50, 0–100 km/h a 400 m s pevným startem", Category.DRIVING, 4, 3, 2, 2),
     TRIP_COMPUTER("Jízda", "Ujeto, čas v pohybu, průměrná a nejvyšší rychlost, začátek, počet jízd a průměrná spotřeba; podržením vynuluješ", Category.VEHICLE, 2, 6, 2, 4),
-    CAR_COMPUTER("Palubní počítač", "Okamžitá spotřeba, dojezd a průměr z auta", Category.VEHICLE, 2, 4, 2, 2),
-    DOORS("Stav vozu", "Auto shora s dveřmi, výstrahy, světla, ruční brzda a napětí", Category.VEHICLE, 2, 4, 2, 2),
-    VOLTAGE("Napětí", "Napětí palubní sítě a spojení s autem", Category.VEHICLE, 2, 2, 1, 2),
     CAR_APPS("Zvuk, volant, klima", "Rychlé zkratky: DSP a ekvalizér, učení tlačítek na volantu, klimatizace, nastavení vozu", Category.VEHICLE, 4, 2, 2, 1),
     SERVICE("Servis", "Nejbližší termín z servisní knížky: olej, filtry, brzdy", Category.VEHICLE, 2, 2, 2, 2),
     FUEL("Spotřeba z tankování", "Dlouhodobý průměr a poslední nádrž", Category.VEHICLE, 2, 2, 2, 2),
     CLOCK("Hodiny", "Čas a datum", Category.INFO, 4, 2, 1, 1),
-    WEATHER("Počasí", "Aktuální teplota a předpověď na 5 dní v místě, kde jsi", Category.INFO, 2, 3, 2, 2),
     MEDIA("Právě hraje", "Skladba, obal alba a ovládání přehrávání", Category.MEDIA, 2, 3, 2, 2),
     PHONE_DIAL("Rychlá volba", "Pět kontaktů v zelených kolečkách se jménem a seznam kontaktů, volání jedním klepnutím", Category.PHONE, 1, 7, 1, 1),
-    DOCK("Dok aplikací", "Oblíbené aplikace na jedno klepnutí", Category.MEDIA, 4, 2, 1, 1);
+    DOCK("Dok aplikací", "Oblíbené aplikace na jedno klepnutí", Category.MEDIA, 4, 2, 1, 1),
+    // Nové widgety 3.0.4 podle Kubových obrázků (19. 12. 2026).
+    PEUGEOT_407SW("Peugeot 407SW", "Auto shora, výstrahy, napětí, ruční brzda a světla – zeleně v pořádku, červeně problém", Category.VEHICLE, 2, 5, 2, 3),
+    CLOCK_WEATHER("Hodiny a počasí", "Velký čas a datum, teplota, stav počasí a předpověď na 5 dní", Category.INFO, 4, 3, 2, 2),
+    COMPUTER("Počítač", "Rychlost, tachometr a palubní počítač auta: Trip 1 / Trip 2, dojezd, průměrná spotřeba a rychlost", Category.VEHICLE, 2, 4, 2, 3);
 
     // Velikosti se počítají z aktuální mřížky (24 sloupců, řádků podle tvaru plochy).
     val w: Int get() = Grid.col(baseW)
@@ -62,7 +59,16 @@ enum class WidgetType(
         fun of(name: String): WidgetType? = values().firstOrNull { it.name == name }
 
         /** Nahrazené widgety: na plochách zůstanou, ale nenabízejí se k přidání. */
-        val retired: Set<WidgetType> get() = setOf(CAR_COMPUTER, TRIP)
+        val retired: Set<WidgetType> get() = emptySet()
+
+        /**
+         * Odstraněné widgety (Kuba schválil 19. 12. 2026) a čím se na plochách nahradí.
+         * Uložené rozložení se převede jednorázově v LayoutStore (migrateRemoved).
+         */
+        val replaced: Map<String, WidgetType> = mapOf(
+            "DOORS" to PEUGEOT_407SW, "VOLTAGE" to PEUGEOT_407SW, "SPEED" to SPEED_GAUGE, "GPS" to COMPASS,
+            "WEATHER" to CLOCK_WEATHER, "CAR_COMPUTER" to COMPUTER, "TRIP" to TRIP_COMPUTER
+        )
     }
 }
 
@@ -74,23 +80,19 @@ fun WidgetContent(type: WidgetType, cell: Cell?, modifier: Modifier = Modifier, 
         WidgetType.DIRECTIONS -> DirectionsWidget(modifier, preview)
         WidgetType.SPEED_LIMIT -> SpeedLimitWidget(modifier, preview)
         WidgetType.COMPASS -> CompassWidget(modifier)
-        WidgetType.GPS -> GpsWidget(modifier)
-        WidgetType.SPEED -> SpeedWidget(modifier)
         WidgetType.SPEED_GAUGE -> SpeedGaugeWidget(modifier)
-        WidgetType.TRIP -> TripWidget(modifier, preview)
         WidgetType.GFORCE -> GForceWidget(modifier, preview)
         WidgetType.PERF -> PerfWidget(modifier, preview)
-        WidgetType.CAR_COMPUTER -> CarComputerWidget(modifier)
         WidgetType.TRIP_COMPUTER -> TripComputerWidget(modifier, preview)
-        WidgetType.DOORS -> DoorsWidget(modifier)
-        WidgetType.VOLTAGE -> VoltageWidget(modifier)
         WidgetType.FUEL -> FuelWidget(modifier, preview)
         WidgetType.SERVICE -> ServiceWidget(modifier, preview)
         WidgetType.CAR_APPS -> CarAppsWidget(modifier, preview)
         WidgetType.CLOCK -> ClockWidget(modifier)
-        WidgetType.WEATHER -> WeatherWidget(modifier, preview)
         WidgetType.MEDIA -> MediaWidget(modifier, preview)
         WidgetType.DOCK -> DockWidget(modifier, preview)
         WidgetType.PHONE_DIAL -> QuickDialWidget(modifier, preview)
+        WidgetType.PEUGEOT_407SW -> Peugeot407Widget(modifier)
+        WidgetType.CLOCK_WEATHER -> ClockWeatherWidget(modifier)
+        WidgetType.COMPUTER -> ComputerWidget(modifier, preview)
     }
 }

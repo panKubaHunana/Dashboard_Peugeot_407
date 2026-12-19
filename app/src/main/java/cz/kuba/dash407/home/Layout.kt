@@ -115,12 +115,31 @@ object LayoutStore {
             migrate24()
             migrateHome()
             migrateAll213()
+            migrateRemoved()
         } catch (e: Exception) {
             _pages.value = defaults()
         }
     }
 
     fun page(slot: Slot): Page = _pages.value.first { it.slot == slot }
+
+    /**
+     * 3.0.4: odstraněné widgety (Stav vozu, Napětí, Navigace, GPS, Počasí, Palubní počítač, stará Jízda)
+     * se na plochách nahradí novými nebo podobnými (WidgetType.replaced). Velikost a místo zůstanou.
+     * Běží při každém startu, ale ukládá jen při změně.
+     */
+    private fun migrateRemoved() {
+        var changed = false
+        _pages.value = _pages.value.map { p ->
+            // Napětí na ploše, kde už je Stav vozu, by dalo dvakrát Peugeot 407SW – dostane Počítač.
+            val hasCar = p.cells.any { it.type == "DOORS" || it.type == WidgetType.PEUGEOT_407SW.name }
+            p.copy(cells = p.cells.map { c ->
+                val to = if (c.type == "VOLTAGE" && hasCar) WidgetType.COMPUTER else WidgetType.replaced[c.type]
+                if (to != null) { changed = true; c.copy(type = to.name) } else c
+            })
+        }
+        if (changed) save()
+    }
 
     /**
      * Jednorázový převod na verzi 2.0: widgety Palubní počítač a Jízda se sloučily do jednoho.
@@ -130,8 +149,8 @@ object LayoutStore {
     private fun migrateV2() {
         val flag = "layout_migrated_v2"
         if (Prefs.shared().getBoolean(flag, false)) return
-        val comp = WidgetType.CAR_COMPUTER.name
-        val trip = WidgetType.TRIP.name
+        val comp = "CAR_COMPUTER" // odstraněno ve 3.0.4
+        val trip = "TRIP" // odstraněno ve 3.0.4
         _pages.value = _pages.value.map { p ->
             val hasComp = p.cells.any { it.type == comp }
             val hasTrip = p.cells.any { it.type == trip }
@@ -279,14 +298,14 @@ object LayoutStore {
                 f(WidgetType.PHONE_DIAL, 0, 0, 3, 21),
                 f(WidgetType.SPEED_GAUGE, 3, 0, 10, 12),
                 f(WidgetType.TRIP_COMPUTER, 13, 0, 11, 12),
-                f(WidgetType.DOORS, 3, 12, 13, 9),
+                f(WidgetType.PEUGEOT_407SW, 3, 12, 13, 9),
                 f(WidgetType.MEDIA, 16, 12, 8, 9)
             )
         ),
         Page(
             Slot.UP, "Mapa", true, listOf(
                 f(WidgetType.MAP, 0, 0, 24, 14),
-                f(WidgetType.SPEED, 0, 14, 12, 7),
+                f(WidgetType.SPEED_GAUGE, 0, 14, 12, 7),
                 f(WidgetType.MEDIA, 12, 14, 12, 7)
             )
         ),
@@ -294,7 +313,7 @@ object LayoutStore {
             Slot.LEFT, "Auto", true, listOf(
                 f(WidgetType.CLOCK, 0, 0, 24, 3),
                 f(WidgetType.TRIP_COMPUTER, 0, 3, 12, 9),
-                f(WidgetType.DOORS, 12, 3, 12, 9),
+                f(WidgetType.PEUGEOT_407SW, 12, 3, 12, 9),
                 f(WidgetType.SERVICE, 0, 12, 12, 6),
                 f(WidgetType.FUEL, 12, 12, 12, 6),
                 f(WidgetType.CAR_APPS, 0, 18, 24, 3)
@@ -310,9 +329,9 @@ object LayoutStore {
         Page(
             Slot.DOWN, "Jízda", true, listOf(
                 f(WidgetType.PERF, 0, 0, 24, 5),
-                f(WidgetType.GPS, 0, 5, 12, 7),
-                f(WidgetType.VOLTAGE, 12, 5, 12, 7),
-                f(WidgetType.DOORS, 0, 12, 12, 9),
+                f(WidgetType.COMPASS, 0, 5, 12, 7),
+                f(WidgetType.COMPUTER, 12, 5, 12, 7),
+                f(WidgetType.PEUGEOT_407SW, 0, 12, 12, 9),
                 f(WidgetType.TRIP_COMPUTER, 12, 12, 12, 9)
             )
         )
