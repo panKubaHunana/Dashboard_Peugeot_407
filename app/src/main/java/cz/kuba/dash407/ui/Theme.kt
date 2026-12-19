@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.runtime.setValue
@@ -128,9 +129,31 @@ val AccentChoices = listOf(
 )
 
 /** Pozadí ploch. */
-val BackgroundNames = listOf("Noc", "Polární záře", "Grafit", "Černá", "Půlnoční modrá", "Západ slunce", "Les")
+val BackgroundNames = listOf("Noc", "Polární záře", "Grafit", "Černá", "Půlnoční modrá", "Západ slunce", "Les", "Broušený kov")
 
-fun backgroundBrush(index: Int, accent: Color, light: Boolean = Palette.lightState.value): Brush = if (light) when (index) {
+/**
+ * 3.0.4: pozadí Broušený kov = obrázek res/drawable-nodpi/kov_pozadi.jpg (768 × 1024, stejný jako v Sandboxu),
+ * roztažený přes celý displej. Načte se jednou a sdílí ho plocha, panely i lišty Dash 407.
+ */
+object MetalBackground {
+    @Volatile private var bmp: android.graphics.Bitmap? = null
+    @Volatile private var failed = false
+    fun bitmap(res: android.content.res.Resources): android.graphics.Bitmap? {
+        bmp?.let { return it }
+        if (failed) return null
+        return try {
+            android.graphics.BitmapFactory.decodeResource(res, cz.kuba.dash407.R.drawable.kov_pozadi,
+                android.graphics.BitmapFactory.Options().apply { inScaled = false }).also { bmp = it; if (it == null) failed = true }
+        } catch (e: Throwable) { failed = true; null }
+    }
+}
+
+/** Náhradní přechod kovu (náhled v panelu Vzhled, nebo když se obrázek nenačte). */
+private val MetalFallback = listOf(Color(0xFF59606B), Color(0xFF3A414B), Color(0xFF262C34))
+
+fun backgroundBrush(index: Int, accent: Color, light: Boolean = Palette.lightState.value): Brush = if (index == 7) Brush.linearGradient(
+    MetalFallback, start = Offset(900f, 0f), end = Offset(0f, 1400f)
+) else if (light) when (index) {
     1 -> Brush.linearGradient(
         listOf(Color(0xFFDCE8FA), Color(0xFFEADCF7), Color(0xFFF7DCE6), Color(0xFFF2F4F8)),
         start = Offset(0f, 0f), end = Offset(900f, 1400f)
@@ -161,6 +184,7 @@ fun backgroundBrush(index: Int, accent: Color, light: Boolean = Palette.lightSta
 fun backgroundColors(index: Int, accent: Long, light: Boolean): Pair<IntArray, Boolean> {
     fun c(v: Long) = v.toInt()
     val acc = Color(accent.toInt())
+    if (index == 7) return intArrayOf(c(0xFF59606B), c(0xFF3A414B), c(0xFF262C34)) to true
     return if (light) when (index) {
         1 -> intArrayOf(c(0xFFDCE8FA), c(0xFFEADCF7), c(0xFFF7DCE6), c(0xFFF2F4F8)) to true
         2 -> intArrayOf(c(0xFFE9EBEE), c(0xFFD5D9DF)) to false
@@ -197,6 +221,17 @@ fun Modifier.screenBackground(index: Int, accent: Color): Modifier = composed {
         .clipToBounds()
         .drawBehind {
             val sw = dm.widthPixels.toFloat(); val sh = dm.heightPixels.toFloat()
+            val metal = if (index == 7) MetalBackground.bitmap(view.resources) else null
+            if (metal != null) {
+                val img = metal.asImageBitmap()
+                drawImage(
+                    img, srcOffset = androidx.compose.ui.unit.IntOffset.Zero,
+                    srcSize = androidx.compose.ui.unit.IntSize(img.width, img.height),
+                    dstOffset = androidx.compose.ui.unit.IntOffset(0, (-top).toInt()),
+                    dstSize = androidx.compose.ui.unit.IntSize(sw.toInt(), sh.toInt())
+                )
+                return@drawBehind
+            }
             val (cols, diagonal) = backgroundColors(index, accent.toArgb().toLong() and 0xFFFFFFFFL, light)
             val list = cols.map { Color(it) }
             val brush = if (diagonal) Brush.linearGradient(list, start = Offset(0f, 0f), end = Offset(900f, 1400f))

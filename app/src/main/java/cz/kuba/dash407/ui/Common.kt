@@ -66,8 +66,13 @@ fun WidgetCard(
     val look = LocalLook.current
     val shape = RoundedCornerShape(look.corner)
     var m = modifier.fillMaxSize().clip(shape)
-    m = if (brush != null) m.background(brush, shape) else m.background(background ?: look.card, shape)
-    if (decor != null) m = m.drawBehind(decor)
+    // 3.0.4: průhledné widgety (karta s nulovou průhledností) – bez karty, kovu i vlastního pozadí,
+    // hodnoty a ikony leží přímo na pozadí aplikace.
+    val bare = look.card.alpha < 0.01f
+    if (!bare) {
+        m = if (brush != null) m.background(brush, shape) else m.background(background ?: look.card, shape)
+        if (decor != null) m = m.drawBehind(decor)
+    }
     val border = look.border
     if (border != null) m = m.border(1.dp, border, shape)
     if (onClick != null) m = m.clickable { onClick() }

@@ -123,7 +123,10 @@ fun MediaWidget(modifier: Modifier, preview: Boolean) {
     val shape = RoundedCornerShape(look.corner)
     Box(modifier.fillMaxSize().clip(shape)) {
         val art = m.art
-        if (art != null) {
+        // 3.0.4: průhledné widgety – bez obalu alba i barevného přechodu, jen text a tlačítka na pozadí aplikace.
+        if (look.card.alpha < 0.01f) {
+            // nic
+        } else if (art != null) {
             Image(art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.8f)))))
         } else {

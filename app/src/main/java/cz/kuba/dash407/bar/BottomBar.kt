@@ -33,6 +33,13 @@ object BarBackground {
         p.style = Paint.Style.FILL
         c.save()
         c.translate(-loc[0].toFloat(), -loc[1].toFloat())
+        val metal = if (a.background == cz.kuba.dash407.data.METAL_BACKGROUND) cz.kuba.dash407.ui.MetalBackground.bitmap(v.resources) else null
+        if (metal != null) {
+            p.shader = null; p.alpha = 255
+            c.drawBitmap(metal, null, android.graphics.RectF(0f, 0f, sw, sh), p)
+            c.restore()
+            return
+        }
         val (cols, diagonal) = cz.kuba.dash407.ui.backgroundColors(a.background, a.accent, light)
         p.shader = if (diagonal) LinearGradient(0f, 0f, 900f, 1400f, cols, null, Shader.TileMode.CLAMP)
         else LinearGradient(0f, 0f, 0f, sh, cols, null, Shader.TileMode.CLAMP)

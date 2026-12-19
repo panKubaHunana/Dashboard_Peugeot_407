@@ -7,11 +7,12 @@ import org.json.JSONObject
 /** Vzhled prostředí, který si uživatel nastaví v panelu Vzhled. */
 data class Appearance(
     val accent: Long = 0xFF4FC3F7,
-    val background: Int = 0,
-    val cardAlpha: Float = 0.72f,
+    /** 3.0.4: výchozí pozadí = 7 Broušený kov, widgety bez karet (průhledné). */
+    val background: Int = 7,
+    val cardAlpha: Float = 0f,
     val corner: Int = 22,
     val gap: Int = 8,
-    val border: Boolean = true,
+    val border: Boolean = false,
     val textScale: Float = 1f,
     val animations: Boolean = true,
     val titles: Boolean = true,
@@ -28,6 +29,9 @@ data class Appearance(
     val introSeconds: Float = 4f
 )
 
+/** Index pozadí Broušený kov (obrázek res/drawable-nodpi/kov_pozadi.jpg přes celý displej). */
+const val METAL_BACKGROUND = 7
+
 object AppearanceStore {
     private const val KEY = "appearance_v1"
     private val _state = MutableStateFlow(Appearance())
@@ -37,7 +41,12 @@ object AppearanceStore {
     fun init() {
         if (loaded) return
         loaded = true
-        val raw = try { Prefs.shared().getString(KEY, null) } catch (e: Exception) { null } ?: return
+        val raw = try { Prefs.shared().getString(KEY, null) } catch (e: Exception) { null }
+        if (raw == null) {
+            // Nová instalace: výchozí vzhled už je kovový, převod 3.0.4 není potřeba.
+            try { Prefs.shared().edit().putBoolean("kov_v304", true).apply() } catch (e: Exception) { }
+            return
+        }
         try {
             val o = JSONObject(raw)
             val d = Appearance()
@@ -69,6 +78,12 @@ object AppearanceStore {
         if (!Prefs.shared().getBoolean(flag, false)) {
             Prefs.shared().edit().putBoolean(flag, true).apply()
             if (_state.value.mapStyle in setOf("basic", "osm")) update { it.copy(mapStyle = "carto_voyager") }
+        }
+        // Verze 3.0.4: jednorázově kovové pozadí a průhledné widgety (Kuba si to přál).
+        val kov = "kov_v304"
+        if (!Prefs.shared().getBoolean(kov, false)) {
+            Prefs.shared().edit().putBoolean(kov, true).apply()
+            update { it.copy(background = METAL_BACKGROUND, cardAlpha = 0f, border = false) }
         }
     }
 
