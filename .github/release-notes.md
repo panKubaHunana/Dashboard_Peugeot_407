@@ -1,3 +1,7 @@
+## Dash 407 – verze 6.0.1 (návrh)
+
+- Rychlá volba: pod jinými widgety není vidět, ve volných místech zůstává průhledná; klepnutí ji ukáže celou
+
 ## Dash 407 – verze 3.0.4 (test)
 
 - Vzhled: nové pozadí Broušený kov přes celou obrazovku i lišty, widgety bez karet – údaje a ikony leží přímo na kovu

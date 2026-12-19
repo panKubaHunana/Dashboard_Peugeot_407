@@ -290,6 +290,37 @@ private fun Modifier.holdToEdit(enabled: Boolean, onHold: () -> Unit): Modifier 
 
 /** Rychlá volba v pozadí: průhlednost v klidu a jak dlouho zůstane navrchu po klepnutí (jako Sandbox). */
 private const val BACK_ALPHA = 0.3f
+
+/**
+ * Tvar widgetu v pozadí oříznutý na čtverce mřížky, které nezakrývá žádný jiný widget
+ * (stejně jako backClip v ui.js Sandboxu). Celá plocha zakrytá = prázdný tvar.
+ */
+private class UncoveredShape(private val cell: Cell, cells: List<Cell>) : androidx.compose.ui.graphics.Shape {
+    private val others = cells.filter { it.id != cell.id && !LayoutStore.isBack(it) }
+    private fun covered(x: Int, y: Int) = others.any { x >= it.x && x < it.x + it.w && y >= it.y && y < it.y + it.h }
+
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: Density
+    ): androidx.compose.ui.graphics.Outline {
+        val uw = size.width / cell.w; val uh = size.height / cell.h
+        val path = androidx.compose.ui.graphics.Path()
+        for (gx in 0 until cell.w) {
+            var gy = 0
+            while (gy < cell.h) {
+                if (covered(cell.x + gx, cell.y + gy)) { gy++; continue }
+                val start = gy
+                while (gy < cell.h && !covered(cell.x + gx, cell.y + gy)) gy++
+                path.addRect(androidx.compose.ui.geometry.Rect(gx * uw, start * uh, (gx + 1) * uw, gy * uh))
+            }
+        }
+        return androidx.compose.ui.graphics.Outline.Generic(path)
+    }
+
+    override fun equals(other: Any?) = other is UncoveredShape && other.cell == cell && other.others == others
+    override fun hashCode() = cell.hashCode() * 31 + others.hashCode()
+}
 private const val RAISE_MS = 3000L
 
 @Composable
@@ -333,6 +364,8 @@ private fun CellBox(
             .size(wDp, hDp)
             .zIndex(if (drag != Offset.Zero || grow != Offset.Zero) 2f else if (selected) 1f else if (back && raised) 20f else 0f)
             .graphicsLayer { alpha = if (back && !raised) BACK_ALPHA else 1f }
+            // 6.0 (Kuba 19. 12.): pod jinými widgety není Rychlá volba vidět, jinde zůstává průhledná.
+            .then(if (back && !raised) Modifier.clip(UncoveredShape(cell, page.cells)) else Modifier)
             .padding(look.gap / 2)
     ) {
         val base = LocalDensity.current
