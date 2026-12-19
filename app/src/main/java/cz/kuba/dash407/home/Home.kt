@@ -88,6 +88,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
 import cz.kuba.dash407.car.CarRepo
 import cz.kuba.dash407.ui.LocalLook
 import cz.kuba.dash407.ui.Palette
@@ -227,13 +228,18 @@ fun PageGrid(page: Page, editing: Boolean, undo: MutableList<Pair<Slot, List<Cel
                 )
             }
         }
-        for (cell in page.cells) {
+        // Widgety v pozadí (Rychlá volba) se kreslí první, ostatní leží přes ně.
+        for (cell in page.cells.sortedBy { if (LayoutStore.isBack(it)) 0 else 1 }) {
             key(cell.id) {
                 CellBox(page, cell, editing, cw, ch, undo)
             }
         }
     }
 }
+
+/** Rychlá volba v pozadí: průhlednost v klidu a jak dlouho zůstane navrchu po klepnutí (jako Sandbox). */
+private const val BACK_ALPHA = 0.3f
+private const val RAISE_MS = 3000L
 
 @Composable
 private fun CellBox(
@@ -264,11 +270,18 @@ private fun CellBox(
 
     val wDp = with(density) { (cell.w * cwPx + grow.x).coerceAtLeast(cwPx * 0.8f).toDp() }
     val hDp = with(density) { (cell.h * chPx + grow.y).coerceAtLeast(chPx * 0.8f).toDp() }
+    // 3.0.4: Rychlá volba v pozadí – průhledná pod ostatními; klepnutí ji na 3 s ukáže navrch (pak teprve vytáčí).
+    val back = LayoutStore.isBack(cell) && !editing
+    var raised by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(raised) {
+        if (raised) { kotlinx.coroutines.delay(RAISE_MS); raised = false }
+    }
     Box(
         Modifier
             .offset { IntOffset((cell.x * cwPx + drag.x).roundToInt(), (cell.y * chPx + drag.y).roundToInt()) }
             .size(wDp, hDp)
-            .zIndex(if (drag != Offset.Zero || grow != Offset.Zero) 2f else if (selected) 1f else 0f)
+            .zIndex(if (drag != Offset.Zero || grow != Offset.Zero) 2f else if (selected) 1f else if (back && raised) 20f else 0f)
+            .graphicsLayer { alpha = if (back && !raised) BACK_ALPHA else 1f }
             .padding(look.gap / 2)
     ) {
         val base = LocalDensity.current
@@ -279,6 +292,10 @@ private fun CellBox(
             cz.kuba.dash407.ui.LocalWidgetZoom provides zoom
         ) {
             WidgetContent(type, cell, Modifier.fillMaxSize(), preview = editing)
+        }
+        if (back && !raised) {
+            // Zachytí klepnutí, aby se nevytáčelo naslepo: první klepnutí jen ukáže Rychlou volbu.
+            Box(Modifier.fillMaxSize().pointerInput(cell.id) { detectTapGestures { raised = true } })
         }
         if (editing) {
             val shape = RoundedCornerShape(look.corner)
@@ -470,7 +487,7 @@ fun EditBar(pages: List<Page>, undo: MutableList<Pair<Slot, List<Cell>>>) {
             BarButton(Icons.Filled.ContentCopy, null) {
                 if (selected == null) toast(context, "Nejdřív klepni na widget")
                 else {
-                    val spot = LayoutStore.findSpace(page.cells, selected.w, selected.h)
+                    val spot = LayoutStore.findSpace(page.cells, selected.w, selected.h, selected.type)
                     if (spot == null) toast(context, "Na ploše není místo pro kopii")
                     else {
                         undo.add(slot to page.cells)

@@ -215,10 +215,10 @@ private fun addWidget(context: android.content.Context, type: WidgetType) {
     val page = LayoutStore.page(slot)
     var w = type.w
     var h = type.h
-    var spot = LayoutStore.findSpace(page.cells, w, h)
+    var spot = LayoutStore.findSpace(page.cells, w, h, type.name)
     while (spot == null && (w > type.minW || h > type.minH)) {
         if (h > type.minH) h-- else w--
-        spot = LayoutStore.findSpace(page.cells, w, h)
+        spot = LayoutStore.findSpace(page.cells, w, h, type.name)
     }
     if (spot == null) {
         toast(context, "Na ploše „${page.name}“ není místo. Zmenši nebo smaž jiný widget.")

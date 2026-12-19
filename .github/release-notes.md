@@ -2,6 +2,8 @@
 
 - Vzhled: nové pozadí Broušený kov přes celou obrazovku i lišty, widgety bez karet – údaje a ikony leží přímo na kovu
 - Lišty: barevné ikony horní i spodní lišty
+- Widgety: Rychlá volba leží průhledně v pozadí pod ostatními widgety, klepnutí ji na 3 s ukáže navrch
+- Widgety: klepnutí na Hodiny a počasí aktualizuje počasí, na Počítač otevře zadání stavu tachometru
 - Widgety: nový Peugeot 407SW – auto shora, výstrahy, napětí, ruční brzda a světla (zeleně v pořádku, červeně problém)
 - Widgety: nové Hodiny a počasí – velký čas, teplota, stav počasí a předpověď na 5 dní
 - Widgety: nový Počítač – rychlost, tachometr a palubní počítač auta s přepínačem Trip 1 / Trip 2

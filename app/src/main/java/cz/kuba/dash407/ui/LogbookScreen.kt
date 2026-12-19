@@ -453,7 +453,7 @@ private fun RowScope.Cell(text: String, w: Float, end: Boolean = false, bold: Bo
 
 /** Ruční zadání stavu tachometru a naučení tachometru z CAN boxu. */
 @Composable
-private fun OdometerDialog(onClose: () -> Unit) {
+internal fun OdometerDialog(onClose: () -> Unit) {
     var text by remember { mutableStateOf(Odometer.km()?.toString() ?: "") }
     val value = parseNumber(text)?.toInt()
     val field by cz.kuba.dash407.car.CanOdometer.field.collectAsState()

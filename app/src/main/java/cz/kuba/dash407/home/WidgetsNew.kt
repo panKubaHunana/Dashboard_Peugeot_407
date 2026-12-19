@@ -163,7 +163,8 @@ fun Peugeot407Widget(modifier: Modifier) {
     val car by CarRepo.state.collectAsState()
     val labels by cz.kuba.dash407.car.WarningLabels.labels.collectAsState()
     val st = carStatus(car, labels, Palette.Muted)
-    WidgetCard(null, modifier, padding = 12.dp, onClick = { UiBus.open(Panel.CAR) }, brush = MetalBrush, decor = MetalStreaks) {
+    // 3.0.4: klepnutí na widget nic nedělá (Kubovo zadání).
+    WidgetCard(null, modifier, padding = 12.dp, brush = MetalBrush, decor = MetalStreaks) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val cw = maxWidth.value
             val ch = maxHeight.value
@@ -243,7 +244,12 @@ fun ClockWeatherWidget(modifier: Modifier) {
     }
     val w by Weather.state.collectAsState()
     val now by rememberNow()
-    WidgetCard(null, modifier, padding = 12.dp, brush = MetalBrush, decor = MetalStreaks) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // 3.0.4: klepnutí = aktualizovat počasí.
+    WidgetCard(null, modifier, padding = 12.dp, onClick = {
+        Weather.refresh()
+        android.widget.Toast.makeText(ctx, "Aktualizuji počasí…", android.widget.Toast.LENGTH_SHORT).show()
+    }, brush = MetalBrush, decor = MetalStreaks) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val cw = maxWidth.value
             val ch = maxHeight.value
@@ -342,7 +348,10 @@ fun ComputerWidget(modifier: Modifier, preview: Boolean) {
     // Tachometr: z CAN boxu, jinak odhad (Odometer); obnoví se s hodinami.
     val odo = now.let { Odometer.km() }
     val t = if (trip == 2) car.trip2 else car.trip1
-    WidgetCard(null, modifier, padding = 12.dp, brush = MetalBrush, decor = MetalStreaks) {
+    // 3.0.4: klepnutí = okno pro zadání aktuálního stavu tachometru (stejné jako v Knize jízd).
+    var askOdo by remember { mutableStateOf(false) }
+    if (askOdo) cz.kuba.dash407.ui.OdometerDialog { askOdo = false }
+    WidgetCard(null, modifier, padding = 12.dp, onClick = if (preview) null else ({ askOdo = true }), brush = MetalBrush, decor = MetalStreaks) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val cw = maxWidth.value
             val ch = maxHeight.value

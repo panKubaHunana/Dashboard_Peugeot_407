@@ -270,17 +270,28 @@ object LayoutStore {
     }
 
     /** Volné místo pro widget dané velikosti, nebo null. */
-    fun findSpace(cells: List<Cell>, w: Int, h: Int): Pair<Int, Int>? {
-        for (y in 0..ROWS - h) for (x in 0..COLS - w) {
-            val probe = Cell("_", "_", x, y, w, h)
-            if (cells.none { it.overlaps(probe) }) return x to y
+    /** 3.0.4: widgety „v pozadí“ (Rychlá volba): leží pod ostatními, ostatní se přes ně smí položit. */
+    val BACK_TYPES = setOf("PHONE_DIAL", "PHONE_DIAL_METAL")
+    fun isBack(c: Cell) = c.type in BACK_TYPES
+    /** Překážejí si dva widgety? Widget v pozadí nepřekáží nikomu a nikdo nepřekáží jemu. */
+    private fun blocks(a: Cell, b: Cell) = !isBack(a) && !isBack(b) && a.overlaps(b)
+
+    /** Volné místo pro widget dané velikosti, nebo null. Nejdřív úplně volné, pak i přes widgety v pozadí. */
+    fun findSpace(cells: List<Cell>, w: Int, h: Int, type: String = "_"): Pair<Int, Int>? {
+        val tests: List<(Cell, Cell) -> Boolean> = listOf(
+            { a, b -> a.overlaps(b) },
+            { a, b -> if (b.type in BACK_TYPES) isBack(a) && a.overlaps(b) else blocks(a, b) }
+        )
+        for (test in tests) for (y in 0..ROWS - h) for (x in 0..COLS - w) {
+            val probe = Cell("_", type, x, y, w, h)
+            if (cells.none { test(it, probe) }) return x to y
         }
         return null
     }
 
     fun fits(cells: List<Cell>, c: Cell): Boolean =
         c.x >= 0 && c.y >= 0 && c.w >= 1 && c.h >= 1 && c.x + c.w <= COLS && c.y + c.h <= ROWS &&
-            cells.none { it.id != c.id && it.overlaps(c) }
+            cells.none { it.id != c.id && blocks(it, c) }
 
     private var counter = 0
     fun newId(): String = "w" + System.currentTimeMillis().toString(36) + (counter++)
