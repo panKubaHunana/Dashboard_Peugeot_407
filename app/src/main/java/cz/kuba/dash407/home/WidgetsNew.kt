@@ -1,5 +1,9 @@
 package cz.kuba.dash407.home
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -488,9 +492,9 @@ fun CarBookWidget(modifier: Modifier, preview: Boolean) {
             }
             val d = 92 * u
             val buttons = listOf(
-                Triple(Color(0xFF4EA3F5), androidx.compose.material.icons.Icons.Filled.MenuBook, Panel.LOGBOOK),
-                Triple(Color(0xFFF5A623), androidx.compose.material.icons.Icons.Filled.LocalGasStation, Panel.FUEL),
-                Triple(Color(0xFFB48CF5), androidx.compose.material.icons.Icons.Filled.Build, Panel.SERVICE)
+                Triple(Color(0xFF4EA3F5), Icons.Filled.MenuBook, Panel.LOGBOOK),
+                Triple(Color(0xFFF5A623), Icons.Filled.LocalGasStation, Panel.FUEL),
+                Triple(Color(0xFFB48CF5), Icons.Filled.Build, Panel.SERVICE)
             )
             buttons.forEachIndexed { i, (col, ic, panel) ->
                 val cx = cw / 2f + (i - 1) * 130 * u
