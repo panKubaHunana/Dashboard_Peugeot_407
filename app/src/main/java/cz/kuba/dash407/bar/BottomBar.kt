@@ -69,11 +69,12 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
     private class Key(val cx: Float, val cy: Float, val w: Float, val h: Float, val round: Boolean = false)
 
     private val keys = listOf(
-        Key(80f, 39f, 62f, 62f, true), Key(80f, 116f, 60f, 60f, true),
+        // 3.0.4: tlačítka jsou kulatá s chromovým rámečkem (spodni_lista.png podle Kubovy předlohy).
+        Key(80f, 39f, 66f, 66f, true), Key(80f, 118f, 66f, 66f, true),
         Key(243f, 28f, 58f, 40f), Key(318.8f, 28f, 58f, 40f), Key(394.6f, 28f, 58f, 40f),
         Key(470.4f, 28f, 58f, 40f), Key(546.2f, 28f, 58f, 40f), Key(622f, 28f, 58f, 40f),
-        Key(190f, 99f, 77f, 77f), Key(303f, 99f, 77f, 77f), Key(416f, 99f, 77f, 77f),
-        Key(529f, 99f, 77f, 77f), Key(642f, 99f, 77f, 77f)
+        Key(190f, 101f, 88f, 88f, true), Key(303f, 101f, 88f, 88f, true), Key(416f, 101f, 88f, 88f, true),
+        Key(529f, 101f, 88f, 88f, true), Key(642f, 101f, 88f, 88f, true)
     )
 
     init { setLayerType(LAYER_TYPE_HARDWARE, null) }

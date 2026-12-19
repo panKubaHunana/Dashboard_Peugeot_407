@@ -1,7 +1,7 @@
 ## Dash 407 – verze 3.0.4 (test)
 
 - Vzhled: nové pozadí Broušený kov přes celou obrazovku i lišty, widgety bez karet – údaje a ikony leží přímo na kovu
-- Lišty: barevné ikony horní i spodní lišty
+- Lišty: barevné ikony horní lišty, spodní lišta s kulatými chromovými tlačítky se svítícími ikonami (Claude místo ChatGPT)
 - Plochy: úpravy otevře podržení prstu 2 s kdekoli na ploše nebo na widgetu
 - Menu: odebrány Kam jedeme?, Auto a signály, Zvuk/volant/klima, OBD adaptér a Plochy (zůstávají dostupné jinde)
 - Widgety: Rychlá volba – nezadané kontakty šedé a bez jména, jméno se ukáže až po zadání
