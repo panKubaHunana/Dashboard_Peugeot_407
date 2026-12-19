@@ -13,6 +13,7 @@
 - Widgety: obsah se zvětšuje s velikostí widgetu na ploše
 - Widgety: nová Rychlá volba kov – stejné kontakty na lesklých kovových tlačítkách
 - Widgety: nová Kniha vozu – tachometr, dnešní jízdy, poslední tankování, příští servis a tlačítka Kniha jízd / Tankování / Servis
+- Widgety: nové OBD widgety s živými hodnotami z adaptéru – otáčky, rychlost, chladivo, akumulátor, sání, zatížení, průtok vzduchu, tlak v railu, turbo, venkovní teplota, plyn, Kontrola vozu, Chybové kódy a Monitory
 - Widgety: odstraněny Stav vozu, Napětí, Navigace (rychlost), GPS, Počasí a Palubní počítač – na plochách je nahradí nové widgety
 
 ## Dash 407 – verze 3.0.3 (test)

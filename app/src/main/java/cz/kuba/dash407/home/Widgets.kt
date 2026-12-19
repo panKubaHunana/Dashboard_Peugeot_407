@@ -10,7 +10,8 @@ enum class Category(val label: String) {
     VEHICLE("Vozidlo"),
     INFO("Info"),
     MEDIA("Média"),
-    PHONE("Telefon")
+    PHONE("Telefon"),
+    DIAG("Diagnostika")
 }
 
 /** Všechny widgety, které jdou dát na plochu, s výchozí a nejmenší velikostí v mřížce 4 × 12. */
@@ -47,7 +48,23 @@ enum class WidgetType(
     CLOCK_WEATHER("Hodiny a počasí", "Velký čas a datum, teplota, stav počasí a předpověď na 5 dní", Category.INFO, 4, 3, 2, 2),
     PHONE_DIAL_METAL("Rychlá volba kov", "Stejné kontakty jako Rychlá volba na lesklých kovových tlačítkách, prázdné místo „Nezadáno“", Category.PHONE, 1, 7, 1, 1),
     CAR_BOOK("Kniha vozu", "Stav tachometru, dnešní jízdy, poslední tankování a příští servis; tlačítka Kniha jízd, Tankování a Servis – navržené přes celou plochu", Category.VEHICLE, 4, 12, 2, 4),
-    COMPUTER("Počítač", "Rychlost, tachometr a palubní počítač auta: Trip 1 / Trip 2, dojezd, průměrná spotřeba a rychlost", Category.VEHICLE, 2, 4, 2, 3);
+    COMPUTER("Počítač", "Rychlost, tachometr a palubní počítač auta: Trip 1 / Trip 2, dojezd, průměrná spotřeba a rychlost", Category.VEHICLE, 2, 4, 2, 3),
+    // Živé hodnoty z OBD adaptéru (převzato z 5.0, 19. 12. 2026).
+    M_RPM("Otáčky", "Otáčky motoru z OBD s průběhem", Category.DIAG, 2, 3, 1, 2),
+    M_SPEED("Rychlost", "Rychlost z GPS, bez GPS z OBD, s průběhem", Category.DIAG, 2, 3, 1, 2),
+    M_COOLANT("Chladivo", "Teplota chladicí kapaliny z OBD", Category.DIAG, 2, 3, 1, 2),
+    M_BATTERY("Akumulátor", "Napětí palubní sítě a stav dobíjení", Category.DIAG, 2, 3, 1, 2),
+    M_INTAKE("Nasávaný vzduch", "Teplota nasávaného vzduchu z OBD", Category.DIAG, 2, 3, 1, 2),
+    M_MAP("Tlak v sání", "Absolutní tlak v sacím potrubí (OBD)", Category.DIAG, 2, 3, 1, 2),
+    M_LOAD("Zatížení motoru", "Vypočtené zatížení motoru z OBD", Category.DIAG, 2, 3, 1, 2),
+    M_MAF("Průtok vzduchu", "Hmotnostní průtok vzduchu (OBD)", Category.DIAG, 2, 3, 1, 2),
+    M_RAIL("Tlak v railu", "Tlak paliva v common railu (OBD)", Category.DIAG, 2, 3, 1, 2),
+    M_BOOST("Plnicí tlak turba", "Přetlak turba nad atmosférickým tlakem (OBD)", Category.DIAG, 2, 3, 1, 2),
+    M_AMBIENT("Venkovní teplota", "Venkovní teplota z OBD", Category.DIAG, 2, 3, 1, 2),
+    M_THROTTLE("Plyn", "Poloha plynu (škrticí klapky) z OBD", Category.DIAG, 2, 3, 1, 2),
+    CAR_CHECK("Kontrola vozu", "Motor, dobíjení, dveře a výstrahy na jednom místě; tlačítkem spustíš úplný test", Category.DIAG, 2, 7, 2, 3),
+    DTC("Chybové kódy", "Načtení a vymazání chybových kódů motoru (OBD) s popisem z databáze", Category.DIAG, 3, 4, 2, 3),
+    MONITORS("Monitory", "Připravenost testů emisí a kontrolka motoru (OBD)", Category.DIAG, 3, 3, 2, 2);
 
     // Velikosti se počítají z aktuální mřížky (24 sloupců, řádků podle tvaru plochy).
     val w: Int get() = Grid.col(baseW)
@@ -97,6 +114,21 @@ fun WidgetContent(type: WidgetType, cell: Cell?, modifier: Modifier = Modifier, 
         WidgetType.CLOCK_WEATHER -> ClockWeatherWidget(modifier)
         WidgetType.COMPUTER -> ComputerWidget(modifier, preview)
         WidgetType.CAR_BOOK -> CarBookWidget(modifier, preview)
+        WidgetType.M_RPM -> ObdTileWidget(ObdTile.RPM, modifier, preview)
+        WidgetType.M_SPEED -> ObdTileWidget(ObdTile.SPEED, modifier, preview)
+        WidgetType.M_COOLANT -> ObdTileWidget(ObdTile.COOLANT, modifier, preview)
+        WidgetType.M_BATTERY -> ObdTileWidget(ObdTile.BATTERY, modifier, preview)
+        WidgetType.M_INTAKE -> ObdTileWidget(ObdTile.INTAKE, modifier, preview)
+        WidgetType.M_MAP -> ObdTileWidget(ObdTile.MAP, modifier, preview)
+        WidgetType.M_LOAD -> ObdTileWidget(ObdTile.LOAD, modifier, preview)
+        WidgetType.M_MAF -> ObdTileWidget(ObdTile.MAF, modifier, preview)
+        WidgetType.M_RAIL -> ObdTileWidget(ObdTile.RAIL, modifier, preview)
+        WidgetType.M_BOOST -> ObdTileWidget(ObdTile.BOOST, modifier, preview)
+        WidgetType.M_AMBIENT -> ObdTileWidget(ObdTile.AMBIENT, modifier, preview)
+        WidgetType.M_THROTTLE -> ObdTileWidget(ObdTile.THROTTLE, modifier, preview)
+        WidgetType.CAR_CHECK -> CarCheckWidget(modifier, preview)
+        WidgetType.DTC -> DtcWidget(modifier, preview)
+        WidgetType.MONITORS -> MonitorsWidget(modifier, preview)
         WidgetType.PHONE_DIAL_METAL -> QuickDialWidget(modifier, preview, metal = true)
     }
 }
