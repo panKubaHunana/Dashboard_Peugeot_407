@@ -4,7 +4,7 @@
 - Widgety: nové Hodiny a počasí – velký čas, teplota, stav počasí a předpověď na 5 dní
 - Widgety: nový Počítač – rychlost, tachometr a palubní počítač auta s přepínačem Trip 1 / Trip 2
 - Widgety: obsah se zvětšuje s velikostí widgetu na ploše
-- Rychlá volba: nový vzhled s kovovými tlačítky, prázdné místo ukazuje „Nezadáno“
+- Widgety: nová Rychlá volba kov – stejné kontakty na lesklých kovových tlačítkách
 - Widgety: odstraněny Stav vozu, Napětí, Navigace (rychlost), GPS, Počasí a Palubní počítač – na plochách je nahradí nové widgety
 
 ## Dash 407 – verze 3.0.3 (test)

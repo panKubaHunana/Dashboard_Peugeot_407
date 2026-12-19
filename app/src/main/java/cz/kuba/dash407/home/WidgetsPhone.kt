@@ -77,7 +77,7 @@ import kotlinx.coroutines.withContext
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun QuickDialWidget(modifier: Modifier, preview: Boolean) {
+fun QuickDialWidget(modifier: Modifier, preview: Boolean, metal: Boolean = false) {
     val context = LocalContext.current
     val look = LocalLook.current
     val slots by QuickDial.slots.collectAsState()
@@ -98,8 +98,8 @@ fun QuickDialWidget(modifier: Modifier, preview: Boolean) {
         }
     }
 
-    // 3.0.4: kovová tlačítka podle Kubovy předlohy (zadaný kontakt = zelené sklo, nezadaný = broušený kov).
-    WidgetCard(null, modifier, padding = 6.dp, brush = MetalBrush, decor = MetalStreaks) {
+    // 3.0.4: varianta „Rychlá volba kov“ – kovová tlačítka podle Kubovy předlohy (zadaný kontakt = zelené sklo, nezadaný = broušený kov).
+    WidgetCard(null, modifier, padding = 6.dp, brush = if (metal) MetalBrush else null, decor = if (metal) MetalStreaks else null) {
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             // Tvar widgetu určí rozložení: vysoký a úzký = sloupec, široký a nízký = řada, jinak 3 × 2.
             val gap = 6.dp
@@ -108,7 +108,7 @@ fun QuickDialWidget(modifier: Modifier, preview: Boolean) {
             val vertical = maxHeight > maxWidth * 1.8f
             val horizontal = !vertical && maxWidth > maxHeight * 1.8f
             val icon = when {
-                vertical -> minOf(maxWidth * 0.72f, (maxHeight - gap * 5) / 6 - label - 4.dp, 84.dp)
+                vertical -> minOf(maxWidth * (if (metal) 0.86f else 0.72f), (maxHeight - gap * 5) / 6 - label - 4.dp, 84.dp)
                 horizontal -> minOf((maxWidth - gap * 5) / 6 * 0.85f, maxHeight - label - 4.dp, 84.dp)
                 else -> minOf((maxWidth - gap * 2) / 3 * 0.8f, (maxHeight - gap) / 2 - label - 4.dp, 84.dp)
             }.coerceAtLeast(24.dp)
@@ -122,7 +122,7 @@ fun QuickDialWidget(modifier: Modifier, preview: Boolean) {
             fun Name(text: String, color: Color) {
                 Box(Modifier.height(label).width(nameWidth), contentAlignment = Alignment.BottomCenter) {
                     Text(
-                        text, color = color, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold,
+                        text, color = color, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = if (metal) FontWeight.Bold else FontWeight.Normal,
                         textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -132,30 +132,67 @@ fun QuickDialWidget(modifier: Modifier, preview: Boolean) {
             fun Item(i: Int) {
                 // Celé jméno těsně nad kolečkem.
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (i < QuickDial.SLOTS) {
-                        val c = slots.getOrNull(i)
-                        Name(c?.name ?: "Nezadáno", if (c != null) MetalText else DialEmpty)
-                        MetalDialButton(
-                            icon, green = c != null, glyph = Icons.Filled.Call, glyphTint = if (c != null) Color.White else DialGreen,
-                            description = c?.name ?: "Přidat kontakt",
-                            modifier = Modifier.combinedClickable(
-                                enabled = !preview,
-                                onClick = { if (c != null) dial(c.number) else editing = i },
-                                onLongClick = { editing = i }
+                    if (metal) {
+                        if (i < QuickDial.SLOTS) {
+                            val c = slots.getOrNull(i)
+                            Name(c?.name ?: "Nezadáno", if (c != null) MetalText else DialEmpty)
+                            MetalDialButton(
+                                icon, green = c != null, glyph = Icons.Filled.Call, glyphTint = if (c != null) Color.White else MetalPhoneGreen,
+                                description = c?.name ?: "Přidat kontakt",
+                                modifier = Modifier.combinedClickable(
+                                    enabled = !preview,
+                                    onClick = { if (c != null) dial(c.number) else editing = i },
+                                    onLongClick = { editing = i }
+                                )
                             )
-                        )
+                        } else {
+                            Name("Kontakty", MetalText)
+                            MetalDialButton(
+                                icon, green = false, glyph = Icons.Filled.Contacts, glyphTint = Color(0xFF1E6FD9),
+                                description = "Seznam kontaktů",
+                                modifier = Modifier.combinedClickable(
+                                    enabled = !preview,
+                                    // Kontakty: aplikace pro telefon v rádiu; když žádná nejde otevřít, nabídne se výběr.
+                                    onClick = { if (!QuickDial.openContacts(context)) choosingApp = true },
+                                    onLongClick = { choosingApp = true }
+                                )
+                            )
+                        }
                     } else {
-                        Name("Kontakty", MetalText)
-                        MetalDialButton(
-                            icon, green = false, glyph = Icons.Filled.Contacts, glyphTint = Color(0xFF1E6FD9),
-                            description = "Seznam kontaktů",
-                            modifier = Modifier.combinedClickable(
-                                enabled = !preview,
-                                // Kontakty: aplikace pro telefon v rádiu; když žádná nejde otevřít, nabídne se výběr.
-                                onClick = { if (!QuickDial.openContacts(context)) choosingApp = true },
-                                onLongClick = { choosingApp = true }
-                            )
-                        )
+                        if (i < QuickDial.SLOTS) {
+                            val c = slots.getOrNull(i)
+                            Name(c?.name ?: "Přidat", if (c != null) Palette.Text else Palette.Muted)
+                            Box(
+                                Modifier.size(icon).clip(CircleShape)
+                                    .background(if (c != null) DialGreen else Palette.Text.copy(alpha = 0.08f))
+                                    .combinedClickable(
+                                        enabled = !preview,
+                                        onClick = { if (c != null) dial(c.number) else editing = i },
+                                        onLongClick = { editing = i }
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (c != null) {
+                                    Text(initials(c.name), color = Color.White, fontSize = (icon.value * 0.38f).sp, fontWeight = FontWeight.Bold)
+                                } else {
+                                    Icon(Icons.Filled.Add, "Přidat kontakt", tint = Palette.Muted, modifier = Modifier.size(icon * 0.45f))
+                                }
+                            }
+                        } else {
+                            Name("Kontakty", Palette.Text)
+                            Box(
+                                Modifier.size(icon).clip(CircleShape).background(Color(0xFFF1F3F6))
+                                    .combinedClickable(
+                                        enabled = !preview,
+                                        // Kontakty: aplikace pro telefon v rádiu; když žádná nejde otevřít, nabídne se výběr.
+                                        onClick = { if (!QuickDial.openContacts(context)) choosingApp = true },
+                                        onLongClick = { choosingApp = true }
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Filled.Contacts, "Seznam kontaktů", tint = Color(0xFF1E88E5), modifier = Modifier.size(icon * 0.5f))
+                            }
+                        }
                     }
                 }
             }
@@ -181,8 +218,10 @@ fun QuickDialWidget(modifier: Modifier, preview: Boolean) {
     if (choosingApp) cz.kuba.dash407.ui.PhoneAppDialog { choosingApp = false }
 }
 
+/** Výrazná zelená kolečka kontaktů. */
+private val DialGreen = Color(0xFF10E01A)
 /** Zelené sluchátko na kovovém tlačítku prázdného místa. */
-private val DialGreen = Color(0xFF14C21F)
+private val MetalPhoneGreen = Color(0xFF14C21F)
 private val MetalText = Color(0xFFF2F5F9)
 private val DialEmpty = Color(0xFF8E959E)
 
