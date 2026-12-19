@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -53,6 +54,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cz.kuba.dash407.car.CarRepo
@@ -261,7 +263,7 @@ private enum class ChkLv { OK, WARN, BAD, NONE }
 private fun ChkLv.color(): Color = when (this) { ChkLv.OK -> POk; ChkLv.WARN -> PAmber; ChkLv.BAD -> PBad; ChkLv.NONE -> POff }
 
 @Composable
-private fun PrimaryButton(text: String, enabled: Boolean, modifier: Modifier, dark: Boolean = false, onClick: () -> Unit) {
+private fun PrimaryButton(text: String, enabled: Boolean, modifier: Modifier, dark: Boolean = false, fontSize: Float = 17f, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Box(
         modifier.shadow(8.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape)
@@ -269,18 +271,32 @@ private fun PrimaryButton(text: String, enabled: Boolean, modifier: Modifier, da
             .then(if (dark) Modifier.border(1.5.dp, Color(0xFF2F5DA8), shape) else Modifier)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
-    ) { Text(text, color = if (dark) Color(0xFFCFE0FF) else Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium) }
+    ) { Text(text, color = if (dark) Color(0xFFCFE0FF) else Color.White, fontSize = fontSize.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
 }
 
 private fun diag(context: Context) {
     if (!Obd.requestDiag("read")) toast(context, "OBD adaptér není připojený")
 }
 
+/** Malé kulaté tlačítko v záhlaví (obnovit, hledat). */
 @Composable
-fun CarCheckWidget(modifier: Modifier, preview: Boolean) { ObdZoom { CarCheckWidgetBody(modifier, preview) } }
+private fun RoundIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, size: Dp, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(size).clip(CircleShape).background(Color(0xFF0E1828)).border(1.5.dp, Color(0xFF2F5DA8), CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Icon(icon, desc, tint = Color(0xFFCFE0FF), modifier = Modifier.size(size * 0.58f)) }
+}
 
+private fun cl(v: Float, a: Float, b: Float) = v.coerceIn(a, b)
+
+/*
+ * 3.0.4 (Kuba 19. 12.): Kontrola vozu a Chybové kódy se rozvrhnou podle skutečné velikosti widgetu.
+ * Písmo a řádky se počítají z výšky; při malé výšce je řádek jednořádkový („Motor · Chladivo 88 °C“)
+ * a tlačítko „Zkontrolovat znovu“ je malé kulaté v záhlaví. Stejně v sandboxu (navrh-widgety/js/obd.js).
+ */
 @Composable
-private fun CarCheckWidgetBody(modifier: Modifier, preview: Boolean) {
+fun CarCheckWidget(modifier: Modifier, preview: Boolean) {
     val context = LocalContext.current
     val o by Obd.live.collectAsState()
     val car by CarRepo.state.collectAsState()
@@ -292,13 +308,13 @@ private fun CarCheckWidgetBody(modifier: Modifier, preview: Boolean) {
     val rows = listOf(
         when {
             !o.connected -> Triple("Motor", "OBD odpojeno", ChkLv.NONE)
-            codes.isNotEmpty() -> Triple("Motor", "Chladivo $cool · kódy závad: ${codes.joinToString()}", ChkLv.WARN)
+            codes.isNotEmpty() -> Triple("Motor", "Chladivo $cool · kódy: ${codes.joinToString()}", ChkLv.WARN)
             (o.coolantC ?: 0) >= 108 -> Triple("Motor", "Přehřátí: $cool", ChkLv.BAD)
             else -> Triple("Motor", "Chladivo $cool · ${if (dtc.codes == null) "kódy nenačteny" else "bez závad"}", ChkLv.OK)
         },
         when {
             v == null -> Triple("Dobíjení", "bez dat", ChkLv.NONE)
-            v < 12.2 -> Triple("Dobíjení", "Napětí ${decimal(v)} V${o.rpm?.let { " při $it ot/min" } ?: ""} (běžně 13,5–14,6 V)", ChkLv.WARN)
+            v < 12.2 -> Triple("Dobíjení", "${decimal(v)} V – slabé (běžně 13,5–14,6 V)", ChkLv.WARN)
             else -> Triple("Dobíjení", "Napětí ${decimal(v)} V", ChkLv.OK)
         },
         run {
@@ -316,76 +332,93 @@ private fun CarCheckWidgetBody(modifier: Modifier, preview: Boolean) {
         }
     )
     val bad = rows.count { it.third == ChkLv.WARN || it.third == ChkLv.BAD }
-    Column(modifier.obdCard().padding(horizontal = 20.dp, vertical = 18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PCaption("Kontrola vozu", Modifier.weight(1f))
-            Text(if (bad > 0) "Upozornění: $bad" else "Vše v pořádku", color = PSub, fontSize = 14.sp)
-        }
-        Spacer(Modifier.height(8.dp))
-        for ((title, text, lv) in rows) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.07f)))
-            Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(12.dp).shadow(6.dp, CircleShape, ambientColor = lv.color(), spotColor = lv.color()).clip(CircleShape).background(lv.color()))
-                Spacer(Modifier.width(14.dp))
-                Column {
-                    Text(title, color = PText, fontSize = 20.sp, maxLines = 1)
-                    Text(text, color = if (lv == ChkLv.OK || lv == ChkLv.NONE) PSub else lv.color(), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val busy = dtc.busy != null
+    BoxWithConstraints(modifier.obdCard()) {
+        val W = maxWidth.value; val H = maxHeight.value
+        val pad = cl(minOf(W, H) * 0.06f, 8f, 20f); val capFs = cl(H * 0.05f, 11f, 13f); val headH = cl(H * 0.11f, 26f, 42f)
+        val bigBtn = H >= 300f; val btnH = if (bigBtn) cl(H * 0.12f, 40f, 54f) else 0f
+        val rh = (H - 2 * pad - headH - (if (bigBtn) btnH + 8f else 0f)) / 4f
+        val two = rh >= 46f
+        val tFs = if (two) cl(rh * 0.36f, 14f, 20f) else cl(rh * 0.5f, 11f, 17f)
+        val dFs = if (two) cl(rh * 0.28f, 12f, 15f) else tFs * 0.9f
+        val dot = cl(rh * 0.22f, 7f, 12f)
+        Column(Modifier.fillMaxSize().padding(pad.dp)) {
+            Row(Modifier.fillMaxWidth().height(headH.dp), verticalAlignment = Alignment.CenterVertically) {
+                PCaption("Kontrola vozu", Modifier.weight(1f), capFs)
+                Text(if (busy) "Kontroluji…" else if (bad > 0) "Upozornění: $bad" else "Vše v pořádku", color = if (bad > 0) PAmber else POk, fontSize = (capFs + 1).sp, maxLines = 1)
+                if (!bigBtn) {
+                    Spacer(Modifier.width(8.dp))
+                    RoundIconButton(Icons.Filled.Refresh, "Zkontrolovat znovu", (headH * 0.95f).dp, !preview && !busy) { diag(context) }
                 }
             }
+            for ((title, text, lv) in rows) {
+                val dc = if (lv == ChkLv.OK || lv == ChkLv.NONE) PSub else lv.color()
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+                Row(Modifier.fillMaxWidth().height((rh - 1f).coerceAtLeast(1f).dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(dot.dp).shadow(4.dp, CircleShape, ambientColor = lv.color(), spotColor = lv.color()).clip(CircleShape).background(lv.color()))
+                    Spacer(Modifier.width(cl(rh * 0.25f, 8f, 14f).dp))
+                    if (two) Column(Modifier.weight(1f)) {
+                        Text(title, color = PText, fontSize = tFs.sp, lineHeight = (tFs * 1.2f).sp, maxLines = 1)
+                        Text(text, color = dc, fontSize = dFs.sp, lineHeight = (dFs * 1.25f).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    } else Row(Modifier.weight(1f)) {
+                        Text(title, color = PText, fontSize = tFs.sp, maxLines = 1)
+                        Text(" · $text", color = dc, fontSize = dFs.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            if (bigBtn) PrimaryButton(if (busy) "Kontroluji…" else "Zkontrolovat znovu", !preview && !busy,
+                Modifier.padding(top = 8.dp).fillMaxWidth().height(btnH.dp), fontSize = cl(btnH * 0.34f, 14f, 17f)) { diag(context) }
         }
-        PrimaryButton(if (dtc.busy != null) "Kontroluji…" else "Zkontrolovat znovu", !preview && dtc.busy == null, Modifier.fillMaxWidth().height(54.dp).padding(top = 0.dp)) { diag(context) }
     }
 }
 
 private fun kodu(n: Int) = when (n) { 1 -> "kód"; in 2..4 -> "kódy"; else -> "kódů" }
 
 @Composable
-fun DtcWidget(modifier: Modifier, preview: Boolean) { ObdZoom { DtcWidgetBody(modifier, preview) } }
-
-@Composable
-private fun DtcWidgetBody(modifier: Modifier, preview: Boolean) {
+fun DtcWidget(modifier: Modifier, preview: Boolean) {
     val context = LocalContext.current
     val o by Obd.live.collectAsState()
     val dtc by Dtc.state.collectAsState()
     var search by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     val codes = dtc.codes
+    val n = codes?.size
+    val busy = dtc.busy != null
     BoxWithConstraints(modifier.obdCard()) {
-        val tall = maxHeight > 260.dp
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                PCaption("Chybové kódy", Modifier.weight(1f))
-                if (dtc.at > 0) Text("načteno ${timeOf(dtc.at)}", color = PSub, fontSize = 14.sp)
-                Spacer(Modifier.width(10.dp))
-                Box(
-                    Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF0E1828)).border(1.5.dp, Color(0xFF2F5DA8), CircleShape)
-                        .clickable(enabled = !preview) { search = true },
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Filled.Search, "Databáze kódů", tint = Color(0xFFCFE0FF), modifier = Modifier.size(24.dp)) }
+        val W = maxWidth.value; val H = maxHeight.value
+        val pad = cl(minOf(W, H) * 0.06f, 8f, 20f); val capFs = cl(H * 0.05f, 11f, 13f); val headH = cl(H * 0.13f, 28f, 42f)
+        val btnH = cl(H * 0.15f, 30f, 48f); val numFs = cl(H * 0.14f, 22f, 40f); val lineFs = cl(H * 0.055f, 12f, 16f)
+        val listH = H - 2 * pad - headH - numFs * 1.3f - btnH - 8f
+        val lines = maxOf(0, (listH / (lineFs * 1.45f)).toInt())
+        val msg = dtc.message ?: when { codes == null -> if (o.connected) "Klepni na Načíst" else "Připoj OBD adaptér"; n == 0 -> "Bez závad"; else -> null }
+        Column(Modifier.fillMaxSize().padding(pad.dp)) {
+            Row(Modifier.fillMaxWidth().height(headH.dp), verticalAlignment = Alignment.CenterVertically) {
+                PCaption("Chybové kódy", Modifier.weight(1f), capFs)
+                if (dtc.at > 0 && W >= 300f) { Text(timeOf(dtc.at), color = PSub, fontSize = (capFs + 1).sp, maxLines = 1); Spacer(Modifier.width(8.dp)) }
+                RoundIconButton(Icons.Filled.Search, "Databáze kódů", (headH * 0.95f).dp, !preview) { search = true }
             }
             Row(verticalAlignment = Alignment.Bottom) {
-                val n = codes?.size
-                Text(n?.toString() ?: "–", color = when { n == null -> PSub; n == 0 -> POk; else -> PAmber }, fontSize = 40.sp, fontWeight = FontWeight.Light)
+                Text(n?.toString() ?: "–", color = when { n == null -> PSub; n == 0 -> POk; else -> PAmber }, fontSize = numFs.sp, lineHeight = (numFs * 1.1f).sp, fontWeight = FontWeight.Light, maxLines = 1)
                 Spacer(Modifier.width(10.dp))
                 Text(
                     when { dtc.busy == "read" -> "načítám…"; dtc.busy == "clear" -> "mažu…"; n == null -> "nenačteno"; else -> kodu(n) },
-                    color = PSub, fontSize = 18.sp, modifier = Modifier.padding(bottom = 6.dp)
+                    color = PSub, fontSize = (numFs * 0.45f).sp, maxLines = 1, modifier = Modifier.padding(bottom = (numFs * 0.12f).dp)
                 )
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                when {
-                    dtc.message != null -> Text(dtc.message ?: "", color = PSub, fontSize = 15.sp, maxLines = 2)
-                    codes == null -> Text(if (o.connected) "Klepni na Načíst" else "Připoj OBD adaptér", color = PSub, fontSize = 15.sp)
-                    else -> for (c in codes.take(if (tall) 3 else 2)) Row {
-                        Text(c, color = PAmber, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center) {
+                if (lines >= 1) {
+                    if (msg != null) Text(msg, color = PSub, fontSize = lineFs.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    else for (c in codes.orEmpty().take(lines)) Row {
+                        Text(c, color = PAmber, fontSize = lineFs.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Spacer(Modifier.width(8.dp))
-                        Text(Dtc.text(c), color = PText, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(Dtc.text(c), color = PText, fontSize = lineFs.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PrimaryButton("Načíst", !preview && dtc.busy == null, Modifier.weight(1f).height(48.dp)) { diag(context) }
-                PrimaryButton("Vymazat", !preview && dtc.busy == null, Modifier.weight(1f).height(48.dp), dark = true) {
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(cl(W * 0.03f, 8f, 12f).dp)) {
+                val bf = cl(btnH * 0.36f, 13f, 17f)
+                PrimaryButton("Načíst", !preview && !busy, Modifier.weight(1f).height(btnH.dp), fontSize = bf) { diag(context) }
+                PrimaryButton("Vymazat", !preview && !busy, Modifier.weight(1f).height(btnH.dp), dark = true, fontSize = bf) {
                     if (!o.connected) toast(context, "OBD adaptér není připojený") else confirm = true
                 }
             }
