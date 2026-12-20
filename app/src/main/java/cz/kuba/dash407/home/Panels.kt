@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -158,7 +159,7 @@ fun PanelHost() {
                 .then(
                     if (p == Panel.DESTINATION) Modifier else Modifier.pointerInput(p) {
                         var total = androidx.compose.ui.geometry.Offset.Zero
-                        androidx.compose.foundation.gestures.detectDragGestures(
+                        detectDragGestures(
                             onDragStart = { total = androidx.compose.ui.geometry.Offset.Zero },
                             onDragEnd = {
                                 val ax = kotlin.math.abs(total.x); val ay = kotlin.math.abs(total.y)
