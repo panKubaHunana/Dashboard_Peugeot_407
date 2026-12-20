@@ -135,6 +135,24 @@ val BackgroundNames = listOf("Noc", "Polární záře", "Grafit", "Černá", "P�
  * 3.0.4: pozadí Broušený kov = obrázek res/drawable-nodpi/kov_pozadi.jpg (768 × 1024, stejný jako v Sandboxu),
  * roztažený přes celý displej. Načte se jednou a sdílí ho plocha, panely i lišty Dash 407.
  */
+/**
+ * 6.0.3: skutečná velikost displeje (768 × 1024 v rádiu) i se systémovými lištami.
+ * displayMetrics služby i aktivity v rádiu vrací menší výšku (bez lišty rádia s klimatizací),
+ * proto kov končil nad spodní lištou a pod ní bylo šedé pozadí.
+ */
+fun realScreenSize(ctx: android.content.Context): Pair<Float, Float> {
+    val dm = ctx.resources.displayMetrics
+    return try {
+        val wm = ctx.getSystemService(android.content.Context.WINDOW_SERVICE) as android.view.WindowManager
+        val real = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(real)
+        if (real.widthPixels > 0 && real.heightPixels > 0) real.widthPixels.toFloat() to real.heightPixels.toFloat()
+        else dm.widthPixels.toFloat() to dm.heightPixels.toFloat()
+    } catch (e: Throwable) {
+        dm.widthPixels.toFloat() to dm.heightPixels.toFloat()
+    }
+}
+
 object MetalBackground {
     @Volatile private var bmp: android.graphics.Bitmap? = null
     @Volatile private var failed = false
@@ -210,7 +228,7 @@ fun backgroundColors(index: Int, accent: Long, light: Boolean): Pair<IntArray, B
  */
 fun Modifier.screenBackground(index: Int, accent: Color): Modifier = composed {
     val view = androidx.compose.ui.platform.LocalView.current
-    val dm = view.resources.displayMetrics
+    val screen = remember(view) { realScreenSize(view.context) }
     var top by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val light = Palette.lightState.value
     this
@@ -222,7 +240,7 @@ fun Modifier.screenBackground(index: Int, accent: Color): Modifier = composed {
         }
         .clipToBounds()
         .drawBehind {
-            val sw = dm.widthPixels.toFloat(); val sh = dm.heightPixels.toFloat()
+            val (sw, sh) = screen
             val metal = if (index == 7) MetalBackground.bitmap(view.resources) else null
             if (metal != null) {
                 val img = metal.asImageBitmap()

@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
+import cz.kuba.dash407.ui.screenBackground
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -51,6 +52,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Co ukázat po klepnutí na horní liště Dash 407: "home" nebo "apps". */
         const val EXTRA_GO = "cz.kuba.dash407.GO"
+        /** Jak dlouho podržet prst na ploše pro vstup do úprav (jako Sandbox). */
+        const val EDIT_HOLD_MS = 2000L
     }
 
     private val scope = CoroutineScope(Dispatchers.Main)
@@ -59,7 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
-        cz.kuba.dash407.nav.Mapy.freeformOffOnce(this)
+        cz.kuba.dash407.nav.Mapy.freeformOff(this)
         cz.kuba.dash407.bar.TopBar.init(this)
         AppearanceStore.init()
         LayoutStore.init()
@@ -83,6 +86,51 @@ class MainActivity : ComponentActivity() {
                 AppRoot()
             }
         }
+    }
+
+    // 6.0.3: podržení prstu 2 s na ploše (i na widgetu) otevře úpravy plochy. Hlídá se tady, dřív než
+    // dotyk dostanou widgety – v 6.0.2 to v rádiu nefungovalo (gesto v Compose se rušilo, tolerance 8 px).
+    private val holdHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var holdX = 0f
+    private var holdY = 0f
+    private var holdFired = false
+    private var holdCancelSent = false
+    private val holdRunnable = Runnable {
+        if (UiBus.canHoldEdit()) {
+            UiBus.selected = null
+            UiBus.editing = true
+            holdFired = true
+            window?.decorView?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        }
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        val slop = 30f * resources.displayMetrics.density
+        when (ev.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                holdFired = false; holdCancelSent = false
+                holdX = ev.rawX; holdY = ev.rawY
+                holdHandler.removeCallbacks(holdRunnable)
+                if (UiBus.canHoldEdit()) holdHandler.postDelayed(holdRunnable, EDIT_HOLD_MS)
+            }
+            android.view.MotionEvent.ACTION_MOVE ->
+                if (Math.hypot((ev.rawX - holdX).toDouble(), (ev.rawY - holdY).toDouble()) > slop) holdHandler.removeCallbacks(holdRunnable)
+            android.view.MotionEvent.ACTION_POINTER_DOWN, android.view.MotionEvent.ACTION_UP,
+            android.view.MotionEvent.ACTION_CANCEL -> holdHandler.removeCallbacks(holdRunnable)
+        }
+        if (holdFired) {
+            // Zbytek gesta spolknout, aby se po puštění nespustilo klepnutí na widget.
+            if (!holdCancelSent) {
+                holdCancelSent = true
+                val c = android.view.MotionEvent.obtain(ev)
+                c.action = android.view.MotionEvent.ACTION_CANCEL
+                super.dispatchTouchEvent(c)
+                c.recycle()
+            }
+            if (ev.actionMasked == android.view.MotionEvent.ACTION_UP || ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL) holdFired = false
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     /** Tlačítko Domů, když už je aplikace vpředu: zavřít panely a zpět na střední plochu. */
@@ -141,6 +189,7 @@ class MainActivity : ComponentActivity() {
 private fun AppRoot() {
     val look by AppearanceStore.state.collectAsState()
     var intro by remember { mutableStateOf(look.intro && !IntroState.playedThisProcess) }
+    androidx.compose.runtime.SideEffect { UiBus.introShowing = intro || IntroState.preview }
     // Jako spouštěč nemá aplikace kam „zpět“: zavře panel nebo úpravy.
     BackHandler(enabled = true) {
         when {
@@ -195,8 +244,12 @@ private fun AppRoot() {
     var coverTop by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var coverBottom by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val dens = androidx.compose.ui.platform.LocalDensity.current
+    val lookNow = cz.kuba.dash407.ui.LocalLook.current
     Box(
-        Modifier.fillMaxSize().onGloballyPositioned { c ->
+        // 6.0.3: i pruh odsazený pod lištami Dash 407 má pozadí aplikace (dřív tam bylo šedé pozadí okna).
+        Modifier.fillMaxSize().then(
+            if (topBar || bottomBar) Modifier.screenBackground(lookNow.background, lookNow.accent) else Modifier
+        ).onGloballyPositioned { c ->
             val loc = IntArray(2); view.getLocationOnScreen(loc)
             val y = loc[1] + c.positionInRoot().y.toInt()
             @Suppress("DEPRECATION")

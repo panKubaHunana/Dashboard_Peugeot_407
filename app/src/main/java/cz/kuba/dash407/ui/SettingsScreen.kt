@@ -76,7 +76,6 @@ fun SettingsScreen() {
     val mapyKey by Prefs.mapyKey.collectAsState()
     val home by Prefs.homeAddress.collectAsState()
     val work by Prefs.workAddress.collectAsState()
-    val split by Prefs.splitScreen.collectAsState()
     val drive by Prefs.driveService.collectAsState()
     val navTarget by Prefs.navTarget.collectAsState()
     val googleKey by Prefs.googleKey.collectAsState()
@@ -150,7 +149,15 @@ fun SettingsScreen() {
             }
             keyResult?.let { Text(it, color = Palette.Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp)) }
             Spacer(Modifier.height(8.dp))
-            SwitchLine("Otevírat Mapy.com v rozdělené obrazovce (zkušebně – jen pokud to jednotka umí)", split) { Prefs.setSplitScreen(it) }
+            // 6.0.3: rozdělená obrazovka a plovoucí okna zrušeny – Mapy.com se otevírají vždy přes celou obrazovku.
+            val freeform = remember { Mapy.freeformStatus(context) }
+            Text(freeform + ". Mapy.com se otevírají vždy přes celou obrazovku. Když Mapy.com při navigaci ukazují malé okno " +
+                "přes Dash 407 (Obraz v obraze), vypni ho v informacích o aplikaci Mapy.com › Rozšířená nastavení › Obraz v obraze.",
+                color = Palette.Muted, fontSize = 15.sp)
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(onClick = { Mapy.openAppInfo(context) }, shape = RoundedCornerShape(16.dp)) {
+                Text("Mapy.com – informace o aplikaci", fontSize = 16.sp)
+            }
             if (!Mapy.isInstalled(context)) {
                 Text("Aplikace Mapy.com v rádiu není. Nainstaluj ji z Obchodu Play.", color = Palette.Amber, fontSize = 15.sp)
             }
@@ -464,6 +471,12 @@ private fun BarsCard() {
             color = Palette.Muted, fontSize = 13.sp
         )
         if (err.isNotBlank()) Text("Poslední chyba: $err", color = Palette.Amber, fontSize = 13.sp)
+        // 6.0.3: co udělalo poslední klepnutí na hlasitost ve spodní liště (diagnostika pro rádio).
+        val vol by cz.kuba.dash407.bar.TopBarService.lastVolume.collectAsState()
+        Text(
+            "Hlasitost ze spodní lišty: " + vol.ifBlank { "zatím nezkoušeno" },
+            color = if (vol.contains("BEZ ZMĚNY")) Palette.Amber else Palette.Muted, fontSize = 13.sp
+        )
         if (!perm) {
             Text(
                 "Lišty Dash 407 i skrytí lišt potřebují jednorázové povolení z počítače přes ADB: " +

@@ -128,13 +128,37 @@ class TopBarService : AccessibilityService() {
         } catch (e: Exception) { }
     }
 
-    /** 3.0.4: hlasitost z tlačítek spodní lišty (hudba, se systémovým ukazatelem hlasitosti). */
+    /**
+     * 3.0.4: hlasitost z tlačítek spodní lišty. 6.0.3: v 6.0.2 v rádiu nefungovala – zkouší se postupně
+     * hudba (STREAM_MUSIC), pak „aktivní“ hlasitost systému a výsledek se zapíše do Nastavení › Lišty,
+     * abychom poznali, jestli rádio hlasitost řídí přes Android, nebo jen přes MCU.
+     */
     fun volume(up: Boolean) {
+        val dir = if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
+        val audio = try { getSystemService(Context.AUDIO_SERVICE) as AudioManager } catch (e: Exception) { null } ?: return
+        fun music() = try { audio.getStreamVolume(AudioManager.STREAM_MUSIC) } catch (e: Exception) { -1 }
+        val max = try { audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC) } catch (e: Exception) { -1 }
+        val before = music()
+        val fixed = try { audio.isVolumeFixed } catch (e: Exception) { false }
+        var how = ""
         try {
-            val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,
-                if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
-        } catch (e: Exception) { }
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, AudioManager.FLAG_SHOW_UI)
+            how = "hudba"
+        } catch (e: Exception) { how = "hudba: ${e.javaClass.simpleName}" }
+        var after = music()
+        val atEdge = (up && before >= max) || (!up && before <= 0)
+        if (after == before && !atEdge) {
+            try {
+                audio.adjustSuggestedStreamVolume(dir, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI)
+                how += " + systém"
+            } catch (e: Exception) { how += " + systém: ${e.javaClass.simpleName}" }
+            after = music()
+        }
+        val ok = after != before || atEdge
+        val msg = (if (up) "+" else "−") + " · $how · hudba $before → $after / $max" +
+            (if (fixed) " · pevná hlasitost" else "") + (if (ok) "" else " · BEZ ZMĚNY")
+        lastVolume.value = java.text.SimpleDateFormat("H:mm:ss", java.util.Locale("cs")).format(java.util.Date()) + " " + msg
+        if (!ok) Toast.makeText(this, "Hlasitost se nezměnila (podrobnosti v Nastavení › Lišty)", Toast.LENGTH_SHORT).show()
     }
 
     /** 3.0.4: spustí aplikaci podle balíčku; když chybí, otevře [web] (nebo ohlásí, že není nainstalovaná). */
@@ -188,6 +212,8 @@ class TopBarService : AccessibilityService() {
         /** Výška spodní lišty (překrývá lištu rádia s klimatizací, 170 px). */
         const val BOTTOM_HEIGHT = 170
         val running = MutableStateFlow(false)
+        /** 6.0.3: poslední pokus o změnu hlasitosti ze spodní lišty (pro Nastavení › Lišty). */
+        val lastVolume = MutableStateFlow("")
     }
 }
 

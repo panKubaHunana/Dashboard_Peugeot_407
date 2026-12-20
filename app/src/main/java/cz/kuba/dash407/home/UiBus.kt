@@ -16,8 +16,29 @@ object UiBus {
     /** 3.0.4: Rychlá volba v pozadí, která je právě na 3 s ukázaná navrchu (id buňky). */
     var raisedBack by mutableStateOf<String?>(null)
     var showGrid by mutableStateOf(true)
+    /** 6.0.3: běží úvodní animace (podržení pro úpravy se pak nehlídá). */
+    var introShowing = false
     /** 0 = widgety, 1 = aplikace do doku. */
     var pickerTab by mutableStateOf(0)
+
+    /** 6.0.3: smí podržení prstu 2 s otevřít úpravy plochy? Jen na ploše s widgety, bez panelu. */
+    fun canHoldEdit(): Boolean = !editing && panel == null && slot != Slot.MENU && !introShowing
+
+    /**
+     * 6.0.3: tah dolů v panelu (Nastavení, Kniha jízd…) zavře panel. Když byl otevřený z Menu, vrátí se
+     * rovnou o plochu výš – stejně jako tah dolů v Menu (Kuba: z Nastavení tahem dolů zpět na Knihu jízd).
+     */
+    fun closeDown() {
+        panel = null
+        if (slot != Slot.MENU) return
+        val pages = LayoutStore.pages.value
+        var y = slot.dy
+        while (true) {
+            y -= 1
+            val target = Slot.at(0, y) ?: return
+            if (pages.firstOrNull { it.slot == target }?.enabled == true) { selected = null; slot = target; return }
+        }
+    }
 
     fun open(p: Panel) {
         panel = p

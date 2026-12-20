@@ -382,9 +382,6 @@ object ExternalNav {
         }
         val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri).setPackage(pkg)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (Prefs.splitScreen.value) {
-            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or android.content.Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
-        }
         try {
             Mapy.startFull(context, intent)
         } catch (e: Exception) {

@@ -27,8 +27,9 @@ object BarBackground {
         val a = AppearanceStore.state.value
         val night = (v.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val light = cz.kuba.dash407.ui.isLightTheme(a, night)
-        val dm = v.resources.displayMetrics
-        val sw = dm.widthPixels.toFloat(); val sh = dm.heightPixels.toFloat()
+        // 6.0.3: skutečná velikost displeje – displayMetrics služby je bez lišty rádia (o 170 px nižší),
+        // kov pak končil nad spodní lištou a lišta byla průhledná (šedé pozadí okna pod ní).
+        val (sw, sh) = cz.kuba.dash407.ui.realScreenSize(v.context)
         val loc = IntArray(2); v.getLocationOnScreen(loc)
         p.style = Paint.Style.FILL
         c.save()
@@ -117,6 +118,8 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
         when (i) {
             0 -> svc.volume(true)
             1 -> svc.volume(false)
+            // 6.0.3: klimatizace zatím nejde ovládat – aspoň říct proč, místo tichého klepnutí.
+            in 2..7 -> android.widget.Toast.makeText(svc, "Klimatizaci zatím Dash 407 neovládá – zjišťujeme, co posílá CAN box", android.widget.Toast.LENGTH_SHORT).show()
             8 -> svc.app(cz.kuba.dash407.data.Prefs.YT_MUSIC, "YouTube Music")
             9 -> cz.kuba.dash407.nav.Mapy.openApp(svc)
             10 -> svc.dash("car")
