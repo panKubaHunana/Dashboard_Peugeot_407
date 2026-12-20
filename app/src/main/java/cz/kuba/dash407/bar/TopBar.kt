@@ -85,7 +85,13 @@ class TopBarService : AccessibilityService() {
             }
             if (bottom && bottomBar == null) {
                 val v = BottomBarView(this)
-                wm.addView(v, params(BOTTOM_HEIGHT, Gravity.BOTTOM or Gravity.START))
+                // 6.0.2: s Gravity.BOTTOM se lišta v rádiu usadila NAD lištu klimatizace (počítá se od
+                // spodku plochy aplikace, ne displeje). Proto pevná poloha od horního okraje displeje.
+                @Suppress("DEPRECATION")
+                val real = android.util.DisplayMetrics().also { wm.defaultDisplay.getRealMetrics(it) }
+                wm.addView(v, params(BOTTOM_HEIGHT, Gravity.TOP or Gravity.START).also {
+                    it.y = (real.heightPixels - BOTTOM_HEIGHT).coerceAtLeast(0)
+                })
                 bottomBar = v
             } else if (!bottom) {
                 bottomBar?.let { v -> try { wm.removeView(v) } catch (e: Exception) { } }
@@ -135,7 +141,7 @@ class TopBarService : AccessibilityService() {
     fun app(pkg: String, name: String, web: String? = null) {
         val launch = packageManager.getLaunchIntentForPackage(pkg)
         try {
-            if (launch != null) { startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return }
+            if (launch != null) { cz.kuba.dash407.nav.Mapy.startFull(this, launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return }
         } catch (e: Exception) { }
         if (web != null) try {
             startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(web)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return

@@ -30,7 +30,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -215,8 +215,10 @@ fun Modifier.screenBackground(index: Int, accent: Color): Modifier = composed {
     val light = Palette.lightState.value
     this
         .onGloballyPositioned { c ->
+            // 6.0.2: poloha vůči ComposeView (positionInRoot), ne vůči oknu – dřív se posun pod lištou
+            // rádia započítal dvakrát a dole zůstal nepřekreslený pruh, přes který prosvítala plocha.
             val loc = IntArray(2); view.getLocationOnScreen(loc)
-            top = loc[1] + c.positionInWindow().y
+            top = loc[1] + c.positionInRoot().y
         }
         .clipToBounds()
         .drawBehind {
@@ -228,7 +230,7 @@ fun Modifier.screenBackground(index: Int, accent: Color): Modifier = composed {
                     img, srcOffset = androidx.compose.ui.unit.IntOffset.Zero,
                     srcSize = androidx.compose.ui.unit.IntSize(img.width, img.height),
                     dstOffset = androidx.compose.ui.unit.IntOffset(0, (-top).toInt()),
-                    dstSize = androidx.compose.ui.unit.IntSize(sw.toInt(), sh.toInt())
+                    dstSize = androidx.compose.ui.unit.IntSize(sw.toInt(), maxOf(sh, top + size.height).toInt())
                 )
                 return@drawBehind
             }
@@ -236,7 +238,7 @@ fun Modifier.screenBackground(index: Int, accent: Color): Modifier = composed {
             val list = cols.map { Color(it) }
             val brush = if (diagonal) Brush.linearGradient(list, start = Offset(0f, 0f), end = Offset(900f, 1400f))
             else Brush.verticalGradient(list, startY = 0f, endY = sh)
-            translate(0f, -top) { drawRect(brush, size = androidx.compose.ui.geometry.Size(sw, sh)) }
+            translate(0f, -top) { drawRect(brush, size = androidx.compose.ui.geometry.Size(sw, maxOf(sh, top + size.height))) }
         }
 }
 

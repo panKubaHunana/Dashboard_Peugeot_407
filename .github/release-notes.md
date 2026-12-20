@@ -1,3 +1,14 @@
+## Dash 407 – verze 6.0.2
+
+- Počítač: tachometr, dojezd, průměr a rychlost už nejsou dole oříznuté
+- Plochy: Kam jedeme? a další panely mají pozadí až dolů, nic přes ně neprosvítá
+- Navigace: Mapy.com se otevírají přes celou obrazovku, ne v plovoucím okně
+- Lišty: spodní lišta Dash 407 nahradí lištu klimatizace (ta se schová), plocha se nezakrývá lištami Dash 407
+- Spuštění: Dash 407 se sám otevře po zapnutí rádia a po probuzení displeje (Nastavení › Spuštění po zapnutí rádia)
+- Hudba: v průhledném vzhledu je vidět obal alba přehrávané skladby
+- Nastavení a další panely: zavřou se tahem prstu do strany nebo dolů
+- Plovoucí okna: vypnou se (platí po restartu rádia)
+
 ## Dash 407 – verze 6.0.1
 
 - Plochy: nové rozložení všech pěti ploch podle Sandboxu (Rychlá volba kov všude, OBD na ploše Auto, Kniha vozu na ploše Jízda)

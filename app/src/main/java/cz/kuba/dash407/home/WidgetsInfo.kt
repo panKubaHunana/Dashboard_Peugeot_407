@@ -1,5 +1,6 @@
 package cz.kuba.dash407.home
 
+import androidx.compose.foundation.layout.aspectRatio
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -152,7 +153,19 @@ fun MediaWidget(modifier: Modifier, preview: Boolean) {
             val small = big * 0.86f
             val titleSp = minOf(maxHeight.value * 0.13f, 32f).coerceAtLeast(16f)
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(Modifier.weight(1.1f))
+                // 6.0.2: v průhledném vzhledu se obal alba ukáže jako čtvercový obrázek nad názvem
+                // (dřív se v tomto vzhledu nezobrazoval vůbec, byl vidět jen název skladby).
+                if (look.card.alpha < 0.01f && art != null && m.hasSession) {
+                    Box(Modifier.fillMaxWidth().weight(1.1f).padding(bottom = 6.dp), contentAlignment = Alignment.Center) {
+                        Image(
+                            art, null, contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true)
+                                .clip(RoundedCornerShape(minOf(look.corner, 12.dp)))
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.weight(1.1f))
+                }
                 val title = when {
                     !m.allowed -> "Povol přístup k oznámením"
                     !m.hasSession -> "Nic nehraje"

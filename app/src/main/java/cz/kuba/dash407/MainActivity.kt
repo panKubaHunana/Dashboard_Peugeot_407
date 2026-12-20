@@ -7,6 +7,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import cz.kuba.dash407.car.Demo
@@ -56,6 +59,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
+        cz.kuba.dash407.nav.Mapy.freeformOffOnce(this)
         cz.kuba.dash407.bar.TopBar.init(this)
         AppearanceStore.init()
         LayoutStore.init()
@@ -160,8 +164,9 @@ private fun AppRoot() {
     val hideTop = topMode == cz.kuba.dash407.bar.BarMode.HIDDEN
     val hideBottom = bottomMode == cz.kuba.dash407.bar.BarMode.HIDDEN
     val topBar = topMode == cz.kuba.dash407.bar.BarMode.DASH
+    val bottomBarOn = bottomMode == cz.kuba.dash407.bar.BarMode.DASH
     val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
-    androidx.compose.runtime.LaunchedEffect(hideTop, hideBottom, topBar) {
+    androidx.compose.runtime.LaunchedEffect(hideTop, hideBottom, topBar, bottomBarOn) {
         val w = activity?.window ?: return@LaunchedEffect
         val c = androidx.core.view.WindowCompat.getInsetsController(w, w.decorView)
         c.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -181,11 +186,35 @@ private fun AppRoot() {
             else w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
         }
         // Systémový způsob (jako aplikace „Fullscreen Immersive“): jen s oprávněním přiděleným přes ADB.
-        cz.kuba.dash407.data.Bars.applySystem(activity, hideTop, hideBottom, topBar)
+        cz.kuba.dash407.data.Bars.applySystem(activity, hideTop, hideBottom, topBar, bottomBarOn)
     }
-    Box(Modifier.fillMaxSize()) {
+    // 6.0.2: lišty Dash 407 se kreslí přes obrazovku. Když pod nimi leží i obsah aplikace (lišta rádia
+    // je schovaná), odsadí se plocha o tolik, kolik by lišta zakryla – jinak lišta překrývala obsah.
+    val bottomBar = bottomMode == cz.kuba.dash407.bar.BarMode.DASH
+    val view = androidx.compose.ui.platform.LocalView.current
+    var coverTop by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var coverBottom by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val dens = androidx.compose.ui.platform.LocalDensity.current
+    Box(
+        Modifier.fillMaxSize().onGloballyPositioned { c ->
+            val loc = IntArray(2); view.getLocationOnScreen(loc)
+            val y = loc[1] + c.positionInRoot().y.toInt()
+            @Suppress("DEPRECATION")
+            val real = android.util.DisplayMetrics().also { view.display?.getRealMetrics(it) }
+            val realH = if (real.heightPixels > 0) real.heightPixels else view.rootView.height
+            coverTop = (cz.kuba.dash407.bar.TopBarService.HEIGHT - y).coerceAtLeast(0)
+            coverBottom = (cz.kuba.dash407.bar.TopBarService.BOTTOM_HEIGHT - (realH - (y + c.size.height))).coerceAtLeast(0)
+        }
+    ) {
+      Box(
+        Modifier.fillMaxSize().padding(
+            top = with(dens) { (if (topBar) coverTop else 0).toDp() },
+            bottom = with(dens) { (if (bottomBar) coverBottom else 0).toDp() }
+        )
+      ) {
         HomeRoot()
         PanelHost()
+      }
         // Aktualizace z GitHubu a novinky po aktualizaci – až po úvodní animaci.
         if (!intro && !IntroState.preview) cz.kuba.dash407.ui.UpdateDialogs()
         // Automatické tankování: nabídka zápisu, když auto stojí u pumpy.
@@ -201,3 +230,4 @@ private fun AppRoot() {
         }
     }
 }
+

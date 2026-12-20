@@ -163,6 +163,36 @@ fun SettingsScreen() {
 
         BarsCard()
 
+        // 6.0.2: spuštění po zapnutí rádia (v řadě 6.0 chybělo).
+        var autoOn by remember { mutableStateOf(cz.kuba.dash407.data.AutoStart.enabled()) }
+        var overlayOk by remember { mutableStateOf(cz.kuba.dash407.data.AutoStart.canDrawOverlays(context)) }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            while (true) { kotlinx.coroutines.delay(2000); overlayOk = cz.kuba.dash407.data.AutoStart.canDrawOverlays(context) }
+        }
+        Card("Spuštění po zapnutí rádia", "Dash 407 se sám otevře po startu rádia a po probuzení displeje. Android to dovolí jen s povolením „Zobrazit přes jiné aplikace“.") {
+            SwitchLine("Otevřít Dash 407 po zapnutí rádia", autoOn) { autoOn = it; cz.kuba.dash407.data.AutoStart.setEnabled(it) }
+            Text(
+                "Zobrazit přes jiné aplikace: " + (if (overlayOk) "povoleno" else "NEPOVOLENO – bez toho se Dash sám neotevře"),
+                color = if (overlayOk) Palette.Muted else Palette.Amber, fontSize = 13.sp
+            )
+            if (!overlayOk) {
+                Row(Modifier.padding(vertical = 6.dp)) {
+                    cz.kuba.dash407.ui.Pill("Povolit", false) {
+                        try {
+                            context.startActivity(
+                                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + context.packageName))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        } catch (e: Exception) {
+                            try { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e2: Exception) { }
+                        }
+                    }
+                }
+            }
+            val last = cz.kuba.dash407.data.AutoStart.last()
+            Text("Poslední automatické spuštění: " + last.ifBlank { "zatím žádné" }, color = Palette.Muted, fontSize = 13.sp)
+        }
+
         var phoneInfo by remember { mutableStateOf<String?>(null) }
         var choosePhone by remember { mutableStateOf(false) }
         Card("Telefon a kontakty", "Rychlá volba čte kontakty uložené v rádiu. Telefonní seznam z mobilu má rádio jen ve své aplikaci pro Bluetooth – tu otevírá tlačítko Kontakty.") {
@@ -422,10 +452,15 @@ private fun BarsCard() {
         val perm = cz.kuba.dash407.data.Bars.hasPermission(context)
         val sys = cz.kuba.dash407.data.Bars.supported
         val diag = remember(top, bottom, running, err) { cz.kuba.dash407.bar.TopBar.diagnostics(context) }
+        // 6.0.2: hodnota se zapisuje až po překreslení – přečíst ji s malým zpožděním, ať neukazuje předchozí stav.
+        val sysNow by androidx.compose.runtime.produceState<String?>(cz.kuba.dash407.data.Bars.current(context), top, bottom) {
+            kotlinx.coroutines.delay(700)
+            value = cz.kuba.dash407.data.Bars.current(context)
+        }
         Text(diag, color = Palette.Muted, fontSize = 13.sp)
         Text(
             "Systémové skrytí: ${if (sys) "rádio ho podporuje" else "tato verze Androidu ho nemá"}" +
-                (cz.kuba.dash407.data.Bars.current(context)?.let { " · nastaveno: $it" } ?: ""),
+                (sysNow?.let { " · nastaveno: $it" } ?: ""),
             color = Palette.Muted, fontSize = 13.sp
         )
         if (err.isNotBlank()) Text("Poslední chyba: $err", color = Palette.Amber, fontSize = 13.sp)

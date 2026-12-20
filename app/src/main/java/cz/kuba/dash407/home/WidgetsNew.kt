@@ -353,24 +353,30 @@ fun ComputerWidget(modifier: Modifier, preview: Boolean) {
     var askOdo by remember { mutableStateOf(false) }
     if (askOdo) cz.kuba.dash407.ui.OdometerDialog { askOdo = false }
     WidgetCard(null, modifier, padding = 12.dp, onClick = if (preview) null else ({ askOdo = true }), brush = MetalBrush, decor = MetalStreaks) {
+        // 6.0.2: řádky bez pevné výšky a s výškou řádku podle písma – v rádiu (jiné měřítko písma
+        // a výška řádku z motivu) se hodnoty dole ořezávaly. Velká rychlost bere jen zbylé místo.
         BoxWithConstraints(Modifier.fillMaxSize()) {
+          androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(
+                lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified,
+                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
+            )
+          ) {
             val cw = maxWidth.value
             val ch = maxHeight.value
             val lab = minOf(cw / 22f, ch / 18f).coerceIn(9f, 40f)
-            val v = lab * 2.1f
-            val midH = lab * 1.3f + v * 0.95f
-            val botH = lab * 1.3f + v * 1.15f
-            val bigH = (ch - midH - botH - lab).coerceAtLeast(20f)
+            // 6.0.2: hodnota dole se musí vejít do třetiny šířky, jinak přetékala do sousedního sloupce.
+            val v = minOf(lab * 2.1f, cw / 3f / 3.2f).coerceAtLeast(lab)
             val teal = Color(0xFF2EC4C9)
             val blue = Color(0xFF8DB3E2)
             Column(Modifier.fillMaxSize()) {
                 FitText(
-                    speed?.toString() ?: DASH, Modifier.fillMaxWidth().height(bigH.dp),
+                    speed?.toString() ?: DASH, Modifier.fillMaxWidth().weight(1f),
                     color = if (speed == null) Palette.Muted else speedColor,
                     maxSp = 999f, weight = FontWeight.Bold, widthPerChar = 0.6f, heightPart = 0.98f
                 )
                 Row(
-                    Modifier.fillMaxWidth().height(midH.dp),
+                    Modifier.fillMaxWidth(),
                     // Trip 1 / Trip 2 v řádku s číslem tachometru jako na předloze.
                     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom
                 ) {
@@ -399,8 +405,8 @@ fun ComputerWidget(modifier: Modifier, preview: Boolean) {
                         }
                     }
                 }
-                Spacer(Modifier.weight(1f))
-                Row(Modifier.fillMaxWidth().height(botH.dp)) {
+                Spacer(Modifier.height((lab * 0.8f).dp))
+                Row(Modifier.fillMaxWidth()) {
                     val items = listOf(
                         Triple("Dojezd", car.rangeKm?.toString() ?: DASH, "km"),
                         Triple("Průměr", t?.avgL100?.let { decimal(it.toDouble()) } ?: DASH, "l/100"),
@@ -422,6 +428,7 @@ fun ComputerWidget(modifier: Modifier, preview: Boolean) {
                     }
                 }
             }
+          }
         }
     }
 }
