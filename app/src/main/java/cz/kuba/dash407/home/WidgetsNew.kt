@@ -365,7 +365,8 @@ fun ComputerWidget(modifier: Modifier, preview: Boolean) {
             val cw = maxWidth.value
             val ch = maxHeight.value
             val lab = minOf(cw / 22f, ch / 18f).coerceIn(9f, 40f)
-            val v = lab * 2.1f
+            // 6.0.2: hodnota dole se musí vejít do třetiny šířky, jinak přetékala do sousedního sloupce.
+            val v = minOf(lab * 2.1f, cw / 3f / 3.2f).coerceAtLeast(lab)
             val teal = Color(0xFF2EC4C9)
             val blue = Color(0xFF8DB3E2)
             Column(Modifier.fillMaxSize()) {

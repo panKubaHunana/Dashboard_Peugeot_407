@@ -111,6 +111,22 @@ object Mapy {
         }
     }
 
+    /**
+     * 6.0.2: jednou vypne plovoucí okna, která v rádiu zapnula verze 3.3/5.0 (Nastavení › Navigace – okno).
+     * Řada 6.0 okna nemá. Potřebuje oprávnění WRITE_SECURE_SETTINGS (ADB); projeví se po restartu rádia.
+     */
+    fun freeformOffOnce(context: Context) {
+        val p = Prefs.shared()
+        if (p.getBoolean("freeform_off_v602", false)) return
+        if (context.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        try {
+            val cr = context.contentResolver
+            android.provider.Settings.Global.putInt(cr, "enable_freeform_support", 0)
+            android.provider.Settings.Global.putInt(cr, "force_resizable_activities", 0)
+            p.edit().putBoolean("freeform_off_v602", true).apply()
+        } catch (e: Throwable) { }
+    }
+
     /** Spustí aktivitu jiné aplikace přes celou obrazovku (viz [fullscreenOptions]). */
     fun startFull(context: Context, intent: Intent) {
         val opts = fullscreenOptions()

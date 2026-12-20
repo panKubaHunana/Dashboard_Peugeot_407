@@ -25,15 +25,17 @@ object Bars {
      * Zapíše nastavení podle přepínačů; vrací text výsledku pro diagnostiku.
      * [topBar]: běží vlastní horní lišta Dash 407 (4.0) – lišta rádia se pak schová pro všechny aplikace.
      */
-    fun applySystem(context: Context?, hideTop: Boolean, hideBottom: Boolean, topBar: Boolean = false): String {
+    fun applySystem(context: Context?, hideTop: Boolean, hideBottom: Boolean, topBar: Boolean = false, bottomBar: Boolean = false): String {
         if (context == null) return "bez okna"
         if (!hasPermission(context)) return "chybí oprávnění (ADB)"
         val pkg = context.packageName
         val parts = ArrayList<String>()
+        // 6.0.2: lišta Dash 407 dole = lišta klimatizace rádia se schová všude (video z auta ukázalo, že
+        // immersive.navigation ji opravdu schová) a naše lišta leží na jejím místě – dřív byly vidět obě.
         when {
-            topBar -> {
-                parts.add("immersive.status=*")
-                if (hideBottom) parts.add("immersive.navigation=$pkg")
+            topBar || bottomBar -> {
+                if (topBar) parts.add("immersive.status=*") else if (hideTop) parts.add("immersive.status=$pkg")
+                if (bottomBar) parts.add("immersive.navigation=*") else if (hideBottom) parts.add("immersive.navigation=$pkg")
             }
             hideTop && hideBottom -> parts.add("immersive.full=$pkg")
             hideTop -> parts.add("immersive.status=$pkg")
@@ -45,7 +47,7 @@ object Bars {
             if (value == cur) return "beze změny"
             if (value == null) {
                 // Mazat jen to, co zapsal Dash 407 – nastavení jiné aplikace nebo firmwaru zůstane.
-                if (cur.isNullOrBlank() || !(cur.contains(pkg) || cur == "immersive.status=*")) return "beze změny"
+                if (cur.isNullOrBlank() || !(cur.contains(pkg) || cur.contains("immersive.status=*") || cur.contains("immersive.navigation=*"))) return "beze změny"
             }
             Settings.Global.putString(context.contentResolver, KEY, value)
             if (value == null) "vypnuto" else "nastaveno: $value"

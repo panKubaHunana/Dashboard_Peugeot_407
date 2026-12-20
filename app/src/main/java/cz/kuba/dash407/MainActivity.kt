@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
+        cz.kuba.dash407.nav.Mapy.freeformOffOnce(this)
         cz.kuba.dash407.bar.TopBar.init(this)
         AppearanceStore.init()
         LayoutStore.init()
@@ -163,8 +164,9 @@ private fun AppRoot() {
     val hideTop = topMode == cz.kuba.dash407.bar.BarMode.HIDDEN
     val hideBottom = bottomMode == cz.kuba.dash407.bar.BarMode.HIDDEN
     val topBar = topMode == cz.kuba.dash407.bar.BarMode.DASH
+    val bottomBarOn = bottomMode == cz.kuba.dash407.bar.BarMode.DASH
     val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
-    androidx.compose.runtime.LaunchedEffect(hideTop, hideBottom, topBar) {
+    androidx.compose.runtime.LaunchedEffect(hideTop, hideBottom, topBar, bottomBarOn) {
         val w = activity?.window ?: return@LaunchedEffect
         val c = androidx.core.view.WindowCompat.getInsetsController(w, w.decorView)
         c.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -184,7 +186,7 @@ private fun AppRoot() {
             else w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
         }
         // Systémový způsob (jako aplikace „Fullscreen Immersive“): jen s oprávněním přiděleným přes ADB.
-        cz.kuba.dash407.data.Bars.applySystem(activity, hideTop, hideBottom, topBar)
+        cz.kuba.dash407.data.Bars.applySystem(activity, hideTop, hideBottom, topBar, bottomBarOn)
     }
     // 6.0.2: lišty Dash 407 se kreslí přes obrazovku. Když pod nimi leží i obsah aplikace (lišta rádia
     // je schovaná), odsadí se plocha o tolik, kolik by lišta zakryla – jinak lišta překrývala obsah.

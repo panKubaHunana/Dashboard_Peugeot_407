@@ -163,6 +163,36 @@ fun SettingsScreen() {
 
         BarsCard()
 
+        // 6.0.2: spuštění po zapnutí rádia (v řadě 6.0 chybělo).
+        var autoOn by remember { mutableStateOf(cz.kuba.dash407.data.AutoStart.enabled()) }
+        var overlayOk by remember { mutableStateOf(cz.kuba.dash407.data.AutoStart.canDrawOverlays(context)) }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            while (true) { kotlinx.coroutines.delay(2000); overlayOk = cz.kuba.dash407.data.AutoStart.canDrawOverlays(context) }
+        }
+        Card("Spuštění po zapnutí rádia", "Dash 407 se sám otevře po startu rádia a po probuzení displeje. Android to dovolí jen s povolením „Zobrazit přes jiné aplikace“.") {
+            SwitchLine("Otevřít Dash 407 po zapnutí rádia", autoOn) { autoOn = it; cz.kuba.dash407.data.AutoStart.setEnabled(it) }
+            Text(
+                "Zobrazit přes jiné aplikace: " + (if (overlayOk) "povoleno" else "NEPOVOLENO – bez toho se Dash sám neotevře"),
+                color = if (overlayOk) Palette.Muted else Palette.Amber, fontSize = 13.sp
+            )
+            if (!overlayOk) {
+                Row(Modifier.padding(vertical = 6.dp)) {
+                    cz.kuba.dash407.ui.Pill("Povolit", false) {
+                        try {
+                            context.startActivity(
+                                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + context.packageName))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        } catch (e: Exception) {
+                            try { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e2: Exception) { }
+                        }
+                    }
+                }
+            }
+            val last = cz.kuba.dash407.data.AutoStart.last()
+            Text("Poslední automatické spuštění: " + last.ifBlank { "zatím žádné" }, color = Palette.Muted, fontSize = 13.sp)
+        }
+
         var phoneInfo by remember { mutableStateOf<String?>(null) }
         var choosePhone by remember { mutableStateOf(false) }
         Card("Telefon a kontakty", "Rychlá volba čte kontakty uložené v rádiu. Telefonní seznam z mobilu má rádio jen ve své aplikaci pro Bluetooth – tu otevírá tlačítko Kontakty.") {

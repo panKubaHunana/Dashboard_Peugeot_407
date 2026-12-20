@@ -45,11 +45,14 @@ class DriveService : Service() {
         } catch (e: Exception) {
             stopSelf()
         }
+        // 6.0.2: po rozsvícení displeje (rádio se probouzí ze spánku) otevřít Dash 407.
+        try { registerReceiver(cz.kuba.dash407.data.AutoStart.wake, cz.kuba.dash407.data.AutoStart.wakeFilter()) } catch (e: Exception) { }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
+        try { unregisterReceiver(cz.kuba.dash407.data.AutoStart.wake) } catch (e: Exception) { }
         Gps.stop("service")
         Trip.save()
         super.onDestroy()
