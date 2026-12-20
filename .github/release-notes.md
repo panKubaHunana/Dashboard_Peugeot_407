@@ -1,3 +1,12 @@
+## Dash 407 – verze 6.0.3
+
+- Lišty: pod spodní lištou Dash 407 je kovové pozadí jako ve zbytku aplikace
+- Navigace: Mapy.com se otevírají vždy přes celou obrazovku, plovoucí okna a rozdělená obrazovka zrušeny
+- Plochy: podržení prstu 2 s otevře úpravy plochy i na widgetu
+- Nastavení a další panely: tahem dolů zpět na plochu nad Menu (Kniha jízd), tahem do strany do Menu
+- Spodní lišta: hlasitost zkouší i druhý způsob, výsledek je v Nastavení › Lišty
+- Signály: zprávy změněné v posledních 5 s jsou zeleně (hledání dat klimatizace)
+
 ## Dash 407 – verze 6.0.2
 
 - Počítač: tachometr, dojezd, průměr a rychlost už nejsou dole oříznuté

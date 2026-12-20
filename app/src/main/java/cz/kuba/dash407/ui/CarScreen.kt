@@ -36,6 +36,9 @@ import cz.kuba.dash407.car.TripPage
 fun CarScreen() {
     val car by CarRepo.state.collectAsState()
     val raw by CarRepo.raw.collectAsState()
+    val nowMs by androidx.compose.runtime.produceState(System.currentTimeMillis()) {
+        while (true) { kotlinx.coroutines.delay(1_000); value = System.currentTimeMillis() }
+    }
     val labels by WarningLabels.labels.collectAsState()
     var naming by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(Unit) { WarningLabels.init() }
@@ -128,10 +131,13 @@ fun CarScreen() {
             }
         }
         items(raw, key = { it.key }) { entry ->
+            // 6.0.3: zprávy změněné v posledních 5 s jsou zeleně – tak se pozná, který rámec nese
+            // klimatizaci (změň teplotu nebo ventilátor na panelu auta a sleduj, co zezelená).
+            val fresh = nowMs - entry.at < 5_000
             Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                 Text(
-                    stringResource(R.string.signals_entry, entry.key, entry.count),
-                    color = Palette.Accent,
+                    stringResource(R.string.signals_entry, entry.key, entry.count) + if (fresh) " · právě se změnila" else "",
+                    color = if (fresh) Palette.Good else Palette.Accent,
                     fontSize = 14.sp
                 )
                 Text(entry.hex, color = Palette.Text, fontSize = 15.sp, fontFamily = FontFamily.Monospace)

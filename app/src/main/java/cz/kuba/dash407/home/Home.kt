@@ -132,10 +132,8 @@ fun HomeRoot() {
     Column(Modifier.fillMaxSize().screenBackground(look.background, look.accent)) {
         Box(
             Modifier.weight(1f).fillMaxWidth().then(
-                if (editing) Modifier else Modifier.holdToEdit(slot != Slot.MENU) {
-                    UiBus.selected = null
-                    UiBus.editing = true
-                }.pointerInput(Unit) {
+                // 6.0.3: podržení 2 s pro úpravy hlídá MainActivity.dispatchTouchEvent (dřív než widgety).
+                if (editing) Modifier else Modifier.pointerInput(Unit) {
                     var total = Offset.Zero
                     detectDragGestures(
                         onDragStart = { total = Offset.Zero },
@@ -255,37 +253,6 @@ fun PageGrid(page: Page, editing: Boolean, undo: MutableList<Pair<Slot, List<Cel
                         .pointerInput(cell.id) { detectTapGestures { UiBus.raisedBack = cell.id } }
                 )
             }
-        }
-    }
-}
-
-/** Jak dlouho podržet prst na ploše pro vstup do úprav (3.0.4, jako Sandbox). */
-private const val EDIT_HOLD_MS = 2000L
-
-/**
- * 3.0.4: podržení prstu 2 s kdekoli na ploše, i na widgetu, otevře úpravy plochy.
- * Sleduje dotyk v průchodu Initial (dřív než widgety), nic nespotřebuje, dokud čas nevyprší;
- * pak spolkne zbytek gesta, aby se po puštění nespustilo klepnutí na widget.
- */
-private fun Modifier.holdToEdit(enabled: Boolean, onHold: () -> Unit): Modifier = if (!enabled) this else pointerInput(Unit) {
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        val slop = viewConfiguration.touchSlop
-        val held = withTimeoutOrNull(EDIT_HOLD_MS) {
-            var gone = false
-            while (!gone) {
-                val ev = awaitPointerEvent(PointerEventPass.Initial)
-                val ch = ev.changes.firstOrNull { it.id == down.id }
-                if (ch == null || !ch.pressed || (ch.position - down.position).getDistance() > slop || ev.changes.size > 1) gone = true
-            }
-            false
-        } ?: true
-        if (held) {
-            onHold()
-            do {
-                val ev = awaitPointerEvent(PointerEventPass.Initial)
-                ev.changes.forEach { it.consume() }
-            } while (ev.changes.any { it.pressed })
         }
     }
 }

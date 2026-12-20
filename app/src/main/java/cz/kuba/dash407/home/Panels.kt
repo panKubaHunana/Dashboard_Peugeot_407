@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -128,10 +129,20 @@ fun PanelHost() {
             Panel.LOGBOOK -> "Kniha jízd"
             else -> ""
         }
-        PanelHeader(title, onBack = { UiBus.close() })
+        val closeLimit = with(androidx.compose.ui.platform.LocalDensity.current) { 90.dp.toPx() }
+        // 6.0.3: tah dolů po hlavičce panelu zavře panel vždy, i uprostřed dlouhého seznamu (Nastavení).
+        Box(Modifier.fillMaxWidth().pointerInput(p) {
+            var dy = 0f
+            detectVerticalDragGestures(
+                onDragStart = { dy = 0f },
+                onDragEnd = { if (dy > closeLimit * 0.6f) UiBus.closeDown() }
+            ) { change, amount -> dy += amount; change.consume() }
+        }) {
+            PanelHeader(title, onBack = { UiBus.close() })
+        }
         // 6.0.2: panel jde zavřít tahem prstu – do strany kdekoli, dolů kdekoli kromě posouvaného seznamu
         // a dolů i v seznamu, když už je nahoře (zbytek tahu, který seznam nespotřebuje).
-        val closeLimit = with(androidx.compose.ui.platform.LocalDensity.current) { 90.dp.toPx() }
+        // 6.0.3: tah dolů vrací z panelu otevřeného z Menu rovnou na plochu nad Menu (UiBus.closeDown).
         val pull = remember(p) { floatArrayOf(0f) }
         val nested = remember(p) {
             object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
@@ -142,7 +153,7 @@ fun PanelHost() {
                 ): androidx.compose.ui.geometry.Offset {
                     if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) {
                         if (available.y > 0f && consumed.y == 0f) pull[0] += available.y else if (consumed.y != 0f) pull[0] = 0f
-                        if (pull[0] > closeLimit * 1.5f) { pull[0] = 0f; UiBus.close() }
+                        if (pull[0] > closeLimit) { pull[0] = 0f; UiBus.closeDown() }
                     }
                     return androidx.compose.ui.geometry.Offset.Zero
                 }
@@ -163,7 +174,8 @@ fun PanelHost() {
                             onDragStart = { total = androidx.compose.ui.geometry.Offset.Zero },
                             onDragEnd = {
                                 val ax = kotlin.math.abs(total.x); val ay = kotlin.math.abs(total.y)
-                                if ((ax > ay && ax > closeLimit) || (ay > ax && total.y > closeLimit)) UiBus.close()
+                                if (ax > ay && ax > closeLimit) UiBus.close()
+                                else if (ay > ax && total.y > closeLimit) UiBus.closeDown()
                             }
                         ) { change, amount ->
                             total += amount

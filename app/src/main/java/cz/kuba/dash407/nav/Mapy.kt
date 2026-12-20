@@ -99,7 +99,7 @@ object Mapy {
      * (skryté API ActivityOptions.setLaunchWindowingMode, 1 = fullscreen); když nejde, nic se neděje.
      */
     fun fullscreenOptions(): android.os.Bundle? {
-        if (Prefs.splitScreen.value) return null
+        // 6.0.3: rozdělená obrazovka zrušena (Kuba: žádná plovoucí okna) – vždy celá obrazovka.
         return try {
             val o = android.app.ActivityOptions.makeBasic()
             android.app.ActivityOptions::class.java
@@ -112,19 +112,47 @@ object Mapy {
     }
 
     /**
-     * 6.0.2: jednou vypne plovoucí okna, která v rádiu zapnula verze 3.3/5.0 (Nastavení › Navigace – okno).
-     * Řada 6.0 okna nemá. Potřebuje oprávnění WRITE_SECURE_SETTINGS (ADB); projeví se po restartu rádia.
+     * 6.0.2/6.0.3: vypne plovoucí okna (freeform), která v rádiu zapnula verze 3.3/5.0.
+     * 6.0.2 to dělala jen jednou; 6.0.3 kontroluje při každém spuštění, protože rádio nebo jiná
+     * aplikace je může zapnout znovu. Potřebuje WRITE_SECURE_SETTINGS (ADB); úplně se projeví po restartu rádia.
      */
-    fun freeformOffOnce(context: Context) {
-        val p = Prefs.shared()
-        if (p.getBoolean("freeform_off_v602", false)) return
+    fun freeformOff(context: Context) {
         if (context.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != android.content.pm.PackageManager.PERMISSION_GRANTED) return
         try {
             val cr = context.contentResolver
-            android.provider.Settings.Global.putInt(cr, "enable_freeform_support", 0)
-            android.provider.Settings.Global.putInt(cr, "force_resizable_activities", 0)
-            p.edit().putBoolean("freeform_off_v602", true).apply()
+            var changed = false
+            for (k in FREEFORM_KEYS) {
+                if (android.provider.Settings.Global.getInt(cr, k, 0) != 0) {
+                    android.provider.Settings.Global.putInt(cr, k, 0); changed = true
+                }
+            }
+            if (changed) Prefs.shared().edit().putLong("freeform_off_at", System.currentTimeMillis()).apply()
         } catch (e: Throwable) { }
+    }
+
+    private val FREEFORM_KEYS = listOf("enable_freeform_support", "force_resizable_activities")
+
+    /** Stav pro Nastavení: jsou plovoucí okna v systému vypnutá? */
+    fun freeformStatus(context: Context): String = try {
+        val cr = context.contentResolver
+        val on = FREEFORM_KEYS.filter { android.provider.Settings.Global.getInt(cr, it, 0) != 0 }
+        val at = Prefs.shared().getLong("freeform_off_at", 0L)
+        when {
+            on.isNotEmpty() -> "Plovoucí okna jsou v systému ZAPNUTÁ (" + on.joinToString() + ")" +
+                (if (context.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != android.content.pm.PackageManager.PERMISSION_GRANTED) " – chybí oprávnění z ADB" else "")
+            at > 0 -> "Plovoucí okna vypnuta " + java.text.SimpleDateFormat("d. M. H:mm", java.util.Locale("cs")).format(java.util.Date(at)) + " – projeví se po restartu rádia"
+            else -> "Plovoucí okna jsou v systému vypnutá"
+        }
+    } catch (e: Throwable) { "Stav plovoucích oken nejde zjistit" }
+
+    /** Informace o aplikaci Mapy.com (tam jde vypnout „Obraz v obraze“, malé okno přes ostatní aplikace). */
+    fun openAppInfo(context: Context) {
+        try {
+            context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$APP"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            Toast.makeText(context, "Informace o aplikaci Mapy.com se nepodařilo otevřít", Toast.LENGTH_SHORT).show()
+        }
     }
 
     /** Spustí aktivitu jiné aplikace přes celou obrazovku (viz [fullscreenOptions]). */
@@ -141,10 +169,6 @@ object Mapy {
 
     private fun launchFlags(intent: Intent): Intent {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (Prefs.splitScreen.value) {
-            // Rozdělená obrazovka: Android ji použije jen tam, kde ji jednotka podporuje.
-            intent.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
-        }
         return intent
     }
 
