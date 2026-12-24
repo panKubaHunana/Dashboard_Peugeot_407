@@ -17,5 +17,6 @@ class Dash407App : Application() {
         Prefs.init(this)
         NetQueue.init(this)
         Backup.init()
+        cz.kuba.dash407.data.CallState.init(this)
     }
 }

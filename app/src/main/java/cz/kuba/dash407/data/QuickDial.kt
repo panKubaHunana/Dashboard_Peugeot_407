@@ -195,11 +195,19 @@ object QuickDial {
         return false
     }
 
+    /** Jméno vlastního kontaktu Rychlé volby podle čísla, nebo null. */
+    fun nameFor(number: String): String? {
+        init()
+        return _slots.value.firstOrNull { it != null && CallSession.sameNumber(it.number, number) }?.name
+    }
+
     fun call(context: Context, number: String, direct: Boolean) {
         val uri = Uri.parse("tel:" + Uri.encode(number))
         val action = if (direct && canCall(context)) Intent.ACTION_CALL else Intent.ACTION_DIAL
         try {
             context.startActivity(Intent(action, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            // 6.0.4: okno hovoru; ACTION_DIAL jen otevře číselník, tam se ještě nevolá.
+            if (action == Intent.ACTION_CALL) CallState.dialed(nameFor(number), number)
         } catch (e: Exception) {
             Toast.makeText(context, "Rádio nemá aplikaci pro volání", Toast.LENGTH_LONG).show()
         }

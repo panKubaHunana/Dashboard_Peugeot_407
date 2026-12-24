@@ -51,6 +51,8 @@ class TopBarService : AccessibilityService() {
     private var bar: TopBarView? = null
     private var bottomBar: BottomBarView? = null
     private var watch: kotlinx.coroutines.Job? = null
+    private var callBar: CallBarView? = null
+    private var callWatch: kotlinx.coroutines.Job? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -62,22 +64,47 @@ class TopBarService : AccessibilityService() {
                 showBars(t == BarMode.DASH, b == BarMode.DASH)
             }
         }
+        // 6.0.4: okno hovoru nad všemi aplikacemi, hned pod horní lištou.
+        callWatch?.cancel()
+        callWatch = kotlinx.coroutines.MainScope().launch {
+            cz.kuba.dash407.data.CallState.state.collect { showCall(it.visible) }
+        }
     }
+
+    private fun showCall(on: Boolean) {
+        val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        try {
+            if (on && callBar == null) {
+                val v = CallBarView(this)
+                wm.addView(v, barParams((CallBarView.HEIGHT * resources.displayMetrics.density).toInt(), Gravity.TOP or Gravity.START).also { it.y = HEIGHT })
+                callBar = v
+                callShown.value = true
+            } else if (!on) {
+                callBar?.let { v -> try { wm.removeView(v) } catch (e: Exception) { } }
+                callBar = null
+                callShown.value = false
+            }
+        } catch (e: Exception) {
+            // Okno pak ukáže aplikace sama (AppRoot).
+            android.util.Log.w("Dash407Call", "okno hovoru nejde zobrazit", e)
+        }
+    }
+
+    private fun barParams(height: Int, gravity: Int) = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.MATCH_PARENT, height,
+        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        PixelFormat.TRANSLUCENT
+    ).also { it.gravity = gravity }
 
     private fun showBars(top: Boolean, bottom: Boolean) {
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        fun params(height: Int, gravity: Int) = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT, height,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        ).also { it.gravity = gravity }
         try {
             if (top && bar == null) {
                 val v = TopBarView(this)
-                wm.addView(v, params(HEIGHT, Gravity.TOP or Gravity.START))
+                wm.addView(v, barParams(HEIGHT, Gravity.TOP or Gravity.START))
                 bar = v
             } else if (!top) {
                 bar?.let { v -> try { wm.removeView(v) } catch (e: Exception) { } }
@@ -89,7 +116,7 @@ class TopBarService : AccessibilityService() {
                 // spodku plochy aplikace, ne displeje). Proto pevná poloha od horního okraje displeje.
                 @Suppress("DEPRECATION")
                 val real = android.util.DisplayMetrics().also { wm.defaultDisplay.getRealMetrics(it) }
-                wm.addView(v, params(BOTTOM_HEIGHT, Gravity.TOP or Gravity.START).also {
+                wm.addView(v, barParams(BOTTOM_HEIGHT, Gravity.TOP or Gravity.START).also {
                     it.y = (real.heightPixels - BOTTOM_HEIGHT).coerceAtLeast(0)
                 })
                 bottomBar = v
@@ -109,6 +136,8 @@ class TopBarService : AccessibilityService() {
 
     override fun onDestroy() {
         watch?.cancel(); watch = null
+        callWatch?.cancel(); callWatch = null
+        showCall(false)
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         bar?.let { v -> try { wm.removeView(v) } catch (e: Exception) { } }
         bottomBar?.let { v -> try { wm.removeView(v) } catch (e: Exception) { } }
@@ -212,6 +241,8 @@ class TopBarService : AccessibilityService() {
         /** Výška spodní lišty (překrývá lištu rádia s klimatizací, 170 px). */
         const val BOTTOM_HEIGHT = 170
         val running = MutableStateFlow(false)
+        /** 6.0.4: okno hovoru právě ukazuje služba (aplikace ho pak nekreslí podruhé). */
+        val callShown = MutableStateFlow(false)
         /** 6.0.3: poslední pokus o změnu hlasitosti ze spodní lišty (pro Nastavení › Lišty). */
         val lastVolume = MutableStateFlow("")
     }

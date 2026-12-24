@@ -28,6 +28,8 @@
 
     <!-- Seznam aplikací pro spouštěč (Android 11+). -->
     <queries>
+        <!-- 6.0.4: Bluetooth telefon rádia (okno hovoru). -->
+        <package android:name="com.qf.bluetooth" />
         <package android:name="cz.seznam.mapy" />
         <package android:name="com.google.android.apps.maps" />
         <package android:name="app.organicmaps" />

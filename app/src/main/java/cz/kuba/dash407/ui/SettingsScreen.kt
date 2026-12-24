@@ -216,7 +216,7 @@ fun SettingsScreen() {
                     val n = cz.kuba.dash407.data.QuickDial.allContacts(context).size
                     val h = cz.kuba.dash407.data.QuickDial.callHandler(context)
                     phoneInfo = "Kontakty čitelné v rádiu: $n" + (if (!cz.kuba.dash407.data.QuickDial.canRead(context)) " (chybí povolení Kontakty)" else "") +
-                        " · Volání obslouží: " + (h ?: "žádná aplikace")
+                        " · Volání obslouží: " + (h ?: "žádná aplikace") + "\n" + cz.kuba.dash407.data.CallState.diagnostics(context)
                 }, shape = RoundedCornerShape(16.dp)) { Text("Zkontrolovat") }
             }
         }

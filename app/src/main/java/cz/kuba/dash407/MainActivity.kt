@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -267,6 +268,13 @@ private fun AppRoot() {
       ) {
         HomeRoot()
         PanelHost()
+        // 6.0.4: okno hovoru, když ho nad aplikacemi neukazuje služba lišt (ta je vypnutá nebo neběží).
+        val call by cz.kuba.dash407.data.CallState.state.collectAsState()
+        val callShown by cz.kuba.dash407.bar.TopBarService.callShown.collectAsState()
+        if (call.visible && !callShown) androidx.compose.ui.viewinterop.AndroidView(
+            factory = { cz.kuba.dash407.bar.CallBarView(it) },
+            modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter).fillMaxWidth()
+        )
       }
         // Aktualizace z GitHubu a novinky po aktualizaci – až po úvodní animaci.
         if (!intro && !IntroState.preview) cz.kuba.dash407.ui.UpdateDialogs()
