@@ -18,5 +18,7 @@ class Dash407App : Application() {
         NetQueue.init(this)
         Backup.init()
         cz.kuba.dash407.data.CallState.init(this)
+        cz.kuba.dash407.car.ClimateLink.init(this)
+        cz.kuba.dash407.data.SpeedLimit.init(this)
     }
 }

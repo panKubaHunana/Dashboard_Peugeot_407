@@ -198,6 +198,25 @@ fun SettingsScreen() {
             }
             val last = cz.kuba.dash407.data.AutoStart.last()
             Text("Poslední automatické spuštění: " + last.ifBlank { "zatím žádné" }, color = Palette.Muted, fontSize = 13.sp)
+            // 6.0.4: rádio má vlastní volbu spouštěče, na tu z Androidu se po startu neptá.
+            var radioHome by remember { mutableStateOf(cz.kuba.dash407.car.RadioLauncher.current()) }
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                while (true) { kotlinx.coroutines.delay(2000); radioHome = cz.kuba.dash407.car.RadioLauncher.current() }
+            }
+            radioHome?.let { home ->
+                val mine = home == context.packageName
+                Text(
+                    "Spouštěč nastavený v rádiu: " + (if (mine) "Dash 407" else "$home – rádio po startu otevře tuto aplikaci místo Dash 407"),
+                    color = if (mine) Palette.Muted else Palette.Amber, fontSize = 13.sp
+                )
+                Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!mine) cz.kuba.dash407.ui.Pill("Nastavit Dash 407 v rádiu", false) { cz.kuba.dash407.car.RadioLauncher.useDash(context) }
+                    else if (cz.kuba.dash407.car.RadioLauncher.original() != null) {
+                        cz.kuba.dash407.ui.Pill("Vrátit původní spouštěč", false) { cz.kuba.dash407.car.RadioLauncher.giveBack(context) }
+                    }
+                }
+                Text("Rádio se po změně může samo restartovat.", color = Palette.Muted, fontSize = 13.sp)
+            }
         }
 
         var phoneInfo by remember { mutableStateOf<String?>(null) }
@@ -363,9 +382,12 @@ fun SettingsScreen() {
                 Text(stringResource(R.string.settings_about_version, BuildConfig.VERSION_NAME), color = Palette.Muted, fontSize = 15.sp)
                 Text(
                     "Vlastní prostředí pro Peugeot 407 SW s jednotkou ROCO K706. Kód je původní. " +
-                        "Mapové podklady © Seznam.cz a.s. a další (Mapy.com), počasí Open-Meteo, rychlostní limity © přispěvatelé OpenStreetMap.",
+                        "Mapové podklady © Seznam.cz a.s. a další (Mapy.com), počasí Open-Meteo, rychlostní limity a mapa silnic © přispěvatelé OpenStreetMap (ODbL), úprava Overture Maps.",
                     color = Palette.Muted, fontSize = 15.sp
                 )
+                // 6.0.4: podle čeho se právě řídí barva rychloměru.
+                val road by cz.kuba.dash407.data.SpeedLimit.source.collectAsState()
+                Text("Typ silnice: $road (${cz.kuba.dash407.data.SpeedLimit.mapInfo()})", color = Palette.Muted, fontSize = 13.sp)
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -477,6 +499,9 @@ private fun BarsCard() {
             "Hlasitost ze spodní lišty: " + vol.ifBlank { "zatím nezkoušeno" },
             color = if (vol.contains("BEZ ZMĚNY")) Palette.Amber else Palette.Muted, fontSize = 13.sp
         )
+        // 6.0.4: jestli auto posílá stav klimatizace (signalizace na spodní liště).
+        val climate by cz.kuba.dash407.car.ClimateLink.state.collectAsState()
+        Text(androidx.compose.runtime.remember(climate) { cz.kuba.dash407.car.ClimateLink.diagnostics(context) }, color = Palette.Muted, fontSize = 13.sp)
         if (!perm) {
             Text(
                 "Lišty Dash 407 i skrytí lišt potřebují jednorázové povolení z počítače přes ADB: " +

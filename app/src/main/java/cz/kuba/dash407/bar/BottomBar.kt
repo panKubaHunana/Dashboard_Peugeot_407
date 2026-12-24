@@ -83,11 +83,15 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        watch = MainScope().launch { AppearanceStore.state.collect { invalidate() } }
+        watch = MainScope().launch {
+            launch { cz.kuba.dash407.car.ClimateLink.state.collect { invalidate() } }
+            AppearanceStore.state.collect { invalidate() }
+        }
     }
 
     override fun onDetachedFromWindow() {
         watch?.cancel(); watch = null
+        removeCallbacks(repeat)
         super.onDetachedFromWindow()
     }
 
@@ -96,12 +100,55 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
     override fun onDraw(c: Canvas) {
         BarBackground.draw(this, c, p)
         art?.let { c.drawBitmap(it, null, RectF(0f, 0f, width.toFloat(), 170f * unit()), p) }
+        cz.kuba.dash407.car.ClimateLink.state.value?.let { drawClimate(c, it) }
         if (pressed >= 0) {
             val k = keys[pressed]; val u = unit()
             p.style = Paint.Style.FILL; p.color = Color.argb(46, 255, 255, 255)
             val r = RectF((k.cx - k.w / 2) * u, (k.cy - k.h / 2) * u, (k.cx + k.w / 2) * u, (k.cy + k.h / 2) * u)
             val rad = if (k.round) r.width() / 2 else 16f * u
             c.drawRoundRect(r, rad, rad, p)
+        }
+    }
+
+    /**
+     * 6.0.4: co je v autě zapnuté, má zelený rámeček. U odmlžování písmeno P (přední) a Z (zadní sklo),
+     * u ventilátoru číslo stupně.
+     */
+    private fun drawClimate(c: Canvas, s: cz.kuba.dash407.car.Climate) {
+        val u = unit()
+        fun light(i: Int, on: Boolean, label: String = "") {
+            if (!on) return
+            val k = keys[i]
+            val r = RectF((k.cx - k.w / 2) * u, (k.cy - k.h / 2) * u, (k.cx + k.w / 2) * u, (k.cy + k.h / 2) * u)
+            p.shader = null
+            p.style = Paint.Style.FILL; p.color = Color.argb(50, 0x3D, 0xE0, 0x6A)
+            c.drawRoundRect(r, 8f * u, 8f * u, p)
+            p.style = Paint.Style.STROKE; p.strokeWidth = 3f * u; p.color = Color.rgb(0x3D, 0xE0, 0x6A)
+            c.drawRoundRect(r, 8f * u, 8f * u, p)
+            p.style = Paint.Style.FILL
+            if (label.isNotEmpty()) {
+                p.textSize = 12f * u; p.typeface = android.graphics.Typeface.DEFAULT_BOLD; p.textAlign = Paint.Align.CENTER
+                val w = maxOf(17f * u, p.measureText(label) + 8f * u)
+                val tag = RectF(r.right + 6f * u - w, r.top - 5f * u, r.right + 6f * u, r.top + 12f * u)
+                c.drawRoundRect(tag, 8.5f * u, 8.5f * u, p)
+                p.color = Color.BLACK
+                c.drawText(label, tag.centerX(), tag.centerY() + 4.3f * u, p)
+            }
+        }
+        light(2, s.ac)
+        light(3, s.airDown && !s.airFace)
+        light(4, s.airDown && s.airFace)
+        light(5, s.airFace && !s.airDown)
+        light(6, s.frontDefrost || s.rearDefrost, (if (s.frontDefrost) "P" else "") + (if (s.rearDefrost) "Z" else ""))
+        light(7, s.fan > 0, s.fan.toString())
+    }
+
+    /** 6.0.4: při držení se hlasitost mění dál, jako na tlačítkách rádia. */
+    private val repeat = object : Runnable {
+        override fun run() {
+            if (pressed != 0 && pressed != 1) return
+            svc.volume(pressed == 0)
+            postDelayed(this, 200)
         }
     }
 
@@ -116,10 +163,9 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
     /** Funkce tlačítek (pořadí jako [keys]). Klimatizace (2–7) zatím nic nedělá. */
     private fun action(i: Int) {
         when (i) {
-            0 -> svc.volume(true)
-            1 -> svc.volume(false)
+            0, 1 -> Unit // hlasitost reaguje už při stisku (viz repeat)
             // 6.0.3: klimatizace zatím nejde ovládat – aspoň říct proč, místo tichého klepnutí.
-            in 2..7 -> android.widget.Toast.makeText(svc, "Klimatizaci zatím Dash 407 neovládá – zjišťujeme, co posílá CAN box", android.widget.Toast.LENGTH_SHORT).show()
+            in 2..7 -> android.widget.Toast.makeText(svc, "Klimatizaci Dash 407 neovládá, zeleně jen ukazuje, co je zapnuté", android.widget.Toast.LENGTH_SHORT).show()
             8 -> svc.app(cz.kuba.dash407.data.Prefs.YT_MUSIC, "YouTube Music")
             9 -> cz.kuba.dash407.nav.Mapy.openApp(svc)
             10 -> svc.dash("car")
@@ -133,12 +179,22 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { pressed = hit(e.x, e.y); invalidate() }
+            MotionEvent.ACTION_DOWN -> {
+                pressed = hit(e.x, e.y); invalidate()
+                removeCallbacks(repeat)
+                if (pressed == 0 || pressed == 1) {
+                    svc.volume(pressed == 0)
+                    postDelayed(repeat, 500)
+                }
+            }
+            MotionEvent.ACTION_MOVE -> if ((pressed == 0 || pressed == 1) && hit(e.x, e.y) != pressed) {
+                pressed = -1; removeCallbacks(repeat); invalidate()
+            }
             MotionEvent.ACTION_UP -> {
-                val k = pressed; pressed = -1; invalidate()
+                val k = pressed; pressed = -1; removeCallbacks(repeat); invalidate()
                 if (k >= 0 && hit(e.x, e.y) == k) action(k)
             }
-            MotionEvent.ACTION_CANCEL -> { pressed = -1; invalidate() }
+            MotionEvent.ACTION_CANCEL -> { pressed = -1; removeCallbacks(repeat); invalidate() }
         }
         return true // dotyk nesmí projít na lištu rádia pod námi
     }

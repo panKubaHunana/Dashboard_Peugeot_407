@@ -137,6 +137,7 @@ class TopBarService : AccessibilityService() {
     override fun onDestroy() {
         watch?.cancel(); watch = null
         callWatch?.cancel(); callWatch = null
+        volumeThread.shutdown()
         showCall(false)
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         bar?.let { v -> try { wm.removeView(v) } catch (e: Exception) { } }
@@ -157,37 +158,45 @@ class TopBarService : AccessibilityService() {
         } catch (e: Exception) { }
     }
 
+    private val main = Handler(Looper.getMainLooper())
+    private val volumeThread = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var volumeToast: Toast? = null
+
     /**
-     * 3.0.4: hlasitost z tlačítek spodní lišty. 6.0.3: v 6.0.2 v rádiu nefungovala – zkouší se postupně
-     * hudba (STREAM_MUSIC), pak „aktivní“ hlasitost systému a výsledek se zapíše do Nastavení › Lišty,
-     * abychom poznali, jestli rádio hlasitost řídí přes Android, nebo jen přes MCU.
+     * Hlasitost z tlačítek spodní lišty. 6.0.4: mění přímo hlasitost rádia ([RadioVolume]), protože hlasitost
+     * Androidu v tomto rádiu na zvuk nepůsobí; ta zůstává jen pro zařízení bez firmwaru QF (tablet).
+     * Výsledek posledního klepnutí je v Nastavení › Lišty.
      */
     fun volume(up: Boolean) {
-        val dir = if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
+        volumeThread.execute {
+            val r = cz.kuba.dash407.car.RadioVolume.step(this, up)
+            main.post {
+                if (r == null) androidVolume(up)
+                else volumeResult(up, "${r.way} · ${r.before} → ${r.after} / ${cz.kuba.dash407.car.RadioVolume.MAX}", r.ok, "Hlasitost ${r.after}")
+            }
+        }
+    }
+
+    private fun androidVolume(up: Boolean) {
         val audio = try { getSystemService(Context.AUDIO_SERVICE) as AudioManager } catch (e: Exception) { null } ?: return
         fun music() = try { audio.getStreamVolume(AudioManager.STREAM_MUSIC) } catch (e: Exception) { -1 }
         val max = try { audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC) } catch (e: Exception) { -1 }
         val before = music()
-        val fixed = try { audio.isVolumeFixed } catch (e: Exception) { false }
-        var how = ""
         try {
-            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, AudioManager.FLAG_SHOW_UI)
-            how = "hudba"
-        } catch (e: Exception) { how = "hudba: ${e.javaClass.simpleName}" }
-        var after = music()
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+        } catch (e: Exception) { }
+        val after = music()
         val atEdge = (up && before >= max) || (!up && before <= 0)
-        if (after == before && !atEdge) {
-            try {
-                audio.adjustSuggestedStreamVolume(dir, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI)
-                how += " + systém"
-            } catch (e: Exception) { how += " + systém: ${e.javaClass.simpleName}" }
-            after = music()
-        }
-        val ok = after != before || atEdge
-        val msg = (if (up) "+" else "−") + " · $how · hudba $before → $after / $max" +
-            (if (fixed) " · pevná hlasitost" else "") + (if (ok) "" else " · BEZ ZMĚNY")
-        lastVolume.value = java.text.SimpleDateFormat("H:mm:ss", java.util.Locale("cs")).format(java.util.Date()) + " " + msg
-        if (!ok) Toast.makeText(this, "Hlasitost se nezměnila (podrobnosti v Nastavení › Lišty)", Toast.LENGTH_SHORT).show()
+        volumeResult(up, "Android · hudba $before → $after / $max", after != before || atEdge, null)
+    }
+
+    private fun volumeResult(up: Boolean, msg: String, ok: Boolean, shown: String?) {
+        lastVolume.value = java.text.SimpleDateFormat("H:mm:ss", java.util.Locale("cs")).format(java.util.Date()) + " " +
+            (if (up) "+" else "−") + " · " + msg + (if (ok) "" else " · BEZ ZMĚNY")
+        val text = if (ok) shown ?: return else "Hlasitost se nezměnila (podrobnosti v Nastavení › Lišty)"
+        // Při držení tlačítka jen přepsat poslední hlášku, ne řadit další za sebe.
+        volumeToast?.cancel()
+        volumeToast = Toast.makeText(this, text, Toast.LENGTH_SHORT).also { it.show() }
     }
 
     /** 3.0.4: spustí aplikaci podle balíčku; když chybí, otevře [web] (nebo ohlásí, že není nainstalovaná). */

@@ -1,6 +1,10 @@
 ## Dash 407 – verze 6.0.4
 
 - Telefon: okno probíhajícího hovoru se jménem, délkou hovoru a tlačítkem Zavěsit, u příchozího i Přijmout; je vidět i nad Mapy.com
+- Rychloměr: typ silnice (v obci, mimo obec, dálnice) z offline mapy ČR, funguje i bez internetu
+- Spodní lišta: hlasitost mění přímo zesilovač rádia, podržením se mění plynule
+- Spodní lišta: zapnutá klimatizace, vyhřívání oken, směr vzduchu a ventilátor svítí zeleně (pokud auto údaje posílá)
+- Spuštění: Dash 407 jde nastavit jako spouštěč přímo v rádiu (Nastavení › Spuštění po zapnutí rádia)
 
 ## Dash 407 – verze 6.0.3
 

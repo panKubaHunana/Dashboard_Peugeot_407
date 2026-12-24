@@ -65,6 +65,8 @@ android {
         compose = true
         buildConfig = true
     }
+    // Offline mapa silnic se čte po kouscích přímo z APK.
+    androidResources { noCompress += "bin" }
     lint {
         abortOnError = false
     }

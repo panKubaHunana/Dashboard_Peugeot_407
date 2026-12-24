@@ -24,8 +24,8 @@ enum class RoadZone(val label: String, val orangeFrom: Int, val redFrom: Int) {
         }
 
         /** Silnice pro auta (chodníky, cyklostezky a polní cesty se nepočítají). */
-        private val CAR_ROADS = setOf(
-            "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link",
+        internal val CAR_ROADS = setOf(
+            "motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link",
             "tertiary", "tertiary_link", "unclassified", "residential", "living_street",
         )
     }
