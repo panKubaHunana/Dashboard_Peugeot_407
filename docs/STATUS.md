@@ -1,6 +1,6 @@
 # DASH 407 – stav
 
-- Verze 6.0.11 (návrh 25. 12. 2026): ruční záchrana zhaslého displeje z horní lišty (`car/CallScreen.kt` touched/rescue). Neověřeno v rádiu.
+- Verze 6.0.11 (vydána 25. 12. 2026): ruční záchrana zhaslého displeje z horní lišty (`car/CallScreen.kt` touched/rescue). Neověřeno v rádiu.
 - Verze 6.0.10 (vydána 25. 12. 2026): zavěšení příkazem 5 (příkazy 1–3 rádio bez své obrazovky hovoru zahodí); po hovoru `car/CallScreen.kt` zapisuje stav displeje a znovu ho rozsvítí (černá obrazovka po hovoru, příčina nepotvrzená). Neověřeno v rádiu.
 - Verze 6.0.9 (vydána 25. 12. 2026): panel jasu tahem dolů z horní lišty (`bar/BrightnessView.kt`, `data/Brightness.kt`, systémový jas Androidu). Neověřeno v rádiu; hodnoty ukazuje Nastavení › Lišty.
 - Verze 6.0.8 (vydána 25. 12. 2026): `car/TripGuard.kt` ve verzi 6.0.6 obrazovku TRIP v autě nezavřel (příčina nezjištěna); nově nezávisí na názvu aplikace a zapisuje cizí obrazovky do Nastavení › Lišty.
