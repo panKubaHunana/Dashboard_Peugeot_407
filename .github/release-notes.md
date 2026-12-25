@@ -1,3 +1,8 @@
+## Dash 407 – verze 6.0.10
+
+- Telefon: tlačítko Zavěsit ukončí hovor, i když není otevřený telefon rádia
+- Telefon: pojistka proti černé obrazovce po hovoru, průběh hovorů je v Nastavení › Telefon a kontakty
+
 ## Dash 407 – verze 6.0.9
 
 - Horní lišta: tahem prstu dolů se otevře panel jasu obrazovky

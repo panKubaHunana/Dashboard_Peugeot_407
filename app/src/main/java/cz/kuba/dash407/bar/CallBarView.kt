@@ -80,6 +80,8 @@ class CallBarView(context: Context) : View(context) {
     /** Tlačítka zprava doleva: velké akce u kraje, křížek nejdál od nich. */
     private fun buttons(): List<Btn> = when {
         !control -> listOf(Btn.PHONE, Btn.HIDE)
+        // 6.0.10: když rádio příkaz neprovedlo, nabídnout i jeho vlastní telefon.
+        call.failed -> listOf(Btn.END, Btn.PHONE, Btn.HIDE)
         call.phase == CallPhase.RINGING -> listOf(Btn.END, Btn.ANSWER, Btn.HIDE)
         else -> listOf(Btn.END, Btn.HIDE)
     }

@@ -230,6 +230,10 @@ fun SettingsScreen() {
                 color = Palette.Text, fontSize = 15.sp
             )
             phoneInfo?.let { Text(it, color = Palette.Muted, fontSize = 13.sp) }
+            // 6.0.10: průběh posledních hovorů (bez jmen a čísel).
+            val calls by cz.kuba.dash407.data.CallLog.lines.collectAsState()
+            androidx.compose.runtime.LaunchedEffect(Unit) { cz.kuba.dash407.data.CallLog.load() }
+            Text("Průběh posledních hovorů:\n" + calls.ifEmpty { listOf("zatím žádný") }.joinToString("\n"), color = Palette.Muted, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { choosePhone = true }, shape = RoundedCornerShape(16.dp)) { Text("Vybrat aplikaci") }
                 OutlinedButton(onClick = {

@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 object Brightness {
     private const val MAX = 255
     /** Nikdy ne na nulu: se zhasnutým podsvícením rádio zahazuje dotyky. */
-    private const val MIN = 10
+    const val MIN = 10
 
     private val _last = MutableStateFlow("")
     /** Poslední změna pro Nastavení › Lišty. */

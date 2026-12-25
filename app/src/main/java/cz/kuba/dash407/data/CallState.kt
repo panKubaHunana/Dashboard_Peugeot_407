@@ -42,6 +42,14 @@ object CallState {
     private const val CMD_REJECT = 1
     private const val CMD_ACCEPT = 2
     private const val CMD_HANG_UP = 3
+    /**
+     * 6.0.10: ukončí hovor vždy. Příkazy 1–3 rádio provede, jen když je vidět jeho vlastní obrazovka hovoru,
+     * jinak je bez chyby zahodí; proto Zavěsit z Dashe nic nedělalo.
+     * Zdroj: https://github.com/ril3y/cart-dash (docs/research/k706-qf-bluetooth-sms.md), rozbor stejné aplikace rádia.
+     */
+    private const val CMD_CANCEL = 5
+    /** Za jak dlouho zkusit další příkaz, když rádio předchozí nepotvrdí. */
+    private const val NEXT_MS = 1_200L
 
     /** Jak dlouho ukazovat „Vytáčím…“, když rádio hovor nepotvrdí. */
     const val UNCONFIRMED_MS = 30_000L
@@ -67,6 +75,7 @@ object CallState {
     private val commandTimeout = Runnable {
         val c = _state.value
         if (c.active && c.pending) {
+            CallLog.add("rádio příkaz nepotvrdilo")
             // Nepotvrzený hovor po odeslaném zavěšení už neukazujeme, u potvrzeného přiznáme neúspěch.
             set(if (c.confirmed) c.copy(pending = false, failed = true) else CallInfo())
         }
@@ -122,10 +131,11 @@ object CallState {
     /** Schová okno jen pro tento hovor, hovor běží dál. */
     fun hide() { set(_state.value.copy(hidden = true)) }
 
-    fun answer() = command(CMD_ACCEPT)
+    fun answer() = command("přijmout", CMD_ACCEPT, CMD_ACCEPT)
 
     /** Ukončí hovor; vyzvánějící odmítne. */
-    fun hangUp() = command(if (_state.value.phase == CallPhase.RINGING) CMD_REJECT else CMD_HANG_UP)
+    fun hangUp() =
+        if (_state.value.phase == CallPhase.RINGING) command("odmítnout", CMD_REJECT, CMD_CANCEL) else command("zavěsit", CMD_CANCEL, CMD_HANG_UP)
 
     /** Otevře telefon rádia (když ho Dash neumí ovládat přímo). */
     fun openPhone(context: Context) {
@@ -179,28 +189,44 @@ object CallState {
         }
     }
 
-    private fun command(code: Int) {
+    /**
+     * Pošle příkazy po řadě, dokud rádio změnu hovoru nepotvrdí. Každý další jde až po [NEXT_MS],
+     * kdyby předchozí neudělal nic.
+     */
+    private fun command(what: String, vararg codes: Int) {
         val c = _state.value
-        val b = binder
-        if (!c.active || c.pending || b == null) return
+        if (!c.active || c.pending || binder == null) return
         set(c.copy(pending = true, failed = false))
         main.removeCallbacks(commandTimeout)
         main.postDelayed(commandTimeout, COMMAND_MS)
+        send(what, codes.toList(), c.phase)
+    }
+
+    private fun send(what: String, codes: List<Int>, phase: CallPhase) {
+        val b = binder ?: return
+        val code = codes.firstOrNull() ?: return
         thread(name = "dash407-call") {
             val data = Parcel.obtain()
             val reply = Parcel.obtain()
-            try {
+            val error = try {
                 data.writeInterfaceToken(DESCRIPTOR)
                 b.transact(code, data, reply, 0)
                 reply.readException()
+                null
             } catch (e: Exception) {
                 // Výsledek pozná až zpráva o hovoru; když nepřijde, okno po chvíli ohlásí neúspěch.
                 Log.w(TAG, "příkaz $code pro telefon rádia selhal", e)
+                e
             } finally {
                 data.recycle()
                 reply.recycle()
             }
+            main.post { CallLog.add("$what: příkaz $code " + (error?.let { "selhal (${it.javaClass.simpleName})" } ?: "odeslán")) }
         }
+        main.postDelayed({
+            val now = _state.value
+            if (now.active && now.pending && now.phase == phase) send(what, codes.drop(1), phase)
+        }, NEXT_MS)
     }
 
     /** Pro Nastavení › Telefon a kontakty › Zkontrolovat (bez jmen a čísel). */
