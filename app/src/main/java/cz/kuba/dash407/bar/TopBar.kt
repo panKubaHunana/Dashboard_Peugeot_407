@@ -53,7 +53,10 @@ class TopBarService : AccessibilityService() {
     private var watch: kotlinx.coroutines.Job? = null
     private var callBar: CallBarView? = null
     private var callWatch: kotlinx.coroutines.Job? = null
-    private val trip = cz.kuba.dash407.car.TripGuard(this, { rootInActiveWindow }, ::back)
+    private val trip = cz.kuba.dash407.car.TripGuard(
+        this, { rootInActiveWindow },
+        { try { windows.mapNotNull { it.root } } catch (e: Exception) { emptyList() } }, ::back
+    )
 
     override fun onServiceConnected() {
         super.onServiceConnected()

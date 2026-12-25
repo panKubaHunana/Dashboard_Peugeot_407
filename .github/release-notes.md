@@ -1,3 +1,7 @@
+## Dash 407 – verze 6.0.8
+
+- Volant: spolehlivější zavření obrazovky výrobce po stisku TRIP
+
 ## Dash 407 – verze 6.0.7
 
 - GPS: když poloha za jízdy přestane chodit, Dash si ji sám obnoví a neukazuje starou rychlost

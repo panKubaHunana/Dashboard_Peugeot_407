@@ -481,13 +481,13 @@ private fun BarsCard() {
         }
         // 6.0.6: tlačítko TRIP na volantu nemá přepínat do aplikace výrobce (hlídá služba lišt).
         val trip by cz.kuba.dash407.car.TripGuard.enabled.collectAsState()
-        val tripLast by cz.kuba.dash407.car.TripGuard.last.collectAsState()
+        val tripLast by cz.kuba.dash407.car.TripGuard.log.collectAsState()
         Text("Tlačítko TRIP na volantu (potřebuje aspoň jednu lištu Dash 407)", color = Palette.Text, fontSize = 16.sp)
         Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             cz.kuba.dash407.ui.Pill("Zůstat v aplikaci", trip) { cz.kuba.dash407.car.TripGuard.set(true) }
             cz.kuba.dash407.ui.Pill("Otevřít počítač rádia", !trip) { cz.kuba.dash407.car.TripGuard.set(false) }
         }
-        Text("Obrazovka výrobce: " + tripLast.ifBlank { "zatím nezavřena" }, color = Palette.Muted, fontSize = 13.sp)
+        Text("Poslední cizí obrazovky:\n" + tripLast.ifEmpty { listOf("zatím žádná") }.joinToString("\n"), color = Palette.Muted, fontSize = 13.sp)
         val perm = cz.kuba.dash407.data.Bars.hasPermission(context)
         val sys = cz.kuba.dash407.data.Bars.supported
         val diag = remember(top, bottom, running, err) { cz.kuba.dash407.bar.TopBar.diagnostics(context) }

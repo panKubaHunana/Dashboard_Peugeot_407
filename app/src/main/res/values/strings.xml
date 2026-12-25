@@ -3,7 +3,7 @@
     <string name="app_name">Dash 407</string>
     <string name="media_listener_label">Dash 407 – právě hraje</string>
     <string name="top_bar_label">Dash 407 – lišty</string>
-    <string name="top_bar_desc">Vlastní horní a spodní lišta Dash 407 místo lišt rádia. Horní má šest tlačítek (Aplikace, Domů, předchozí a další skladba, Nastavení Androidu, Zpět). Čte jen texty v oknech rádia, aby po stisku TRIP na volantu zavřela obrazovku výrobce. Nic neukládá ani neposílá.</string>
+    <string name="top_bar_desc">Vlastní horní a spodní lišta Dash 407 místo lišt rádia. Horní má šest tlačítek (Aplikace, Domů, předchozí a další skladba, Nastavení Androidu, Zpět). Texty v otevřených oknech čte jen proto, aby po stisku TRIP na volantu zavřela obrazovku výrobce; texty neukládá ani neposílá.</string>
 
     <!-- Spodní lišta -->
     <string name="tab_home">Domů</string>
