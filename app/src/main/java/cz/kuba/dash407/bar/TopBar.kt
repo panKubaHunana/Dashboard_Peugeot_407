@@ -131,7 +131,9 @@ class TopBarService : AccessibilityService() {
         try {
             if (top && bar == null) {
                 val v = TopBarView(this)
-                wm.addView(v, barParams(HEIGHT, Gravity.TOP or Gravity.START))
+                wm.addView(v, barParams(HEIGHT, Gravity.TOP or Gravity.START).also {
+                    it.flags = it.flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH // 6.0.11: záchrana zhaslého displeje
+                })
                 bar = v
             } else if (!top) {
                 bar?.let { v -> try { wm.removeView(v) } catch (e: Exception) { } }
@@ -268,6 +270,14 @@ class TopBarService : AccessibilityService() {
         performGlobalAction(GLOBAL_ACTION_BACK)
     }
 
+    /** 6.0.11: podržení horní lišty, když displej zhasne a nereaguje. */
+    fun rescueScreen() {
+        cz.kuba.dash407.car.CallScreen.rescue {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+        }
+        Toast.makeText(this, "Obnovuji displej", Toast.LENGTH_SHORT).show()
+    }
+
     fun switchOff() {
         BarModes.dashOff(this)
         Toast.makeText(this, "Lišty Dash 407 vypnuté, lišty rádia jsou zpět (zapneš je v Nastavení › Lišty)", Toast.LENGTH_LONG).show()
@@ -399,6 +409,8 @@ class TopBarView(private val svc: TopBarService) : View(svc) {
     private var downX = 0f
     private var downY = 0f
     private var pulled = false
+    /** 6.0.11: kontejnery oken rádio při zhaslém displeji o dotyk připraví, samotné View lišty ho dostane. */
+    private val hold = Runnable { if (pressed != 1) { pressed = -1; invalidate() }; svc.rescueScreen() }
     private val r = 43f
 
     init { setLayerType(LAYER_TYPE_SOFTWARE, null) } // software kvůli stínům (setShadowLayer)
@@ -424,6 +436,7 @@ class TopBarView(private val svc: TopBarService) : View(svc) {
 
     override fun onDetachedFromWindow() {
         watch?.cancel(); watch = null
+        removeCallbacks(hold)
         super.onDetachedFromWindow()
     }
 
@@ -473,6 +486,7 @@ class TopBarView(private val svc: TopBarService) : View(svc) {
     private val ICON_SCALE = 1.25f
     /** Kolik pixelů dolů je tah, ne klepnutí. */
     private val PULL = 36f
+    private val HOLD_MS = 5_000L
 
     /** Barvy ikon zleva: Aplikace, Domů, Předchozí, Další, Nastavení, Zpět (stejné jako v Sandboxu lista.js). */
     private val IconColors = intArrayOf(0xFFFFFFFF.toInt(), 0xFFF3D46B.toInt(), 0xFF7FB2F0.toInt(), 0xFF7FB2F0.toInt(), 0xFFD2693C.toInt(), 0xFFF0504A.toInt())
@@ -530,18 +544,23 @@ class TopBarView(private val svc: TopBarService) : View(svc) {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { pressed = hit(e.x, e.y); downAt = e.eventTime; downX = e.x; downY = e.y; pulled = false; invalidate() }
+            MotionEvent.ACTION_DOWN -> { pressed = hit(e.x, e.y); downAt = e.eventTime; downX = e.x; downY = e.y; pulled = false; invalidate()
+                cz.kuba.dash407.car.CallScreen.touched()
+                removeCallbacks(hold); postDelayed(hold, HOLD_MS)
+            }
+            MotionEvent.ACTION_OUTSIDE -> cz.kuba.dash407.car.CallScreen.touched()
             // 6.0.9: tah dolů odkudkoli z lišty (i přes tlačítko) otevře panel jasu; tlačítko se pak nespustí.
             MotionEvent.ACTION_MOVE -> {
                 val dy = e.y - downY
                 if (!pulled && dy > PULL && dy > kotlin.math.abs(e.x - downX)) {
-                    pulled = true; pressed = -1; invalidate()
+                    pulled = true; pressed = -1; removeCallbacks(hold); invalidate()
                     svc.showBrightness(true)
                 }
             }
             MotionEvent.ACTION_UP -> {
                 val i = pressed
                 pressed = -1
+                removeCallbacks(hold)
                 invalidate()
                 if (i >= 0 && i == hit(e.x, e.y)) {
                     performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
@@ -555,7 +574,7 @@ class TopBarView(private val svc: TopBarService) : View(svc) {
                     }
                 }
             }
-            MotionEvent.ACTION_CANCEL -> { pressed = -1; invalidate() }
+            MotionEvent.ACTION_CANCEL -> { pressed = -1; removeCallbacks(hold); invalidate() }
         }
         return true
     }

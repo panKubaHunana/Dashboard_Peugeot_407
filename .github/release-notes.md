@@ -1,3 +1,7 @@
+## Dash 407 – verze 6.0.11
+
+- Displej: když zhasne, vrátí ho 5 rychlých klepnutí kamkoli nebo podržení horní lišty na 5 s, bez resetu rádia
+
 ## Dash 407 – verze 6.0.10
 
 - Telefon: tlačítko Zavěsit ukončí hovor, i když není otevřený telefon rádia

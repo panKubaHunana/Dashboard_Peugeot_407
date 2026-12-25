@@ -468,7 +468,8 @@ private fun BarsCard() {
     Card(
         "Lišty",
         "Horní i spodní lišta má tři stavy. Rádio = původní lišta výrobce. Dash 407 = naše lišta nakreslená přesně přes ni. " +
-            "Skrytá = lišta zmizí a plocha se zvětší. Pojistka: podržením Domů na horní liště Dash 407 na 3 s se naše lišty vypnou a vrátí se lišty rádia."
+            "Skrytá = lišta zmizí a plocha se zvětší. Pojistka: podržením Domů na horní liště Dash 407 na 3 s se naše lišty vypnou a vrátí se lišty rádia. " +
+            "Když zhasne displej: klepni 5× rychle kamkoli, nebo podrž horní lištu Dash 407 na 5 s. Když to nestačí, do 30 s ji podrž znovu – displej se vypne a zapne."
     ) {
         val modes = listOf(
             cz.kuba.dash407.bar.BarMode.RADIO to "Rádio",
