@@ -21,6 +21,9 @@ data class Climate(
     val airUp: Boolean,
     val airFace: Boolean,
     val airDown: Boolean,
+    /** Nastavená teplota vlevo a vpravo, jak se ukazuje na liště; null = auto ji neposlalo. */
+    val left: String? = null,
+    val right: String? = null,
 )
 
 /**
@@ -80,7 +83,15 @@ object ClimateLink {
     private fun allowed(c: Context) =
         c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED
 
-    /** Zpráva typu 1: příznaky v bajtech 2 a 3, směr vzduchu a ventilátor v bajtu 4. */
+    /** Teplota je v půlstupních; krajní hodnoty jsou LO (nejchladnější) a HI (nejteplejší). */
+    private fun temperature(raw: Int): String? = when (raw) {
+        0xFE -> null
+        0 -> "LO"
+        0xFF -> "HI"
+        else -> "${raw / 2}${if (raw % 2 == 1) ",5" else ""}°"
+    }
+
+    /** Zpráva typu 1: příznaky v bajtech 2 a 3, směr vzduchu a ventilátor v bajtu 4, teploty v bajtech 7 a 8. */
     fun decode(d: ByteArray): Climate? {
         fun u(i: Int) = d[i].toInt() and 0xFF
         if (d.size < 11 || u(0) != MAGIC || u(1) != TYPE_CLIMATE) return null
@@ -92,6 +103,8 @@ object ClimateLink {
             airUp = u(4) and 0x80 != 0,
             airFace = u(4) and 0x40 != 0,
             airDown = u(4) and 0x20 != 0,
+            left = temperature(u(7)),
+            right = temperature(u(8)),
         )
     }
 

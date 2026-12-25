@@ -1,3 +1,8 @@
+## Dash 407 – verze 6.0.5
+
+- Rychloměr: u stojícího auta ukazuje 0 (odstraněný šum GPS)
+- Spodní lišta: nastavená teplota klimatizace vlevo a vpravo
+
 ## Dash 407 – verze 6.0.4
 
 - Telefon: okno probíhajícího hovoru se jménem, délkou hovoru a tlačítkem Zavěsit, u příchozího i Přijmout; je vidět i nad Mapy.com

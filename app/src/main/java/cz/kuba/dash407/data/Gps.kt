@@ -94,7 +94,7 @@ object Gps {
      */
     private fun publish(f: Fix, fake: Boolean = false) {
         _fix.value = f
-        _speedKmh.value = f.speedKmh?.roundToInt()
+        _speedKmh.value = shown(f.speedKmh)
         if (!fake) {
             Trip.onFix(f)
             FuelStops.onFix(f)
@@ -103,6 +103,18 @@ object Gps {
         SpeedLimit.onFix(f)
         RouteState.onFix(f)
         cz.kuba.dash407.nav.NavEngine.onFix(f)
+    }
+
+    private var moving = false
+
+    /**
+     * 6.0.5: GPS i u stojícího auta hlásí 1–2 km/h. Zobrazená rychlost proto naskočí až od 4 km/h
+     * a pod 2,5 km/h spadne na 0. Kniha jízd a navigace dál dostávají původní hodnotu ve [Fix].
+     */
+    private fun shown(kmh: Float?): Int? {
+        if (kmh == null) return null
+        moving = kmh >= if (moving) 2.5f else 4f
+        return if (moving) kmh.roundToInt() else 0
     }
 
     fun hasPermission(context: Context): Boolean =

@@ -312,6 +312,7 @@ private fun cardinal(deg: Float): String {
 fun CompassWidget(modifier: Modifier) {
     val look = LocalLook.current
     val fix by Gps.fix.collectAsState()
+    val speed by Gps.speedKmh.collectAsState()
     val bearing = fix?.bearing ?: 0f
     WidgetCard("Kompas", modifier) {
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -354,8 +355,8 @@ fun CompassWidget(modifier: Modifier) {
                 )
                 Text(fix?.altitude?.let { "${it.roundToInt()} m n. m." } ?: "výška –", color = Palette.Text, fontSize = 15.sp, maxLines = 1)
                 Text(
-                    fix?.speedKmh?.let { "${it.roundToInt()} km/h" } ?: "– km/h",
-                    color = rememberSpeedColor(fix?.speedKmh?.roundToInt(), Palette.Muted), fontSize = 15.sp, maxLines = 1
+                    speed?.let { "$it km/h" } ?: "– km/h",
+                    color = rememberSpeedColor(speed, Palette.Muted), fontSize = 15.sp, maxLines = 1
                 )
                 Text(fix?.accuracy?.let { "±${it.roundToInt()} m" } ?: "", color = Palette.Muted, fontSize = 14.sp, maxLines = 1)
             }

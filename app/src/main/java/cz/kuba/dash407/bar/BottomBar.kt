@@ -141,6 +141,15 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
         light(5, s.airFace && !s.airDown)
         light(6, s.frontDefrost || s.rearDefrost, (if (s.frontDefrost) "P" else "") + (if (s.rearDefrost) "Z" else ""))
         light(7, s.fan > 0, s.fan.toString())
+        // 6.0.5: nastavená teplota – vlevo vedle A/C, vpravo vedle ventilátoru.
+        fun temperature(text: String?, cx: Float) {
+            if (text == null) return
+            p.shader = null; p.style = Paint.Style.FILL; p.color = Color.WHITE
+            p.textSize = 24f * u; p.typeface = android.graphics.Typeface.DEFAULT_BOLD; p.textAlign = Paint.Align.CENTER
+            c.drawText(text, cx * u, 36.5f * u, p)
+        }
+        temperature(s.left, 170f)
+        temperature(s.right, 700f)
     }
 
     /** 6.0.4: při držení se hlasitost mění dál, jako na tlačítkách rádia. */
