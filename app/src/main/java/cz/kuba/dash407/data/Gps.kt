@@ -11,6 +11,7 @@ import android.location.LocationManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import cz.kuba.dash407.nav.RouteState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,8 +38,19 @@ data class Satellites(val used: Int = 0, val visible: Int = 0)
 /**
  * Poloha z GPS pro celé prostředí. Spouští ji aktivita i služba Jízda,
  * běží, dokud ji potřebuje aspoň jeden z nich.
+ *
+ * 6.0.7: Android umí přihlášené aplikaci polohu tiše přestat posílat, i když ji ostatní dostávají dál
+ * (25. 12. 2026 za jízdy zůstala na rychloměru stará rychlost). Proto se hlídá stáří poslední polohy, viz [guard].
  */
 object Gps {
+    private const val TICK_MS = 1_000L
+    /** Po této době bez polohy se rychlost přestane ukazovat, aby nestála na staré hodnotě. */
+    private const val STALE_MS = 4_000L
+    /** Po této době se poloha u Androidu objedná znovu; při dalším tichu se čekání zdvojnásobuje. */
+    private const val RENEW_MS = 6_000L
+    private const val RENEW_MAX_MS = 60_000L
+    private const val KEY_OUTAGE = "gps_outage"
+
     private val _speedKmh = MutableStateFlow<Int?>(null)
     val speedKmh: StateFlow<Int?> = _speedKmh
 
@@ -56,21 +68,26 @@ object Gps {
     private val users = HashSet<String>()
     @Volatile private var demo = false
 
-    private val listener = object : LocationListener {
-        override fun onLocationChanged(location: Location) {
-            if (demo) return
-            publish(
-                Fix(
-                    lat = location.latitude,
-                    lon = location.longitude,
-                    speedKmh = if (location.hasSpeed()) location.speed * 3.6f else null,
-                    bearing = if (location.hasBearing()) location.bearing else null,
-                    altitude = if (location.hasAltitude()) location.altitude else null,
-                    accuracy = if (location.hasAccuracy()) location.accuracy else null,
-                    time = System.currentTimeMillis()
-                )
-            )
-        }
+    private val main = Handler(Looper.getMainLooper())
+    private var listener: LocationListener = Listener()
+    /** Kdy přišla poslední poloha a kdy ji GPS změřila (čas od zapnutí rádia). */
+    private var heardAt = 0L
+    private var measuredAt = 0L
+    private var measuredTime = 0L
+    /** Polohu teď nedostáváme přihlášením, ale ptáme se na ni každou sekundu. */
+    private var asking = false
+    private var renewAfter = RENEW_MS
+    private var renewAt = 0L
+    private var renewed = 0
+    /** Od začátku přihlášení už aspoň jedna poloha přišla (jinak ticho znamená jen čekání na satelity). */
+    private var heardAny = false
+
+    private val _outage = MutableStateFlow("")
+    /** Poslední výpadek polohy, pro Nastavení. */
+    val outage: StateFlow<String> = _outage
+
+    private class Listener : LocationListener {
+        override fun onLocationChanged(location: Location) = received(location, fromListener = true)
 
         @Deprecated("Deprecated in Java")
         override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
@@ -78,6 +95,90 @@ object Gps {
         override fun onProviderDisabled(provider: String) {
             if (!demo) _speedKmh.value = null
         }
+    }
+
+    private fun received(location: Location, fromListener: Boolean) {
+        // Stejná poloha může přijít dvakrát (přihlášením i dotazem v [guard]).
+        if (location.elapsedRealtimeNanos == measuredAt && location.time == measuredTime) return
+        val now = SystemClock.elapsedRealtime()
+        if (heardAny && now - heardAt >= STALE_MS) noteOutage(now - heardAt, if (fromListener) "přihlášení" else "dotaz na systém")
+        measuredAt = location.elapsedRealtimeNanos
+        measuredTime = location.time
+        heardAt = now
+        heardAny = true
+        asking = !fromListener
+        if (fromListener) {
+            renewAfter = RENEW_MS
+            renewAt = now + RENEW_MS
+            renewed = 0
+        }
+        if (demo) return
+        publish(
+            Fix(
+                lat = location.latitude,
+                lon = location.longitude,
+                speedKmh = if (location.hasSpeed()) location.speed * 3.6f else null,
+                bearing = if (location.hasBearing()) location.bearing else null,
+                altitude = if (location.hasAltitude()) location.altitude else null,
+                accuracy = if (location.hasAccuracy()) location.accuracy else null,
+                time = System.currentTimeMillis()
+            )
+        )
+    }
+
+    /**
+     * Hlídač polohy: po chvíli ticha smaže starou rychlost, zeptá se Androidu na poslední polohu z GPS
+     * a objedná si ji znovu. Nové přihlášení vznikne dřív, než se zruší staré, takže se GPS nevypne.
+     */
+    private val guard = object : Runnable {
+        override fun run() {
+            if (!running) return
+            main.postDelayed(this, TICK_MS)
+            if (demo) return
+            val now = SystemClock.elapsedRealtime()
+            val silent = now - heardAt >= STALE_MS
+            if (!silent && !asking) return
+            if (!fromSystem(now) && silent) _speedKmh.value = null
+            if (now >= renewAt) {
+                renew()
+                renewAt = now + renewAfter
+                renewAfter = (renewAfter * 2).coerceAtMost(RENEW_MAX_MS)
+            }
+        }
+    }
+
+    /** Poslední poloha, kterou zná Android; použije se jen čerstvá a novější než naše. */
+    @SuppressLint("MissingPermission")
+    private fun fromSystem(now: Long): Boolean {
+        val l = try { manager?.getLastKnownLocation(LocationManager.GPS_PROVIDER) } catch (e: Exception) { null } ?: return false
+        if (l.elapsedRealtimeNanos == measuredAt || now - l.elapsedRealtimeNanos / 1_000_000 !in 0..STALE_MS) return false
+        // Příjem funguje, jen ho nedostáváme: přihlásit se hned znovu.
+        if (!asking) renewAt = now
+        received(l, fromListener = false)
+        return true
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun renew() {
+        val m = manager ?: return
+        val old = listener
+        val fresh = Listener()
+        try {
+            m.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, fresh, Looper.getMainLooper())
+            listener = fresh
+            m.removeUpdates(old)
+            renewed++
+        } catch (e: Exception) {
+            android.util.Log.w("Gps", "polohu nejde objednat znovu", e)
+        }
+    }
+
+    private fun noteOutage(ms: Long, way: String) {
+        val text = java.text.SimpleDateFormat("d. M. H:mm:ss", java.util.Locale("cs")).format(java.util.Date()) +
+            " · bez polohy ${ms / 1000} s · satelity ${_satellites.value.used} · obnovil: $way (pokusů $renewed)"
+        _outage.value = text
+        android.util.Log.w("Gps", text)
+        try { Prefs.shared().edit().putString(KEY_OUTAGE, text).apply() } catch (e: Exception) { }
     }
 
     private val gnss = object : GnssStatus.Callback() {
@@ -134,12 +235,20 @@ object Gps {
             if (m.allProviders.contains(LocationManager.GPS_PROVIDER)) {
                 m.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, listener, Looper.getMainLooper())
                 running = true
+                heardAny = false
+                heardAt = SystemClock.elapsedRealtime()
+                renewAfter = RENEW_MS
+                renewAt = heardAt + RENEW_MS
+                main.removeCallbacks(guard)
+                main.postDelayed(guard, TICK_MS)
             }
+            if (_outage.value.isEmpty()) _outage.value = try { Prefs.shared().getString(KEY_OUTAGE, "") ?: "" } catch (e: Exception) { "" }
             @Suppress("DEPRECATION")
             m.registerGnssStatusCallback(gnss, Handler(Looper.getMainLooper()))
             // Poslední známá poloha, aby mapa a počasí nečekaly na první fix.
             if (_fix.value == null) {
                 m.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { listener.onLocationChanged(it) }
+                heardAny = false
             }
         } catch (e: Exception) {
             running = false
@@ -156,6 +265,7 @@ object Gps {
         } catch (e: Exception) {
             // Nic k uklizení.
         }
+        main.removeCallbacks(guard)
         running = false
     }
 

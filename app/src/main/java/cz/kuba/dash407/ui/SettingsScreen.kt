@@ -72,6 +72,7 @@ fun SettingsScreen() {
     val scope = rememberCoroutineScope()
     val demo by Prefs.demo.collectAsState()
     val gpsAllowed by Gps.allowed.collectAsState()
+    val gpsOutage by Gps.outage.collectAsState()
     val media by NowPlaying.state.collectAsState()
     val mapyKey by Prefs.mapyKey.collectAsState()
     val home by Prefs.homeAddress.collectAsState()
@@ -339,7 +340,7 @@ fun SettingsScreen() {
 
         SettingCard(
             stringResource(R.string.settings_location_title),
-            if (gpsAllowed) "Oprávnění k poloze je udělené." else "Mapa, rychlost, palubní počítač z GPS a počasí potřebují oprávnění k poloze.",
+            if (gpsAllowed) "Oprávnění k poloze je udělené. Poslední výpadek GPS: ${gpsOutage.ifBlank { "žádný" }}" else "Mapa, rychlost, palubní počítač z GPS a počasí potřebují oprávnění k poloze.",
             if (gpsAllowed) null else stringResource(R.string.settings_location_button)
         ) { askLocation.launch(Manifest.permission.ACCESS_FINE_LOCATION) }
 
