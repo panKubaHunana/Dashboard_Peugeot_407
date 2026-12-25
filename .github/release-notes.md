@@ -1,3 +1,7 @@
+## Dash 407 – verze 6.0.6
+
+- Volant: tlačítko TRIP už nepřepne do aplikace výrobce, rádio se hned vrátí zpět
+
 ## Dash 407 – verze 6.0.5
 
 - Rychloměr: u stojícího auta ukazuje 0 (odstraněný šum GPS)

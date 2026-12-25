@@ -53,10 +53,12 @@ class TopBarService : AccessibilityService() {
     private var watch: kotlinx.coroutines.Job? = null
     private var callBar: CallBarView? = null
     private var callWatch: kotlinx.coroutines.Job? = null
+    private val trip = cz.kuba.dash407.car.TripGuard(this, { rootInActiveWindow }, ::back)
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         TopBar.init(this)
+        cz.kuba.dash407.car.TripGuard.init()
         // Lišty se přidávají a odebírají podle jediného nastavení BarModes (horní a spodní zvlášť).
         watch?.cancel()
         watch = kotlinx.coroutines.MainScope().launch {
@@ -131,13 +133,14 @@ class TopBarService : AccessibilityService() {
         }
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) { event?.let { trip.onEvent(it) } }
     override fun onInterrupt() {}
 
     override fun onDestroy() {
         watch?.cancel(); watch = null
         callWatch?.cancel(); callWatch = null
         volumeThread.shutdown()
+        trip.stop()
         showCall(false)
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         bar?.let { v -> try { wm.removeView(v) } catch (e: Exception) { } }

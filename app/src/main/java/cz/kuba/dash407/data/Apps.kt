@@ -44,6 +44,7 @@ object AppsRepo {
     fun launch(context: Context, packageName: String) {
         val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        cz.kuba.dash407.car.TripGuard.opening(packageName)
         try {
             context.startActivity(intent)
         } catch (e: Exception) {
