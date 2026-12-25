@@ -1,6 +1,6 @@
 # DASH 407 – stav
 
-- Návrh 6.0.8 (větev `navrh-6.0.8`, nevydáno): `car/TripGuard.kt` ve verzi 6.0.6 obrazovku TRIP v autě nezavřel (příčina nezjištěna); nově nezávisí na názvu aplikace a zapisuje cizí obrazovky do Nastavení › Lišty.
+- Verze 6.0.8 (vydána 25. 12. 2026): `car/TripGuard.kt` ve verzi 6.0.6 obrazovku TRIP v autě nezavřel (příčina nezjištěna); nově nezávisí na názvu aplikace a zapisuje cizí obrazovky do Nastavení › Lišty.
 - Verze 6.0.7 (vydána 25. 12. 2026): hlídač polohy v `data/Gps.kt` (za jízdy zamrzla rychlost, jiná aplikace GPS dostávala). Neověřeno v rádiu; výpadky ukazuje Nastavení › Poloha.
 - Verze 6.0.6 (vydána 25. 12. 2026): `car/TripGuard.kt` zavírá obrazovku výrobce „řidicí počítač“ po stisku TRIP (neověřeno v rádiu); hlasitost na spodní liště je vpravo.
 - V rádiu: 6.0.4 (test v autě 25. 12. 2026: vše z posledních změn funguje).
