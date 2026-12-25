@@ -72,11 +72,12 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
 
     private val keys = listOf(
         // 3.0.4: tlačítka jsou kulatá s chromovým rámečkem (spodni_lista.png podle Kubovy předlohy).
-        Key(80f, 39f, 66f, 66f, true), Key(80f, 118f, 66f, 66f, true),
-        Key(243f, 28f, 58f, 40f), Key(318.8f, 28f, 58f, 40f), Key(394.6f, 28f, 58f, 40f),
-        Key(470.4f, 28f, 58f, 40f), Key(546.2f, 28f, 58f, 40f), Key(622f, 28f, 58f, 40f),
-        Key(190f, 101f, 88f, 88f, true), Key(303f, 101f, 88f, 88f, true), Key(416f, 101f, 88f, 88f, true),
-        Key(529f, 101f, 88f, 88f, true), Key(642f, 101f, 88f, 88f, true)
+        // 6.0.6: hlasitost je vpravo, ostatní tlačítka se posunula doleva.
+        Key(688f, 39f, 66f, 66f, true), Key(688f, 118f, 66f, 66f, true),
+        Key(157f, 28f, 58f, 40f), Key(232.8f, 28f, 58f, 40f), Key(308.6f, 28f, 58f, 40f),
+        Key(384.4f, 28f, 58f, 40f), Key(460.2f, 28f, 58f, 40f), Key(536f, 28f, 58f, 40f),
+        Key(126f, 101f, 88f, 88f, true), Key(239f, 101f, 88f, 88f, true), Key(352f, 101f, 88f, 88f, true),
+        Key(465f, 101f, 88f, 88f, true), Key(578f, 101f, 88f, 88f, true)
     )
 
     init { setLayerType(LAYER_TYPE_HARDWARE, null) }
@@ -148,8 +149,8 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
             p.textSize = 24f * u; p.typeface = android.graphics.Typeface.DEFAULT_BOLD; p.textAlign = Paint.Align.CENTER
             c.drawText(text, cx * u, 36.5f * u, p)
         }
-        temperature(s.left, 170f)
-        temperature(s.right, 700f)
+        temperature(s.left, 84f)
+        temperature(s.right, 614f)
     }
 
     /** 6.0.4: při držení se hlasitost mění dál, jako na tlačítkách rádia. */

@@ -1,6 +1,7 @@
 ## Dash 407 – verze 6.0.6
 
 - Volant: tlačítko TRIP už nepřepne do aplikace výrobce, rádio se hned vrátí zpět
+- Spodní lišta: hlasitost je nově na pravé straně
 
 ## Dash 407 – verze 6.0.5
 
