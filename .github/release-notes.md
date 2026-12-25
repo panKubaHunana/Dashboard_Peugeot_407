@@ -1,3 +1,7 @@
+## Dash 407 – verze 6.0.9
+
+- Horní lišta: tahem prstu dolů se otevře panel jasu obrazovky
+
 ## Dash 407 – verze 6.0.8
 
 - Volant: spolehlivější zavření obrazovky výrobce po stisku TRIP

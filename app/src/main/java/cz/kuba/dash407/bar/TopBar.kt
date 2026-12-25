@@ -52,6 +52,7 @@ class TopBarService : AccessibilityService() {
     private var bottomBar: BottomBarView? = null
     private var watch: kotlinx.coroutines.Job? = null
     private var callBar: CallBarView? = null
+    private var light: BrightnessView? = null
     private var callWatch: kotlinx.coroutines.Job? = null
     private val trip = cz.kuba.dash407.car.TripGuard(
         this, { rootInActiveWindow },
@@ -95,6 +96,27 @@ class TopBarService : AccessibilityService() {
         }
     }
 
+    /** 6.0.9: panel jasu pod horní lištou (při hovoru pod oknem hovoru). */
+    fun showBrightness(on: Boolean) {
+        val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        try {
+            if (on && light == null) {
+                val d = resources.displayMetrics.density
+                val v = BrightnessView(this) { showBrightness(false) }
+                wm.addView(v, barParams((BrightnessView.HEIGHT * d).toInt(), Gravity.TOP or Gravity.START).also {
+                    it.y = HEIGHT + if (callBar != null) (CallBarView.HEIGHT * d).toInt() else 0
+                    it.flags = it.flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+                })
+                light = v
+            } else if (!on) {
+                light?.let { v -> try { wm.removeView(v) } catch (e: Exception) { } }
+                light = null
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("Dash407Bar", "panel jasu nejde zobrazit", e)
+        }
+    }
+
     private fun barParams(height: Int, gravity: Int) = WindowManager.LayoutParams(
         WindowManager.LayoutParams.MATCH_PARENT, height,
         WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -114,6 +136,7 @@ class TopBarService : AccessibilityService() {
             } else if (!top) {
                 bar?.let { v -> try { wm.removeView(v) } catch (e: Exception) { } }
                 bar = null
+                showBrightness(false)
             }
             if (bottom && bottomBar == null) {
                 val v = BottomBarView(this)
@@ -145,6 +168,7 @@ class TopBarService : AccessibilityService() {
         volumeThread.shutdown()
         trip.stop()
         showCall(false)
+        showBrightness(false)
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         bar?.let { v -> try { wm.removeView(v) } catch (e: Exception) { } }
         bottomBar?.let { v -> try { wm.removeView(v) } catch (e: Exception) { } }
@@ -372,6 +396,9 @@ class TopBarView(private val svc: TopBarService) : View(svc) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private var pressed = -1
     private var downAt = 0L
+    private var downX = 0f
+    private var downY = 0f
+    private var pulled = false
     private val r = 43f
 
     init { setLayerType(LAYER_TYPE_SOFTWARE, null) } // software kvůli stínům (setShadowLayer)
@@ -444,6 +471,8 @@ class TopBarView(private val svc: TopBarService) : View(svc) {
     }
 
     private val ICON_SCALE = 1.25f
+    /** Kolik pixelů dolů je tah, ne klepnutí. */
+    private val PULL = 36f
 
     /** Barvy ikon zleva: Aplikace, Domů, Předchozí, Další, Nastavení, Zpět (stejné jako v Sandboxu lista.js). */
     private val IconColors = intArrayOf(0xFFFFFFFF.toInt(), 0xFFF3D46B.toInt(), 0xFF7FB2F0.toInt(), 0xFF7FB2F0.toInt(), 0xFFD2693C.toInt(), 0xFFF0504A.toInt())
@@ -501,7 +530,15 @@ class TopBarView(private val svc: TopBarService) : View(svc) {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { pressed = hit(e.x, e.y); downAt = e.eventTime; invalidate() }
+            MotionEvent.ACTION_DOWN -> { pressed = hit(e.x, e.y); downAt = e.eventTime; downX = e.x; downY = e.y; pulled = false; invalidate() }
+            // 6.0.9: tah dolů odkudkoli z lišty (i přes tlačítko) otevře panel jasu; tlačítko se pak nespustí.
+            MotionEvent.ACTION_MOVE -> {
+                val dy = e.y - downY
+                if (!pulled && dy > PULL && dy > kotlin.math.abs(e.x - downX)) {
+                    pulled = true; pressed = -1; invalidate()
+                    svc.showBrightness(true)
+                }
+            }
             MotionEvent.ACTION_UP -> {
                 val i = pressed
                 pressed = -1

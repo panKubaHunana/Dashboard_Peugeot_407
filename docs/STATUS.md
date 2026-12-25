@@ -1,5 +1,6 @@
 # DASH 407 – stav
 
+- Verze 6.0.9 (návrh 25. 12. 2026): panel jasu tahem dolů z horní lišty (`bar/BrightnessView.kt`, `data/Brightness.kt`, systémový jas Androidu). Neověřeno v rádiu; hodnoty ukazuje Nastavení › Lišty.
 - Verze 6.0.8 (vydána 25. 12. 2026): `car/TripGuard.kt` ve verzi 6.0.6 obrazovku TRIP v autě nezavřel (příčina nezjištěna); nově nezávisí na názvu aplikace a zapisuje cizí obrazovky do Nastavení › Lišty.
 - Verze 6.0.7 (vydána 25. 12. 2026): hlídač polohy v `data/Gps.kt` (za jízdy zamrzla rychlost, jiná aplikace GPS dostávala). Neověřeno v rádiu; výpadky ukazuje Nastavení › Poloha.
 - Verze 6.0.6 (vydána 25. 12. 2026): `car/TripGuard.kt` zavírá obrazovku výrobce „řidicí počítač“ po stisku TRIP (neověřeno v rádiu); hlasitost na spodní liště je vpravo.

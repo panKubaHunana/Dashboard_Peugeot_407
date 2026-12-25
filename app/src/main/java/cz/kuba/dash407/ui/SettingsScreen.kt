@@ -488,6 +488,16 @@ private fun BarsCard() {
             cz.kuba.dash407.ui.Pill("Otevřít počítač rádia", !trip) { cz.kuba.dash407.car.TripGuard.set(false) }
         }
         Text("Poslední cizí obrazovky:\n" + tripLast.ifEmpty { listOf("zatím žádná") }.joinToString("\n"), color = Palette.Muted, fontSize = 13.sp)
+        // 6.0.9: panel jasu z horní lišty.
+        val lightLast by cz.kuba.dash407.data.Brightness.last.collectAsState()
+        val lightOk by androidx.compose.runtime.produceState(cz.kuba.dash407.data.Brightness.canWrite(context)) {
+            while (true) { value = cz.kuba.dash407.data.Brightness.canWrite(context); kotlinx.coroutines.delay(2_000) }
+        }
+        Text("Jas obrazovky: táhni prstem dolů po horní liště Dash 407", color = Palette.Text, fontSize = 16.sp)
+        if (!lightOk) Row(Modifier.padding(vertical = 6.dp)) {
+            cz.kuba.dash407.ui.Pill("Povolit změnu jasu", false) { cz.kuba.dash407.data.Brightness.askPermission(context) }
+        }
+        Text("Poslední změna jasu: " + (if (!lightOk) "chybí povolení" else lightLast.ifEmpty { "zatím žádná" }), color = Palette.Muted, fontSize = 13.sp)
         val perm = cz.kuba.dash407.data.Bars.hasPermission(context)
         val sys = cz.kuba.dash407.data.Bars.supported
         val diag = remember(top, bottom, running, err) { cz.kuba.dash407.bar.TopBar.diagnostics(context) }
