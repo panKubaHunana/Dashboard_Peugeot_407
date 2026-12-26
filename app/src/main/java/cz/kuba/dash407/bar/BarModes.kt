@@ -19,9 +19,6 @@ object BarModes {
     val top: StateFlow<BarMode> = _top
     private val _bottom = MutableStateFlow(BarMode.RADIO)
     val bottom: StateFlow<BarMode> = _bottom
-    private val _climateKeys = MutableStateFlow(true)
-    /** 6.6: velká tlačítka spodní lišty ovládají klimatizaci (true), nebo jsou to zkratky aplikací. */
-    val climateKeys: StateFlow<Boolean> = _climateKeys
 
     @Volatile private var loaded = false
 
@@ -43,14 +40,7 @@ object BarModes {
             old.getBoolean("hide_bottom_bar", false) -> BarMode.HIDDEN
             else -> BarMode.RADIO
         }
-        _climateKeys.value = p.getBoolean("climate_keys", true)
         loaded = true
-    }
-
-    fun setClimateKeys(c: Context, on: Boolean) {
-        init(c)
-        _climateKeys.value = on
-        c.applicationContext.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putBoolean("climate_keys", on).apply()
     }
 
     val anyDash: Boolean get() = _top.value == BarMode.DASH || _bottom.value == BarMode.DASH

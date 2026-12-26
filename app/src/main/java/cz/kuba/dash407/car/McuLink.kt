@@ -177,18 +177,6 @@ object McuLink {
         }
     }
 
-    /** 6.6: pošle CAN boxu příkazy klimatizace za sebou. V ukázkovém režimu se nic neodesílá. */
-    fun sendClimate(frames: List<ByteArray>, done: (Boolean) -> Unit) {
-        worker.post {
-            var ok = !paused
-            for (f in frames) {
-                if (ok) ok = send(SEND_TO_CAN, f)
-                if (ok) Thread.sleep(80)
-            }
-            done(ok)
-        }
-    }
-
     private fun send(cmd: Int, payload: ByteArray): Boolean {
         val binder = remote ?: return false
         val data = Parcel.obtain()

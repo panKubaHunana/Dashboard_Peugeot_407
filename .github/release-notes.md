@@ -1,3 +1,7 @@
+## Dash 407 – verze 6.6.1
+
+- Lišty: na spodní liště jsou zpět zkratky aplikací, ovládání klimatizace je odebrané (auto na příkazy nereaguje)
+
 ## Dash 407 – verze 6.6
 
 - Klimatizace: velká tlačítka spodní lišty mění teplotu, směr vzduchu a ventilátor

@@ -1,6 +1,7 @@
 # DASH 407 – stav
 
-- Verze 6.6 (návrh, 26. 12. 2026): ovládání klimatizace z velkých tlačítek spodní lišty (`car/ClimateControl.kt`, příkaz CAN boxu Raise 0x8A). Neověřeno v autě, zda CAN box příkazy předá; výsledek ukazuje Nastavení › Lišty › Poslední příkaz klimatizaci.
+- Verze 6.6.1 (návrh, 26. 12. 2026): spodní lišta má zpět zkratky aplikací, ovládání klimatizace z 6.6 odstraněno. Piktogramy a teploty zůstávají.
+- Verze 6.6 (vydána 26. 12. 2026): ovládání klimatizace příkazem CAN boxu Raise 0x8A. V autě bez reakce, nefunguje ani z původní lišty rádia.
 - Verze 6.5.1 (vydána 26. 12. 2026): Rychlá volba vytáčí službou telefonu rádia `com.qf.bluetooth` (příkaz 4 dialing, `data/CallState.kt` dial), dřív ji ACTION_CALL poslal přes SIM v rádiu. Po hovoru ze SIM protokol ukázal, že displej vypnul Android a buzení nepomohlo. Bez připojeného mobilu se jen ukáže hláška, na SIM se nepřechází. V autě neověřeno.
 - Verze 6.5 (vydána 26. 12. 2026, stejný obsah jako 6.0.12, jen nové číslo): opravy z auditu 6.0.11. Rychloměr podle povolené rychlosti z mapy (`data/SpeedZone.kt`), OBD: platnost hodnot 10 s, opakované hledání řídicí jednotky, kódy ověřené proti PID 01 a oprava jejich čísel (dřív „P401“ místo „P0401“), mlčící OBD za jízdy neukončí jízdu (`car/Engine.kt` onSpeed), výpadek GPS do 10 min se doplní vzdušnou čarou (`data/Trip.kt`), Přijmout při neúspěchu otevře telefon rádia. Další krok: test v autě (neověřeno v rádiu).
 - Otevřené otázky: má být rychlost na silnici neznámého typu bez barvy (teď platí pravidlo 90)? Má oranžová začínat přesně na limitu (teď), nebo až nad ním?

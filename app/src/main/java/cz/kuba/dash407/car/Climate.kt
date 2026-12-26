@@ -11,7 +11,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Stav klimatizace, jak ho hlásí auto. Ovládání je v [ClimateControl]. */
+/** Stav klimatizace, jak ho hlásí auto (jen čtení, ovládat ji Dash neumí). */
 data class Climate(
     val ac: Boolean,
     val frontDefrost: Boolean,
