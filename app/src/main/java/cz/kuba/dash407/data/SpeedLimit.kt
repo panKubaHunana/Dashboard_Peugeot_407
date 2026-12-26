@@ -45,6 +45,7 @@ object SpeedLimit {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var users = 0
     @Volatile private var busy = false
+    @Volatile private var downloading = false
     @Volatile private var app: Context? = null
 
     private var opened = false
@@ -53,8 +54,8 @@ object SpeedLimit {
     /** Poslední poloha, u které byla silnice nalezena. */
     private var found: Fix? = null
 
-    private var online: List<Road> = emptyList()
-    private var onlineAt: Fix? = null
+    @Volatile private var online: List<Road> = emptyList()
+    @Volatile private var onlineAt: Fix? = null
     private var nextQuery = 0L
     private var pause = 30_000L
 
@@ -64,7 +65,12 @@ object SpeedLimit {
     @Synchronized fun release() { users = (users - 1).coerceAtLeast(0) }
 
     fun onFix(f: Fix) {
-        if (users == 0 || busy || (f.accuracy ?: 0f) > 60f) return
+        if (users == 0 || busy) return
+        if ((f.accuracy ?: 0f) > 60f) {
+            // Nepřesná poloha silnici neurčí; starý limit nesmí platit donekonečna.
+            if (_state.value.zone != null && f.time - _state.value.at > KEEP_MS) _state.value = LimitState(at = f.time)
+            return
+        }
         busy = true
         scope.launch {
             try {
@@ -93,7 +99,11 @@ object SpeedLimit {
             _state.value = LimitState(at = f.time)
             _source.value = "tady žádnou silnici neznám"
         }
-        if ((f.speedKmh ?: 0f) > 25f && area == null) download(f)
+        // Stahování běží vedle (až 25 s), aby mezitím nestálo určování silnice z offline mapy.
+        if ((f.speedKmh ?: 0f) > 25f && area == null && !downloading) {
+            downloading = true
+            scope.launch { try { download(f) } finally { downloading = false } }
+        }
     }
 
     private fun openMap(): RoadMap? {

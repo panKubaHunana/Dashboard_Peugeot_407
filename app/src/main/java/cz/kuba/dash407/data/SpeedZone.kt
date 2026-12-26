@@ -36,13 +36,19 @@ object SpeedZone {
     val Orange = Color(0xFFD1E308)
     val Red = Color(0xFFC00404)
 
-    /** Bez známého typu silnice platí pravidlo „mimo obec“. */
-    fun color(speedKmh: Int?, zone: RoadZone?, fallback: Color): Color {
+    /**
+     * 6.0.12: když je známá povolená rychlost, počítá se barva od ní, jinak od obvyklého limitu podle typu silnice.
+     * Tolerance do červené zůstávají: +4 (v obci a všude do 50), +9 (mimo obec), +15 (dálnice).
+     * Bez známého typu silnice platí pravidlo „mimo obec“.
+     */
+    fun color(speedKmh: Int?, limitKmh: Int?, zone: RoadZone?, fallback: Color): Color {
         val v = speedKmh ?: return fallback
         val z = zone ?: RoadZone.RURAL
+        val limit = limitKmh ?: z.orangeFrom
+        val band = if (limit <= RoadZone.TOWN.orangeFrom) RoadZone.TOWN else z
         return when {
-            v >= z.redFrom -> Red
-            v >= z.orangeFrom -> Orange
+            v >= limit + (band.redFrom - band.orangeFrom) -> Red
+            v >= limit -> Orange
             else -> Green
         }
     }

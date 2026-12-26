@@ -201,7 +201,14 @@ object QuickDial {
         return _slots.value.firstOrNull { it != null && CallSession.sameNumber(it.number, number) }?.name
     }
 
+    /** Druhé klepnutí hned po prvním by vytočilo hovor dvakrát. */
+    private const val AGAIN_MS = 2_000L
+    private var calledAt = 0L
+
     fun call(context: Context, number: String, direct: Boolean) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (calledAt > 0L && now - calledAt < AGAIN_MS) return
+        calledAt = now
         val uri = Uri.parse("tel:" + Uri.encode(number))
         val action = if (direct && canCall(context)) Intent.ACTION_CALL else Intent.ACTION_DIAL
         try {

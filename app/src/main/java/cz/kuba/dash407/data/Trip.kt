@@ -67,6 +67,10 @@ object Trip {
     private const val RESUME_MS = 3 * 60_000L
     /** Poloha před startem motoru se použije jako start, když není starší než 2 minuty. */
     private const val START_FIX_MS = 2 * 60_000L
+    /** 6.0.12: výpadek GPS (tunel) do této délky se doplní vzdušnou čarou, když vychází rozumná rychlost. */
+    private const val GAP_MS = 10 * 60_000L
+    private const val GAP_MIN_M = 100.0
+    private val GAP_KMH = 5.0..200.0
 
     private val _state = MutableStateFlow(TripStats())
     val state: StateFlow<TripStats> = _state
@@ -181,11 +185,17 @@ object Trip {
         _state.value = s
         if (prev == null) return
         val dt = f.time - prev.time
-        if (dt <= 0 || dt > 10_000) return
+        if (dt <= 0 || dt > GAP_MS) return
         val d = Gps.distance(prev.lat, prev.lon, f.lat, f.lon)
-        val speed = f.speedKmh ?: (d / dt * 3600.0).toFloat()
-        // Stání na místě (GPS se chvěje) se do vzdálenosti nepočítá.
-        if (speed < 3f || d > 400) return
+        val average = d / dt * 3600.0
+        val speed = f.speedKmh ?: average.toFloat()
+        if (dt > 10_000) {
+            // Po výpadku: obě polohy musí být z téhle jízdy a auto se mezi nimi muselo opravdu přesunout.
+            if (prev.time < s.startedAt || d < GAP_MIN_M || average !in GAP_KMH) return
+        } else if (speed < 3f || d > 400) {
+            // Stání na místě (GPS se chvěje) se do vzdálenosti nepočítá.
+            return
+        }
         // Skutečná trasa: bod zhruba po 40 m.
         val tl = trackLat
         val tn = trackLon

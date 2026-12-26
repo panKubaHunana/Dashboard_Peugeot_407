@@ -18,6 +18,8 @@ data class CallInfo(
     val pending: Boolean = false,
     /** Rádio na příkaz nezareagovalo. */
     val failed: Boolean = false,
+    /** Zvoní druhý hovor a první dál běží: kdy se první spojil (0 = jiný hovor není). */
+    val otherAt: Long = 0L,
 ) {
     val active: Boolean get() = phase != CallPhase.IDLE
     val visible: Boolean get() = active && !hidden
@@ -47,16 +49,20 @@ object CallSession {
             else -> return old
         }
         val same = phase == old.phase
+        // Při dalším příchozím se pamatuje první hovor; když rádio ohlásí jiné číslo, než zvonilo, vrátil se on.
+        val otherAt = if (old.phase == CallPhase.ACTIVE) old.connectedAt else old.otherAt
+        val back = old.otherAt > 0L && number != null && !sameNumber(number, old.number)
         return CallInfo(
             phase = phase,
             name = name ?: old.name.takeIf { number == null || sameNumber(number, old.number) },
             number = number ?: old.number,
             // Spojený hovor počítá čas dál i při opakovaných zprávách.
-            connectedAt = if (phase != CallPhase.ACTIVE) 0L else if (same && old.connectedAt > 0L) old.connectedAt else now,
+            connectedAt = if (phase != CallPhase.ACTIVE) 0L else if (same && old.connectedAt > 0L) old.connectedAt else if (back) old.otherAt else now,
             confirmed = true,
             hidden = old.hidden && old.active,
             pending = old.pending && same,
             failed = old.failed && same,
+            otherAt = if (phase == CallPhase.RINGING) otherAt else 0L,
         )
     }
 

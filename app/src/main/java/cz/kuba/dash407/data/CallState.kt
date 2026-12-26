@@ -131,22 +131,35 @@ object CallState {
     /** Schová okno jen pro tento hovor, hovor běží dál. */
     fun hide() { set(_state.value.copy(hidden = true)) }
 
-    fun answer() = command("přijmout", CMD_ACCEPT, CMD_ACCEPT)
+    /**
+     * 6.0.12: příkaz 2 rádio zahodí, když není vidět jeho vlastní telefon. Když první pokus nic neudělá,
+     * telefon rádia se proto otevře a příkaz se pošle znovu.
+     */
+    fun answer(context: Context) = command("přijmout", CMD_ACCEPT, CMD_ACCEPT, CMD_ACCEPT) {
+        CallLog.add("přijmout: otevírám telefon rádia" + if (launchPhone(context)) "" else " (nejde otevřít)")
+    }
 
-    /** Ukončí hovor; vyzvánějící odmítne. */
-    fun hangUp() =
-        if (_state.value.phase == CallPhase.RINGING) command("odmítnout", CMD_REJECT, CMD_CANCEL) else command("zavěsit", CMD_CANCEL, CMD_HANG_UP)
+    /** Ukončí hovor; vyzvánějící odmítne. Při dvou hovorech ne příkazem 5, ten by mohl ukončit ten první. */
+    fun hangUp() = when {
+        _state.value.phase != CallPhase.RINGING -> command("zavěsit", CMD_CANCEL, CMD_HANG_UP)
+        _state.value.otherAt > 0L -> command("odmítnout", CMD_REJECT, CMD_REJECT)
+        else -> command("odmítnout", CMD_REJECT, CMD_CANCEL)
+    }
 
     /** Otevře telefon rádia (když ho Dash neumí ovládat přímo). */
     fun openPhone(context: Context) {
+        if (!launchPhone(context)) QuickDial.openContacts(context)
+    }
+
+    private fun launchPhone(context: Context): Boolean {
         val launch = try { context.packageManager.getLaunchIntentForPackage(PHONE_PACKAGE) } catch (e: Exception) { null }
         if (launch != null) try {
             context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
+            return true
         } catch (e: Exception) {
             Log.w(TAG, "telefon rádia nejde otevřít", e)
         }
-        QuickDial.openContacts(context)
+        return false
     }
 
     // ---- Služba telefonu rádia ----
@@ -191,18 +204,18 @@ object CallState {
 
     /**
      * Pošle příkazy po řadě, dokud rádio změnu hovoru nepotvrdí. Každý další jde až po [NEXT_MS],
-     * kdyby předchozí neudělal nic.
+     * kdyby předchozí neudělal nic; před druhým se provede [beforeSecond].
      */
-    private fun command(what: String, vararg codes: Int) {
+    private fun command(what: String, vararg codes: Int, beforeSecond: () -> Unit = {}) {
         val c = _state.value
         if (!c.active || c.pending || binder == null) return
         set(c.copy(pending = true, failed = false))
         main.removeCallbacks(commandTimeout)
         main.postDelayed(commandTimeout, COMMAND_MS)
-        send(what, codes.toList(), c.phase)
+        send(what, codes.toList(), c.phase, beforeSecond)
     }
 
-    private fun send(what: String, codes: List<Int>, phase: CallPhase) {
+    private fun send(what: String, codes: List<Int>, phase: CallPhase, beforeNext: () -> Unit = {}) {
         val b = binder ?: return
         val code = codes.firstOrNull() ?: return
         thread(name = "dash407-call") {
@@ -225,7 +238,10 @@ object CallState {
         }
         main.postDelayed({
             val now = _state.value
-            if (now.active && now.pending && now.phase == phase) send(what, codes.drop(1), phase)
+            if (codes.size > 1 && now.active && now.pending && now.phase == phase) {
+                beforeNext()
+                send(what, codes.drop(1), phase)
+            }
         }, NEXT_MS)
     }
 

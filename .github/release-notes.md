@@ -1,3 +1,10 @@
+## Dash 407 – verze 6.0.12
+
+- Rychloměr: barva se řídí skutečnou povolenou rychlostí (např. 30, 70, 80)
+- OBD: staré hodnoty zmizí, chybové kódy mají správné číslo a popis, „Bez závad“ jen po potvrzení autem
+- Kniha jízd: výpadek OBD jízdu za jízdy neukončí, po tunelu nechybí kilometry
+- Telefon: Přijmout si v případě potřeby otevře telefon rádia, dvojí klepnutí nevytočí dvakrát
+
 ## Dash 407 – verze 6.0.11
 
 - Displej: když zhasne, vrátí ho 5 rychlých klepnutí kamkoli nebo podržení horní lišty na 5 s, bez resetu rádia

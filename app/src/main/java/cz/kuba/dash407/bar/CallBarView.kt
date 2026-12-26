@@ -178,7 +178,7 @@ class CallBarView(context: Context) : View(context) {
         when (b) {
             Btn.HIDE -> CallState.hide()
             Btn.PHONE -> CallState.openPhone(context)
-            Btn.ANSWER -> CallState.answer()
+            Btn.ANSWER -> CallState.answer(context)
             Btn.END -> CallState.hangUp()
         }
     }

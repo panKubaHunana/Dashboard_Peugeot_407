@@ -21,7 +21,8 @@ data class EngineState(
  *
  * 1. **OBD adaptér** (když je připojený): motor běží, když řídicí jednotka hlásí otáčky aspoň [RPM_RUNNING].
  *    Otáčky pod touto hranicí po dobu [STOP_CONFIRM_MS], nebo řídicí jednotka mlčí déle než [ECU_SILENT_MS]
- *    (vypnuté zapalování), znamenají stop motoru.
+ *    (vypnuté zapalování), znamenají stop motoru. Mlčení ale neplatí, když auto podle GPS jede (zaseknutý
+ *    adaptér): pak rozhoduje zapalování podle rádia.
  * 2. **Zapalování podle rádia** (bez OBD): rádio běží jen se zapnutým klíčem. Zapnutí rádia = start,
  *    vypnutí obrazovky nebo vypnutí rádia = stop.
  *
@@ -34,6 +35,11 @@ object Engine {
     const val RPM_RUNNING = 350
     private const val STOP_CONFIRM_MS = 3_000L
     private const val ECU_SILENT_MS = 6_000L
+    /** 6.0.12: od této rychlosti auto jede; po ztrátě GPS (tunel) to platí ještě [MOVING_KEEP_MS]. */
+    private const val MOVING_KMH = 5f
+    private const val MOVING_KEEP_MS = 2 * 60_000L
+    /** Tak dlouho musí auto souvisle jet, aby to vyvrátilo „vypnutý motor“ (jeden skok GPS nestačí). */
+    private const val MOVING_CONFIRM_MS = 5_000L
     /** Krátké zhasnutí se nikdy nedělí. */
     private const val DARK_SPLIT_MS = 60_000L
     /** Při běžícím OBD přijde odpověď zhruba každé 2 s; za tmy musí chodit aspoň jedna za tuto dobu. */
@@ -50,6 +56,11 @@ object Engine {
     private var obdRunning: Boolean? = null
     /** OBD naposledy nahlásilo vypnutý motor a pak se odpojilo – bez nového zapnutí rádia jízda nezačne. */
     private var obdSaidOff = false
+    /** Stop jen proto, že řídicí jednotka mlčí (otáčky pod hranicí nenahlásila). */
+    private var obdSilent = false
+    /** Od kdy a kdy naposledy auto podle GPS jelo (0 = stojí). */
+    private var movingSince = 0L
+    private var movingAt = 0L
     private var lowSince = 0L
     private var lastAnswerAt = 0L
     /** První dotaz po připojení OBD – od něj se počítá mlčení řídicí jednotky. */
@@ -136,6 +147,7 @@ object Engine {
             if (firstAskAt == 0L) firstAskAt = now
             if (rpm != null) {
                 lastAnswerAt = now
+                obdSilent = false
                 if (!accOn) darkAnswers++
                 if (rpm >= RPM_RUNNING) {
                     obdRunning = true
@@ -146,8 +158,28 @@ object Engine {
                     if (now - lowSince >= STOP_CONFIRM_MS || obdRunning == null) obdRunning = false
                 }
             } else if (now - (if (lastAnswerAt == 0L) firstAskAt else lastAnswerAt) >= ECU_SILENT_MS) {
-                obdRunning = false
+                obdSilent = movingAt == 0L || now - movingAt > MOVING_KEEP_MS
+                obdRunning = if (obdSilent) false else null
             }
+        }
+        evaluate()
+    }
+
+    /** Rychlost z GPS (ne z ukázkového režimu): jedoucí auto nemá vypnutý motor, i když OBD mlčí nebo se odpojilo. */
+    fun onSpeed(kmh: Float) {
+        synchronized(this) {
+            if (kmh <= MOVING_KMH) {
+                movingSince = 0L
+                movingAt = 0L
+                return
+            }
+            val now = System.currentTimeMillis()
+            if (movingSince == 0L) movingSince = now
+            movingAt = now
+            if (now - movingSince < MOVING_CONFIRM_MS || !(obdSaidOff || obdSilent)) return
+            obdSaidOff = false
+            if (obdSilent) obdRunning = null
+            obdSilent = false
         }
         evaluate()
     }
@@ -157,6 +189,7 @@ object Engine {
         synchronized(this) {
             if (obdRunning == false) obdSaidOff = true
             obdRunning = null
+            obdSilent = false
             lowSince = 0L
             lastAnswerAt = 0L
             firstAskAt = 0L

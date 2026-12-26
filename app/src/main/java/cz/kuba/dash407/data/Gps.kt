@@ -113,18 +113,18 @@ object Gps {
             renewed = 0
         }
         if (demo) return
-        publish(
-            Fix(
-                lat = location.latitude,
-                lon = location.longitude,
-                speedKmh = if (location.hasSpeed()) location.speed * 3.6f else null,
-                bearing = if (location.hasBearing()) location.bearing else null,
-                altitude = if (location.hasAltitude()) location.altitude else null,
-                accuracy = if (location.hasAccuracy()) location.accuracy else null,
-                time = System.currentTimeMillis()
-            )
-        )
+        publish(fix(location, System.currentTimeMillis()))
     }
+
+    private fun fix(l: Location, time: Long) = Fix(
+        lat = l.latitude,
+        lon = l.longitude,
+        speedKmh = if (l.hasSpeed()) l.speed * 3.6f else null,
+        bearing = if (l.hasBearing()) l.bearing else null,
+        altitude = if (l.hasAltitude()) l.altitude else null,
+        accuracy = if (l.hasAccuracy()) l.accuracy else null,
+        time = time
+    )
 
     /**
      * Hlídač polohy: po chvíli ticha smaže starou rychlost, zeptá se Androidu na poslední polohu z GPS
@@ -197,6 +197,7 @@ object Gps {
         _fix.value = f
         _speedKmh.value = shown(f.speedKmh)
         if (!fake) {
+            f.speedKmh?.let { cz.kuba.dash407.car.Engine.onSpeed(it) }
             Trip.onFix(f)
             FuelStops.onFix(f)
         }
@@ -245,10 +246,10 @@ object Gps {
             if (_outage.value.isEmpty()) _outage.value = try { Prefs.shared().getString(KEY_OUTAGE, "") ?: "" } catch (e: Exception) { "" }
             @Suppress("DEPRECATION")
             m.registerGnssStatusCallback(gnss, Handler(Looper.getMainLooper()))
-            // Poslední známá poloha, aby mapa a počasí nečekaly na první fix.
+            // Poslední známá poloha, aby mapa a počasí nečekaly na první fix. Může být hodiny stará, proto
+            // bez rychlosti, se skutečným časem a nikdy do Knihy jízd, tankování ani typu silnice.
             if (_fix.value == null) {
-                m.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { listener.onLocationChanged(it) }
-                heardAny = false
+                m.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { _fix.value = fix(it, it.time).copy(speedKmh = null) }
             }
         } catch (e: Exception) {
             running = false

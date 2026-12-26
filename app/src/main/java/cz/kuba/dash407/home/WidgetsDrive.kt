@@ -75,7 +75,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Barva aktuální rychlosti podle typu silnice (v obci / mimo obec / dálnice).
+ * Barva aktuální rychlosti podle povolené rychlosti, bez ní podle typu silnice (v obci / mimo obec / dálnice).
  * Widget si po dobu zobrazení zapne zjišťování typu silnice z OSM.
  */
 @Composable
@@ -85,7 +85,7 @@ fun rememberSpeedColor(speed: Int?, fallback: Color = Palette.Text): Color {
         onDispose { SpeedLimit.release() }
     }
     val limit by SpeedLimit.state.collectAsState()
-    return SpeedZone.color(speed, limit.zone, fallback)
+    return SpeedZone.color(speed, limit.kmh, limit.zone, fallback)
 }
 
 /**

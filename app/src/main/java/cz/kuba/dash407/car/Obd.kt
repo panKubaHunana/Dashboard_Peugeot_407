@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
@@ -89,6 +90,10 @@ object Obd {
     private var reconnect: Job? = null
     /** Kolik kol po sobě adaptér nic neodpověděl ani na vlastní dotaz napětí. */
     private const val SILENT_ROUNDS = 3
+    /** 6.0.12: jak dlouho platí poslední hodnota, když na další dotaz auto neodpoví; pak se ukáže pomlčka. */
+    private const val KEEP_MS = 10_000L
+    /** Totéž u hodnot, na které se ptá jen každé páté kolo. */
+    private const val SLOW_KEEP_MS = 60_000L
     private val RETRY_S = intArrayOf(10, 30, 60)
 
     fun init() {
@@ -203,8 +208,8 @@ object Obd {
         reconnect?.cancel()
         reconnect = null
         retries = 0
+        // Úloha zůstává v [job], aby nové připojení počkalo, až se staré spojení opravdu zavře.
         job?.cancel()
-        job = null
         Engine.onObdDisconnected()
         _live.value = ObdLive(status = "Odpojeno")
     }
@@ -242,59 +247,63 @@ object Obd {
                     socket = openRfcomm(adapter.getRemoteDevice(cfg.btAddress))
                     input = socket.inputStream; output = socket.outputStream
                 }
-                val port = Port(input, output)
+                val port = Port(input, output) { ensureActive() }
                 val ver = port.ask("ATZ", 3500)
                 log("ATZ → ${clean(ver)}")
                 val adapterName = clean(ver).substringAfter("ELM", "").let { if (it.isNotEmpty()) "ELM$it" else clean(ver) }
                 for (c in listOf("ATE0", "ATL0", "ATS0", "ATH0", "ATSP0")) log("$c → ${clean(port.ask(c, 1500))}")
                 _live.value = ObdLive(connected = true, status = "Připojeno · hledám řídicí jednotku…", adapter = adapterName)
-                // První dotaz spustí vyhledání protokolu (až několik sekund).
-                val probe = clean(port.ask("0100", 8000))
-                log("0100 → $probe")
-                if (probe.contains("UNABLE") || probe.contains("ERROR") || probe.contains("NODATA")) {
-                    _live.value = _live.value.copy(status = "Adaptér odpovídá, ale s autem se nespojil. Zapni zapalování.")
-                } else {
-                    _live.value = _live.value.copy(status = "Čtu data z auta")
-                }
-                // Protokol: u CAN (ISO 15765, čísla 6–9) má odpověď režimu 03 navíc bajt s počtem kódů.
-                can = clean(port.ask("ATDPN", 1500)).trimStart('A').firstOrNull()?.let { it in '6'..'9' } ?: false
+                var linked = false
                 var silent = 0
                 var round = 0
+                val held = Held()
                 odoSupported = null
                 while (isActive) {
+                    // Vyhledání řídicí jednotky, dokud neodpoví (třeba se zapalování zapne až později).
+                    if (!linked) linked = findEcu(port)
                     var l = _live.value
-                    val rpmNow = pid(port, "010C", 2)?.let { (it[0] * 256 + it[1]) / 4 }
-                    // Start a stop motoru pro Knihu jízd.
-                    Engine.onObdRpm(rpmNow)
-                    l = l.copy(
-                        rpm = rpmNow ?: l.rpm,
-                        speedKmh = pid(port, "010D", 1)?.get(0) ?: l.speedKmh,
-                        coolantC = pid(port, "0105", 1)?.let { it[0] - 40 } ?: l.coolantC,
-                        intakeC = pid(port, "010F", 1)?.let { it[0] - 40 } ?: l.intakeC,
-                        mapKpa = pid(port, "010B", 1)?.get(0) ?: l.mapKpa,
-                        loadPct = pid(port, "0104", 1)?.let { it[0] * 100 / 255 } ?: l.loadPct,
-                        throttlePct = pid(port, "0111", 1)?.let { it[0] * 100 / 255 } ?: l.throttlePct,
-                        mafGs = pid(port, "0110", 2)?.let { (it[0] * 256 + it[1]) / 100.0 } ?: l.mafGs,
-                        volts = l.volts,
-                        updatedAt = System.currentTimeMillis()
-                    )
+                    var answered = false
+                    if (linked) {
+                        val rpmNow = pid(port, "010C", 2)?.let { (it[0] * 256 + it[1]) / 4 }
+                        // Start a stop motoru pro Knihu jízd.
+                        Engine.onObdRpm(rpmNow)
+                        val speedNow = pid(port, "010D", 1)?.get(0)
+                        val coolantNow = pid(port, "0105", 1)?.let { it[0] - 40 }
+                        answered = rpmNow != null || speedNow != null || coolantNow != null
+                        l = l.copy(
+                            rpm = held.keep("010C", rpmNow, l.rpm),
+                            speedKmh = held.keep("010D", speedNow, l.speedKmh),
+                            coolantC = held.keep("0105", coolantNow, l.coolantC)
+                        )
+                        // Když auto mlčí, na zbytek se neptá: každý dotaz by čekal až 2,5 s.
+                        if (answered) l = l.copy(
+                            intakeC = held.keep("010F", pid(port, "010F", 1)?.let { it[0] - 40 }, l.intakeC),
+                            mapKpa = held.keep("010B", pid(port, "010B", 1)?.get(0), l.mapKpa),
+                            loadPct = held.keep("0104", pid(port, "0104", 1)?.let { it[0] * 100 / 255 }, l.loadPct),
+                            throttlePct = held.keep("0111", pid(port, "0111", 1)?.let { it[0] * 100 / 255 }, l.throttlePct),
+                            mafGs = held.keep("0110", pid(port, "0110", 2)?.let { (it[0] * 256 + it[1]) / 100.0 }, l.mafGs),
+                            updatedAt = System.currentTimeMillis()
+                        )
+                    } else {
+                        Engine.onObdRpm(null)
+                    }
                     // Napětí měří sám adaptér (bez řídicí jednotky): když neodpoví ani na to,
                     // spojení je mrtvé, i když Bluetooth tvrdí opak.
                     val rv = port.ask("ATRV", 1500)
                     if (clean(rv).isEmpty()) silent++ else { silent = 0; retries = 0 }
                     if (silent >= SILENT_ROUNDS) throw java.io.IOException("adaptér neodpovídá")
-                    l = l.copy(volts = parseVolts(rv) ?: l.volts)
+                    l = l.copy(volts = held.keep("ATRV", parseVolts(rv), l.volts))
                     // Pomalé hodnoty jen každé páté kolo (adaptér ELM327 je pomalý).
-                    if (round % 5 == 0) {
+                    if (answered && round % 5 == 0) {
                         l = l.copy(
-                            ambientC = pid(port, "0146", 1)?.let { it[0] - 40 } ?: l.ambientC,
-                            railBar = pid(port, "0123", 2)?.let { (it[0] * 256 + it[1]) * 10 / 100 } ?: l.railBar,
-                            baroKpa = pid(port, "0133", 1)?.get(0) ?: l.baroKpa
+                            ambientC = held.keep("0146", pid(port, "0146", 1)?.let { it[0] - 40 }, l.ambientC, SLOW_KEEP_MS),
+                            railBar = held.keep("0123", pid(port, "0123", 2)?.let { (it[0] * 256 + it[1]) * 10 / 100 }, l.railBar, SLOW_KEEP_MS),
+                            baroKpa = held.keep("0133", pid(port, "0133", 1)?.get(0), l.baroKpa, SLOW_KEEP_MS)
                         )
                     }
                     // 3.0.4: tachometr z OBD (PID A6). Starší řídicí jednotky ho neznají – po první
                     // odpovědi „NO DATA“ se už v tomto spojení nezkouší, aby nebrzdil ostatní hodnoty.
-                    if (odoSupported != false && round % 30 == 0) {
+                    if (answered && odoSupported != false && round % 30 == 0) {
                         val b = pid(port, "01A6", 4)
                         if (b == null) { if (odoSupported == null) odoSupported = false }
                         else {
@@ -303,11 +312,17 @@ object Obd {
                             if (km in 1..2_000_000) { l = l.copy(odoKm = km.toInt()); odoAt = System.currentTimeMillis() }
                         }
                     }
-                    round++
-                    _live.value = l.copy(status = "Čtu data z auta")
-                    ObdHistory.add(_live.value)
+                    if (answered) round++
+                    // Auto neodpovědělo: starší hodnoty nesmí vypadat jako živé.
+                    if (!linked) l = ObdLive(connected = true, adapter = l.adapter, volts = l.volts, odoKm = l.odoKm, updatedAt = l.updatedAt)
+                    ensureActive()
+                    _live.value = l.copy(status = if (answered) "Čtu data z auta" else "Adaptér odpovídá, ale auto ne. Zapni zapalování.")
+                    if (answered) ObdHistory.add(_live.value)
+                    linked = answered
                     // Diagnostika na požádání (widget Chybové kódy, Kontrola vozu, automaticky po nastartování).
-                    when (diagRequest.getAndSet(null)) {
+                    val diag = diagRequest.getAndSet(null)
+                    if (diag != null && !answered) Dtc.failed("Auto neodpovídá. Zapni zapalování.")
+                    else when (diag) {
                         "read" -> readDiagnostics(port)
                         "clear" -> { val ok = clean(port.ask("04", 5000)).replace(" ", "").contains("44"); Dtc.cleared(ok); if (ok) readDiagnostics(port) }
                     }
@@ -324,6 +339,8 @@ object Obd {
                 try { socket?.close() } catch (e: Exception) { }
                 try { tcp?.close() } catch (e: Exception) { }
                 Engine.onObdDisconnected()
+                diagRequest.set(null)
+                Dtc.failed("Spojení s OBD adaptérem se přerušilo")
                 if (_live.value.connected) _live.value = ObdLive(status = "Spojení přerušeno")
                 if (retry && wanted) scheduleReconnect()
             }
@@ -367,11 +384,39 @@ object Obd {
         return true
     }
 
+    /**
+     * Dotaz 0100 spustí v adaptéru vyhledání protokolu. Trvá i několik sekund a každý další příkaz ho přeruší,
+     * proto se na něj čeká déle.
+     */
+    private fun findEcu(port: Port): Boolean {
+        val answer = clean(port.ask("0100", 10_000))
+        val ok = answer.replace(" ", "").uppercase().contains("4100")
+        log("0100 → $answer")
+        if (ok) readProtocol(port)
+        return ok
+    }
+
+    /** Protokol: u CAN (ISO 15765, čísla 6–9) má odpověď režimu 03 navíc bajt s počtem kódů. */
+    private fun readProtocol(port: Port) {
+        clean(port.ask("ATDPN", 1500)).trimStart('A').firstOrNull()?.let { can = it in '6'..'9' }
+    }
+
+    /** Poslední hodnoty s časem odpovědi: bez nové odpovědi platí jen omezenou dobu. */
+    private class Held {
+        private val at = HashMap<String, Long>()
+        fun <T : Any> keep(key: String, new: T?, old: T?, ms: Long = KEEP_MS): T? {
+            val now = System.currentTimeMillis()
+            if (new != null) { at[key] = now; return new }
+            return old?.takeIf { now - (at[key] ?: 0L) <= ms }
+        }
+    }
+
     /** Režim 03 (uložené kódy) a režim 01 PID 01 (kontrolka a monitory emisí). */
     private fun readDiagnostics(port: Port) {
+        readProtocol(port)
         val raw = port.ask("03", 6000)
-        val codes = Dtc.parseMode03(raw, can)
         val mon = pid(port, "0101", 4)
+        val codes = Dtc.codes(raw, can, mon)
         log("03 → ${clean(raw)}")
         Dtc.result(codes, mon)
     }
@@ -392,8 +437,8 @@ object Obd {
         return IntArray(bytes) { data.substring(it * 2, it * 2 + 2).toIntOrNull(16) ?: return null }
     }
 
-    /** Textový dialog s ELM327: příkaz zakončený CR, odpověď končí znakem „>“. */
-    private class Port(val input: InputStream, val output: OutputStream) {
+    /** Textový dialog s ELM327: příkaz zakončený CR, odpověď končí znakem „>“. [check] přeruší čekání po odpojení. */
+    private class Port(val input: InputStream, val output: OutputStream, val check: () -> Unit) {
         fun ask(cmd: String, timeoutMs: Int): String {
             while (input.available() > 0) input.read()
             output.write((cmd + "\r").toByteArray())
@@ -407,6 +452,7 @@ object Obd {
                     if (c.toChar() == '>') break
                     sb.append(c.toChar())
                 } else {
+                    check()
                     Thread.sleep(15)
                 }
             }

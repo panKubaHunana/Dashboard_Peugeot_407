@@ -30,15 +30,32 @@ object Dtc {
         _state.value = _state.value.copy(busy = null, message = if (ok) "Kódy vymazány" else "Řídicí jednotka mazání odmítla (vypni motor, nech zapnuté zapalování)")
     }
 
+    /** Požadavek nejde provést (auto neodpovídá nebo se adaptér odpojil). */
+    fun failed(message: String) { if (_state.value.busy != null) _state.value = _state.value.copy(busy = null, message = message) }
+
+    /**
+     * 6.0.12: „Bez závad“ jen když to řídicí jednotka opravdu potvrdila. Odpověď NO DATA nebo prázdný seznam
+     * se porovná s počtem kódů z PID 01 (bajt A, bity 0–6); když nesedí nebo počet chybí, načtení se nepovedlo.
+     */
+    fun codes(raw: String, can: Boolean, mon: IntArray?): List<String>? {
+        val found = parseMode03(raw, can)
+        if (!found.isNullOrEmpty()) return found
+        val count = mon?.let { it[0] and 0x7F }
+        return if (count == 0 && found != null || count == null && found != null && !noData(raw)) emptyList() else null
+    }
+
+    private fun noData(raw: String) = raw.contains("NO DATA")
+
     fun result(codes: List<String>?, mon: IntArray?) {
-        val old = _state.value.codes
+        val old = _state.value
         _state.value = DtcState(
-            codes = codes ?: old,
-            at = System.currentTimeMillis(),
+            // Dříve nalezené kódy po nepovedeném čtení zůstanou, staré „bez závad“ ne.
+            codes = codes ?: old.codes?.takeIf { it.isNotEmpty() },
+            at = if (codes != null) System.currentTimeMillis() else old.at,
             busy = null,
             mil = mon?.let { (it[0] and 0x80) != 0 },
             monitors = mon?.let { monitors(it) } ?: _state.value.monitors,
-            message = if (codes == null) "Řídicí jednotka na dotaz neodpověděla" else null
+            message = if (codes == null) "Kódy se nepodařilo načíst, zkus to znovu" else null
         )
     }
 
@@ -71,7 +88,7 @@ object Dtc {
     /** Odpověď režimu 03 → seznam kódů; null = bez odpovědi. */
     fun parseMode03(raw: String, can: Boolean): List<String>? {
         val lines = raw.replace(">", "").split('\r', '\n').map { it.trim() }.filter { it.isNotEmpty() }
-        if (lines.any { it.contains("NO DATA") }) return emptyList()
+        if (noData(raw)) return emptyList()
         val hex = lines.filterNot { it.contains("SEARCHING") || it.matches(Regex("^[0-9A-Fa-f]{3}$")) }
             .map { it.substringAfter(':').replace(" ", "").uppercase() }
             .filter { it.matches(Regex("^[0-9A-F]+$")) }
@@ -107,7 +124,7 @@ object Dtc {
 
     fun decode(a: Int, b: Int): String {
         val letter = "PCBU"[(a shr 6) and 3]
-        return letter + ((a shr 4) and 3) + "%X".format(a and 0x0F) + "%02X".format(b)
+        return "$letter${(a shr 4) and 3}" + "%X%02X".format(a and 0x0F, b)
     }
 
     fun text(code: String): String = DB[code]

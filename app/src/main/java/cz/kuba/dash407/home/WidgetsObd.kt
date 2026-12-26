@@ -310,6 +310,7 @@ fun CarCheckWidget(modifier: Modifier, preview: Boolean) {
             !o.connected -> Triple("Motor", "OBD odpojeno", ChkLv.NONE)
             codes.isNotEmpty() -> Triple("Motor", "Chladivo $cool · kódy: ${codes.joinToString()}", ChkLv.WARN)
             (o.coolantC ?: 0) >= 108 -> Triple("Motor", "Přehřátí: $cool", ChkLv.BAD)
+            o.coolantC == null && o.rpm == null -> Triple("Motor", "bez dat z auta", ChkLv.NONE)
             else -> Triple("Motor", "Chladivo $cool · ${if (dtc.codes == null) "kódy nenačteny" else "bez závad"}", ChkLv.OK)
         },
         when {
@@ -332,6 +333,7 @@ fun CarCheckWidget(modifier: Modifier, preview: Boolean) {
         }
     )
     val bad = rows.count { it.third == ChkLv.WARN || it.third == ChkLv.BAD }
+    val known = rows.count { it.third != ChkLv.NONE }
     val busy = dtc.busy != null
     BoxWithConstraints(modifier.obdCard()) {
         val W = maxWidth.value; val H = maxHeight.value
@@ -345,7 +347,14 @@ fun CarCheckWidget(modifier: Modifier, preview: Boolean) {
         Column(Modifier.fillMaxSize().padding(pad.dp)) {
             Row(Modifier.fillMaxWidth().height(headH.dp), verticalAlignment = Alignment.CenterVertically) {
                 PCaption("Kontrola vozu", Modifier.weight(1f), capFs)
-                Text(if (busy) "Kontroluji…" else if (bad > 0) "Upozornění: $bad" else "Vše v pořádku", color = if (bad > 0) PAmber else POk, fontSize = (capFs + 1).sp, maxLines = 1)
+                val summary = when {
+                    busy -> "Kontroluji…"
+                    bad > 0 -> "Upozornění: $bad"
+                    known == 0 -> "Není co hodnotit"
+                    known < rows.size -> "Ověřeno $known ze ${rows.size}"
+                    else -> "Vše v pořádku"
+                }
+                Text(summary, color = if (bad > 0) PAmber else if (known < rows.size) PSub else POk, fontSize = (capFs + 1).sp, maxLines = 1)
                 if (!bigBtn) {
                     Spacer(Modifier.width(8.dp))
                     RoundIconButton(Icons.Filled.Refresh, "Zkontrolovat znovu", (headH * 0.95f).dp, !preview && !busy) { diag(context) }
