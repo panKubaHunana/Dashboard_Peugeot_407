@@ -1,4 +1,4 @@
-## Dash 407 – verze 6.0.12
+## Dash 407 – verze 6.5
 
 - Rychloměr: barva se řídí skutečnou povolenou rychlostí (např. 30, 70, 80)
 - OBD: staré hodnoty zmizí, chybové kódy mají správné číslo a popis, „Bez závad“ jen po potvrzení autem
