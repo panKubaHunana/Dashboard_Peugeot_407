@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cz.kuba.dash407.data.CallState
 import cz.kuba.dash407.data.DialContact
 import cz.kuba.dash407.data.QuickDial
 import cz.kuba.dash407.ui.LocalLook
@@ -91,7 +92,8 @@ fun QuickDialWidget(modifier: Modifier, preview: Boolean, metal: Boolean = false
     }
     fun dial(number: String) {
         if (preview) return
-        if (QuickDial.canCall(context)) QuickDial.call(context, number, true)
+        // 6.5.1: telefon rádia povolení Androidu k volání nepotřebuje.
+        if (CallState.hasRadioPhone(context) || QuickDial.canCall(context)) QuickDial.call(context, number, true)
         else {
             pending = number
             askCall.launch(Manifest.permission.CALL_PHONE)

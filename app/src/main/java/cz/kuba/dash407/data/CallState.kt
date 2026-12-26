@@ -13,7 +13,9 @@ import android.os.Looper
 import android.os.Parcel
 import android.os.SystemClock
 import android.util.Log
+import android.widget.Toast
 import androidx.core.content.ContextCompat
+import cz.kuba.dash407.car.radioProp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -42,6 +44,12 @@ object CallState {
     private const val CMD_REJECT = 1
     private const val CMD_ACCEPT = 2
     private const val CMD_HANG_UP = 3
+    /** dialing(jméno, číslo): vytočí přes mobil spárovaný s rádiem. Zdroj stejný jako u [CMD_CANCEL]. */
+    private const val CMD_DIAL = 4
+    /** getBluetoothState(): je k rádiu připojený mobil pro hovory? */
+    private const val CMD_CONNECTED = 6
+    /** Jak dlouho při vytáčení čekat na připojení služby telefonu rádia. */
+    private const val SERVICE_MS = 5_000L
     /**
      * 6.0.10: ukončí hovor vždy. Příkazy 1–3 rádio provede, jen když je vidět jeho vlastní obrazovka hovoru,
      * jinak je bez chyby zahodí; proto Zavěsit z Dashe nic nedělalo.
@@ -70,7 +78,15 @@ object CallState {
 
     private val dialTimeout = Runnable {
         // Rádio o hovoru nic neposlalo: okno nesmí viset s neověřeným stavem.
-        if (_state.value.active && !_state.value.confirmed) set(CallInfo())
+        if (_state.value.active && !_state.value.confirmed) {
+            CallLog.add("rádio vytočení nepotvrdilo")
+            set(CallInfo())
+        }
+    }
+    /** Číslo čekající na připojení služby telefonu rádia. */
+    private var waiting: Pair<String, String>? = null
+    private val serviceTimeout = Runnable {
+        if (waiting != null) dialFailed("služba telefonu rádia neodpověděla", "Telefon rádia neodpovídá, hovor se nevytočil")
     }
     private val commandTimeout = Runnable {
         val c = _state.value
@@ -126,6 +142,55 @@ object CallState {
             main.removeCallbacks(dialTimeout)
             main.postDelayed(dialTimeout, UNCONFIRMED_MS)
         }
+    }
+
+    /** Má rádio vlastní Bluetooth telefon? */
+    fun hasRadioPhone(context: Context): Boolean =
+        try { context.packageManager.getPackageInfo(PHONE_PACKAGE, 0); true } catch (e: Exception) { false }
+
+    /**
+     * 6.5.1: vytočí přes mobil spárovaný s rádiem. Běžné volání Androidu šlo ze SIM vložené v rádiu
+     * a po takovém hovoru zůstal displej zhasnutý (Kuba 26. 12. 2026). Na SIM se proto nepřechází ani při chybě.
+     */
+    fun dial(context: Context, name: String?, number: String) {
+        init(context)
+        waiting = name.orEmpty() to number.filter { it.isDigit() || it in "+*#" }
+        dialed(name, number)
+        main.removeCallbacks(serviceTimeout)
+        if (binder != null) sendDial() else main.postDelayed(serviceTimeout, if (bound) SERVICE_MS else 0L)
+    }
+
+    private fun sendDial() {
+        val (name, number) = waiting ?: return
+        val b = binder ?: return
+        waiting = null
+        main.removeCallbacks(serviceTimeout)
+        thread(name = "dash407-dial") {
+            val result = try {
+                val phone = transact(b, CMD_CONNECTED) { it.readInt() != 0 }
+                // Druhý zdroj, kdyby služba po startu stav ještě neznala.
+                val linked = phone || radioProp("sys.qf.bt.is.connect") in listOf("1", "true")
+                if (linked) transact(b, CMD_DIAL, name, number) { }
+                linked
+            } catch (e: Exception) {
+                Log.w(TAG, "vytočení přes telefon rádia selhalo", e)
+                null
+            }
+            main.post {
+                when (result) {
+                    true -> CallLog.add("vytočeno přes Bluetooth telefon")
+                    false -> dialFailed("žádný mobil není připojený", "K rádiu není přes Bluetooth připojený telefon, hovor se nevytočil")
+                    null -> dialFailed("příkaz selhal", "Telefon rádia neodpovídá, hovor se nevytočil")
+                }
+            }
+        }
+    }
+
+    private fun dialFailed(log: String, message: String) {
+        waiting = null
+        CallLog.add("vytočení: $log")
+        if (!_state.value.confirmed) set(CallInfo())
+        app?.let { Toast.makeText(it, message, Toast.LENGTH_LONG).show() }
     }
 
     /** Schová okno jen pro tento hovor, hovor běží dál. */
@@ -185,6 +250,7 @@ object CallState {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             binder = service
             _canControl.value = service != null
+            sendDial()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -219,20 +285,13 @@ object CallState {
         val b = binder ?: return
         val code = codes.firstOrNull() ?: return
         thread(name = "dash407-call") {
-            val data = Parcel.obtain()
-            val reply = Parcel.obtain()
             val error = try {
-                data.writeInterfaceToken(DESCRIPTOR)
-                b.transact(code, data, reply, 0)
-                reply.readException()
+                transact(b, code) { }
                 null
             } catch (e: Exception) {
                 // Výsledek pozná až zpráva o hovoru; když nepřijde, okno po chvíli ohlásí neúspěch.
                 Log.w(TAG, "příkaz $code pro telefon rádia selhal", e)
                 e
-            } finally {
-                data.recycle()
-                reply.recycle()
             }
             main.post { CallLog.add("$what: příkaz $code " + (error?.let { "selhal (${it.javaClass.simpleName})" } ?: "odeslán")) }
         }
@@ -245,10 +304,25 @@ object CallState {
         }, NEXT_MS)
     }
 
+    private fun <T> transact(b: IBinder, code: Int, vararg args: String, read: (Parcel) -> T): T {
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        try {
+            data.writeInterfaceToken(DESCRIPTOR)
+            args.forEach(data::writeString)
+            if (!b.transact(code, data, reply, 0)) throw IllegalStateException("telefon rádia příkaz $code nezná")
+            reply.readException()
+            return read(reply)
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
+    }
+
     /** Pro Nastavení › Telefon a kontakty › Zkontrolovat (bez jmen a čísel). */
     fun diagnostics(context: Context): String {
-        val installed = try { context.packageManager.getPackageInfo(PHONE_PACKAGE, 0); true } catch (e: Exception) { false }
-        return "Okno hovoru: telefon rádia " + (if (installed) "nalezen" else "nenalezen") +
+        val installed = hasRadioPhone(context)
+        return "Rychlá volba volá přes " + (if (installed) "mobil spárovaný s rádiem (Bluetooth)" else "Android") + "\nOkno hovoru: telefon rádia " + (if (installed) "nalezen" else "nenalezen") +
             " · ovládání " + (if (_canControl.value) "připojeno" else "nepřipojeno (připojí se při hovoru)") +
             " · poslední zpráva o hovoru: " + lastMessage
     }

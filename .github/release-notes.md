@@ -1,3 +1,7 @@
+## Dash 407 – verze 6.5.1
+
+- Telefon: Rychlá volba volá přes mobil spárovaný s rádiem, ne ze SIM v rádiu
+
 ## Dash 407 – verze 6.5
 
 - Rychloměr: barva se řídí skutečnou povolenou rychlostí (např. 30, 70, 80)

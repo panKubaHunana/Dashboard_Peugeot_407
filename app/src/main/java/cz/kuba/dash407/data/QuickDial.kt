@@ -209,6 +209,10 @@ object QuickDial {
         val now = android.os.SystemClock.elapsedRealtime()
         if (calledAt > 0L && now - calledAt < AGAIN_MS) return
         calledAt = now
+        if (CallState.hasRadioPhone(context)) {
+            CallState.dial(context, nameFor(number), number)
+            return
+        }
         val uri = Uri.parse("tel:" + Uri.encode(number))
         val action = if (direct && canCall(context)) Intent.ACTION_CALL else Intent.ACTION_DIAL
         try {
