@@ -14,6 +14,7 @@ const val RZC_TRIP_2 = 0x35
 const val RZC_DOORS = 0x38
 const val RZC_WARNINGS = 0x3A
 const val RZC_ASK = 0x8F
+const val RZC_CLIMATE = 0x8A
 
 /** Skládá rámce z proudu bajtů, který chodí po kouskách. */
 class RzcAssembler(private val onFrame: (type: Int, data: ByteArray) -> Unit) {
@@ -109,8 +110,17 @@ object Rzc {
     }
 
     /** Dotaz na jednu stránku: FD 04 8F typ suma. */
-    fun question(type: Int): ByteArray {
-        val frame = byteArrayOf(0xFD.toByte(), 0x04, RZC_ASK.toByte(), type.toByte(), 0)
+    fun question(type: Int): ByteArray = frame(RZC_ASK, type)
+
+    /** 6.6: příkaz klimatizaci: FD 05 8A funkce hodnota suma. */
+    fun climate(function: Int, value: Int): ByteArray = frame(RZC_CLIMATE, function, value)
+
+    private fun frame(type: Int, vararg data: Int): ByteArray {
+        val frame = ByteArray(data.size + 4)
+        frame[0] = 0xFD.toByte()
+        frame[1] = (data.size + 3).toByte()
+        frame[2] = type.toByte()
+        data.forEachIndexed { i, v -> frame[3 + i] = v.toByte() }
         var sum = 0
         for (i in 1 until frame.size - 1) sum += frame[i].toInt() and 0xFF
         frame[frame.size - 1] = sum.toByte()

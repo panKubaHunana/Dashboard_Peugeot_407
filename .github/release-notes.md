@@ -1,3 +1,8 @@
+## Dash 407 – verze 6.6
+
+- Klimatizace: velká tlačítka spodní lišty mění teplotu, směr vzduchu a ventilátor
+- Lišty: původní zkratky aplikací vrátí volba v Nastavení › Lišty
+
 ## Dash 407 – verze 6.5.1
 
 - Telefon: Rychlá volba volá přes mobil spárovaný s rádiem, ne ze SIM v rádiu

@@ -484,6 +484,12 @@ private fun BarsCard() {
         Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             modes.forEach { (m, name) -> cz.kuba.dash407.ui.Pill(name, bottom == m) { cz.kuba.dash407.bar.BarModes.set(context, false, m) } }
         }
+        val climateKeys by cz.kuba.dash407.bar.BarModes.climateKeys.collectAsState()
+        Text("Velká tlačítka spodní lišty Dash 407", color = Palette.Text, fontSize = 16.sp)
+        Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            cz.kuba.dash407.ui.Pill("Klimatizace", climateKeys) { cz.kuba.dash407.bar.BarModes.setClimateKeys(context, true) }
+            cz.kuba.dash407.ui.Pill("Zkratky aplikací", !climateKeys) { cz.kuba.dash407.bar.BarModes.setClimateKeys(context, false) }
+        }
         // 6.0.6: tlačítko TRIP na volantu nemá přepínat do aplikace výrobce (hlídá služba lišt).
         val trip by cz.kuba.dash407.car.TripGuard.enabled.collectAsState()
         val tripLast by cz.kuba.dash407.car.TripGuard.log.collectAsState()
@@ -527,6 +533,11 @@ private fun BarsCard() {
         // 6.0.4: jestli auto posílá stav klimatizace (signalizace na spodní liště).
         val climate by cz.kuba.dash407.car.ClimateLink.state.collectAsState()
         Text(androidx.compose.runtime.remember(climate) { cz.kuba.dash407.car.ClimateLink.diagnostics(context) }, color = Palette.Muted, fontSize = 13.sp)
+        val climateCmd by cz.kuba.dash407.car.ClimateControl.last.collectAsState()
+        Text(
+            "Poslední příkaz klimatizaci: " + climateCmd.ifBlank { "zatím nezkoušeno" },
+            color = if (climateCmd.contains("BEZ REAKCE") || climateCmd.contains("NEODESLÁNO")) Palette.Amber else Palette.Muted, fontSize = 13.sp
+        )
         if (!perm) {
             Text(
                 "Lišty Dash 407 i skrytí lišt potřebují jednorázové povolení z počítače přes ADB: " +

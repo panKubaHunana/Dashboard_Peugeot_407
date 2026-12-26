@@ -13,6 +13,7 @@ import android.graphics.Shader
 import android.view.MotionEvent
 import android.view.View
 import cz.kuba.dash407.R
+import cz.kuba.dash407.car.ClimateControl
 import cz.kuba.dash407.data.AppearanceStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -52,20 +53,27 @@ object BarBackground {
 /**
  * 5.3: spodní lišta Dash 407 (768 × 170 px). Leží přesně na místě lišty rádia s klimatizací
  * a překrývá ji. 3.0.4: hlasitost +/− a pět velkých tlačítek mají funkci (YouTube Music, Mapy.com,
- * Auto a signály, Claude, Tankování); šest tlačítek klimatizace je zatím jen obrázek.
+ * Auto a signály, Claude, Tankování); šest malých piktogramů ukazuje stav klimatizace.
+ * 6.6: velká tlačítka jsou ovládání klimatizace ([ClimateControl]); původní zkratky vrátí Nastavení › Lišty.
  * Dotyk se vždy zachytí, aby neprošel na lištu rádia pod ní.
- * Obrázek res/drawable-nodpi/spodni_lista.png je stejný jako v náhledu v Sandboxu.
+ * Obrázky spodni_lista.png a spodni_lista_klima.png v res/drawable-nodpi jsou stejné jako v Sandboxu.
  */
 @SuppressLint("ViewConstructor")
 class BottomBarView(private val svc: TopBarService) : View(svc) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private var pressed = -1
+    /** Horní polovina tlačítka klimatizace, u směru vzduchu levá. */
+    private var firstHalf = true
     private var watch: Job? = null
-    private val art: Bitmap? by lazy {
-        try {
-            BitmapFactory.decodeResource(resources, R.drawable.spodni_lista, BitmapFactory.Options().apply { inScaled = false })
-        } catch (e: Throwable) { null }
-    }
+    private val climateArt by lazy { art(R.drawable.spodni_lista_klima) }
+    private val shortcutArt by lazy { art(R.drawable.spodni_lista) }
+    private fun art(id: Int): Bitmap? = try {
+        BitmapFactory.decodeResource(resources, id, BitmapFactory.Options().apply { inScaled = false })
+    } catch (e: Throwable) { null }
+
+    /** 6.6: tlačítko klimatizace pod indexem [i], nebo null (hlasitost, piktogramy, zkratky). */
+    private fun climateKey(i: Int): ClimateControl.Key? =
+        if (BarModes.climateKeys.value) ClimateControl.Key.values().getOrNull(i - 8) else null
 
     /** Tlačítka v jednotkách lišty 768 × 170: střed x, střed y, šířka, výška, kulaté. */
     private class Key(val cx: Float, val cy: Float, val w: Float, val h: Float, val round: Boolean = false)
@@ -86,6 +94,7 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
         super.onAttachedToWindow()
         watch = MainScope().launch {
             launch { cz.kuba.dash407.car.ClimateLink.state.collect { invalidate() } }
+            launch { BarModes.climateKeys.collect { invalidate() } }
             AppearanceStore.state.collect { invalidate() }
         }
     }
@@ -100,14 +109,20 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
 
     override fun onDraw(c: Canvas) {
         BarBackground.draw(this, c, p)
-        art?.let { c.drawBitmap(it, null, RectF(0f, 0f, width.toFloat(), 170f * unit()), p) }
+        (if (BarModes.climateKeys.value) climateArt else shortcutArt)?.let { c.drawBitmap(it, null, RectF(0f, 0f, width.toFloat(), 170f * unit()), p) }
         cz.kuba.dash407.car.ClimateLink.state.value?.let { drawClimate(c, it) }
         if (pressed >= 0) {
             val k = keys[pressed]; val u = unit()
             p.style = Paint.Style.FILL; p.color = Color.argb(46, 255, 255, 255)
             val r = RectF((k.cx - k.w / 2) * u, (k.cy - k.h / 2) * u, (k.cx + k.w / 2) * u, (k.cy + k.h / 2) * u)
             val rad = if (k.round) r.width() / 2 else 16f * u
+            c.save()
+            climateKey(pressed)?.let {
+                if (ClimateControl.isAir(it)) { if (firstHalf) c.clipRect(r.left, r.top, r.centerX(), r.bottom) else c.clipRect(r.centerX(), r.top, r.right, r.bottom) }
+                else if (firstHalf) c.clipRect(r.left, r.top, r.right, r.centerY()) else c.clipRect(r.left, r.centerY(), r.right, r.bottom)
+            }
             c.drawRoundRect(r, rad, rad, p)
+            c.restore()
         }
     }
 
@@ -170,12 +185,21 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
         return -1
     }
 
-    /** Funkce tlačítek (pořadí jako [keys]). Klimatizace (2–7) zatím nic nedělá. */
+    private fun isFirstHalf(i: Int, x: Float, y: Float): Boolean {
+        val key = climateKey(i) ?: return true
+        return if (ClimateControl.isAir(key)) x / unit() < keys[i].cx else y / unit() < keys[i].cy
+    }
+
+    /** Funkce tlačítek (pořadí jako [keys]). Piktogramy klimatizace (2–7) jen ukazují stav. */
     private fun action(i: Int) {
+        climateKey(i)?.let { key ->
+            ClimateControl.press(key, firstHalf) { android.widget.Toast.makeText(svc, it, android.widget.Toast.LENGTH_SHORT).show() }
+            return
+        }
         when (i) {
             0, 1 -> Unit // hlasitost reaguje už při stisku (viz repeat)
-            // 6.0.3: klimatizace zatím nejde ovládat – aspoň říct proč, místo tichého klepnutí.
-            in 2..7 -> android.widget.Toast.makeText(svc, "Klimatizaci Dash 407 neovládá, zeleně jen ukazuje, co je zapnuté", android.widget.Toast.LENGTH_SHORT).show()
+            // 6.0.3: piktogramy nejdou ovládat – aspoň říct proč, místo tichého klepnutí.
+            in 2..7 -> android.widget.Toast.makeText(svc, "Zeleně ukazuje, co je v klimatizaci zapnuté", android.widget.Toast.LENGTH_SHORT).show()
             8 -> svc.app(cz.kuba.dash407.data.Prefs.YT_MUSIC, "YouTube Music")
             9 -> cz.kuba.dash407.nav.Mapy.openApp(svc)
             10 -> svc.dash("car")
@@ -190,7 +214,7 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                pressed = hit(e.x, e.y); invalidate()
+                pressed = hit(e.x, e.y); firstHalf = isFirstHalf(pressed, e.x, e.y); invalidate()
                 removeCallbacks(repeat)
                 if (pressed == 0 || pressed == 1) {
                     svc.volume(pressed == 0)
@@ -202,7 +226,7 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
             }
             MotionEvent.ACTION_UP -> {
                 val k = pressed; pressed = -1; removeCallbacks(repeat); invalidate()
-                if (k >= 0 && hit(e.x, e.y) == k) action(k)
+                if (k >= 0 && hit(e.x, e.y) == k && isFirstHalf(k, e.x, e.y) == firstHalf) action(k)
             }
             MotionEvent.ACTION_CANCEL -> { pressed = -1; removeCallbacks(repeat); invalidate() }
         }
