@@ -18,7 +18,7 @@ object AppsRepo {
     private val _apps = MutableStateFlow<List<AppEntry>>(emptyList())
     val apps: StateFlow<List<AppEntry>> = _apps
 
-    private val scope = CoroutineScope(Dispatchers.IO)
+    private val scope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
     fun reload(context: Context) {
         val app = context.applicationContext
@@ -27,7 +27,14 @@ object AppsRepo {
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             val seen = HashSet<String>()
             val list = ArrayList<AppEntry>()
-            for (info in pm.queryIntentActivities(intent, 0)) {
+            val found = try {
+                pm.queryIntentActivities(intent, 0)
+            } catch (e: Exception) {
+                // Android seznam zrovna nevydal: zůstane ten dosavadní.
+                Diag.log("Seznam aplikací", e)
+                return@launch
+            }
+            for (info in found) {
                 val pkg = info.activityInfo?.packageName ?: continue
                 if (pkg == app.packageName || !seen.add(pkg)) continue
                 val icon = try {

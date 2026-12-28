@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import cz.kuba.dash407.data.Clock
 import cz.kuba.dash407.data.HttpError
 import cz.kuba.dash407.data.Net
 import kotlinx.coroutines.CoroutineScope
@@ -12,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -73,7 +75,7 @@ object Tiles {
         synchronized(loading) {
             if (id in loading) return null
             val f = failed[id]
-            if (f != null && System.currentTimeMillis() - f < 20_000) return null
+            if (f != null && Clock.mono() - f < 20_000) return null
             loading.add(id)
         }
         val src = MapSources.of(source)
@@ -82,31 +84,40 @@ object Tiles {
                 try {
                     val file = if (src.diskCache) diskFile(source, z, xx, y) else null
                     val stored = file != null && file.exists()
-                    val fresh = stored && file != null &&
+                    val fresh = stored &&
                         System.currentTimeMillis() - file.lastModified() < DISK_DAYS * 86_400_000L
                     // Bez internetu se použije i starší dlaždice z disku – mapa zůstane vidět.
                     val offline = !cz.kuba.dash407.data.NetQueue.online.value
-                    val bytes: ByteArray = if ((fresh || (offline && stored)) && file != null) file.readBytes() else {
+                    val bytes: ByteArray = if (fresh || (offline && stored)) file.readBytes() else {
                         try {
                             val b = Net.getBytes(MapSources.url(source, z, xx, y), 12_000)
                             if (file != null) {
                                 try {
                                     file.parentFile?.mkdirs()
-                                    file.writeBytes(b)
+                                    // Přes dočasný soubor: po náhlém vypnutí rádia nezůstane půl dlaždice.
+                                    val tmp = File(file.path + "." + System.nanoTime() + ".tmp")
+                                    tmp.writeBytes(b)
+                                    if (!tmp.renameTo(file)) tmp.delete()
                                 } catch (e: Exception) {
                                     // Disk plný: dlaždice zůstane jen v paměti.
                                 }
                             }
                             b
                         } catch (e: Exception) {
-                            if (stored && file != null && !(e is HttpError && (e.code == 401 || e.code == 403))) file.readBytes() else throw e
+                            if (stored && !(e is HttpError && (e.code == 401 || e.code == 403))) file.readBytes() else throw e
                         }
                     }
                     val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                    if (bmp != null) cache.put(id, bmp.asImageBitmap())
-                    _error.value = null
+                    if (bmp != null) {
+                        cache.put(id, bmp.asImageBitmap())
+                        _error.value = null
+                    } else {
+                        // Poškozený obrázek: smazat a zkusit znovu až za chvíli (jinak by se četl pořád dokola).
+                        file?.delete()
+                        synchronized(loading) { failed[id] = Clock.mono() }
+                    }
                 } catch (e: HttpError) {
-                    synchronized(loading) { failed[id] = System.currentTimeMillis() }
+                    synchronized(loading) { failed[id] = Clock.mono() }
                     if (src.key == KeyNeed.GOOGLE && (e.code == 401 || e.code == 403)) GoogleTiles.reset()
                     _error.value = when {
                         e.code == 401 || e.code == 403 -> "${src.group}: klíč nebyl přijat (${e.code})"
@@ -114,11 +125,11 @@ object Tiles {
                         else -> "${src.group}: chyba ${e.code}"
                     }
                 } catch (e: Exception) {
-                    synchronized(loading) { failed[id] = System.currentTimeMillis() }
+                    synchronized(loading) { failed[id] = Clock.mono() }
                     _error.value = "Mapa se načítá bez připojení k internetu"
                 } finally {
                     synchronized(loading) { loading.remove(id) }
-                    _version.value = _version.value + 1
+                    _version.update { it + 1 }
                 }
             }
         }
@@ -136,14 +147,14 @@ object Tiles {
     fun retryFailed() {
         synchronized(loading) { failed.clear() }
         _error.value = null
-        _version.value = _version.value + 1
+        _version.update { it + 1 }
     }
 
     fun clear() {
         cache.evictAll()
         synchronized(loading) { failed.clear() }
         _error.value = null
-        _version.value = _version.value + 1
+        _version.update { it + 1 }
     }
 
     /** Zkusí stáhnout jednu dlaždici Mapy.com: ověření API klíče z Nastavení. */

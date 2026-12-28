@@ -38,20 +38,6 @@ data class Cell(
 
 data class Page(val slot: Slot, val name: String, val enabled: Boolean, val cells: List<Cell>)
 
-/** Převod z původní mřížky 4 × 12 na aktuální čtverečkovou mřížku (24 sloupců, řádků podle plochy). */
-object Grid {
-    const val OLD_COLS = 4
-    const val OLD_ROWS = 12
-    fun col(v: Int): Int = v * LayoutStore.COLS / OLD_COLS
-    /** Hrana řádku: zaokrouhlení zachová, že se sousední widgety nepřekrývají ani nevznikají mezery. */
-    fun row(v: Int): Int = (v * LayoutStore.ROWS + OLD_ROWS / 2) / OLD_ROWS
-    fun cell(c: Cell): Cell {
-        val y = row(c.y)
-        val x = col(c.x)
-        return c.copy(x = x, y = y, w = (col(c.x + c.w) - x).coerceAtLeast(1), h = (row(c.y + c.h) - y).coerceAtLeast(1))
-    }
-}
-
 /** Rozložení všech ploch, uložené jako JSON. */
 object LayoutStore {
     /** 24 sloupců; počet řádků se dopočítá z tvaru plochy, aby buňky byly čtverce (verze 2.11). */
@@ -60,15 +46,11 @@ object LayoutStore {
     /** Počet řádků mřížky; mění se jen při změně tvaru plochy (např. skryté lišty rádia). */
     var ROWS by androidx.compose.runtime.mutableIntStateOf(32)
         private set
-    private const val GRID_FLAG = "layout_grid_8x32"
-    /** Rozložení už je ve 24 sloupcích. */
-    private const val COLS24_FLAG = "layout_grid_24cols"
-    /** Domů jednorázově podle vzoru pro skutečný tvar obrazovky (2.11). */
-    private const val HOME_FLAG = "layout_home_v211"
-    /** Všechny plochy jednorázově podle Kubova rozložení ze sandboxu (2.13). */
-    private const val ALL_FLAG = "layout_all_v213"
-    /** Rozložení už je ve čtverečkové mřížce 16 × 32. */
-    private const val SQUARE_FLAG = "layout_grid_16x32"
+    /**
+     * Výchozí rozložení podle Kubova Sandboxu (6.0.1) už bylo nasazeno. Dřívější převody mřížek z verzí 2.x
+     * ve verzi 7.0 zmizely: tenhle krok stejně všechny plochy nahradí, takže na jejich výsledku nezáleželo.
+     */
+    private const val DEFAULTS_FLAG = "layout_all_v601"
     private const val KEY = "layout_v1"
 
     private val _pages = MutableStateFlow(defaults())
@@ -84,8 +66,8 @@ object LayoutStore {
             // Nová instalace: výchozí rozložení už je v aktuální mřížce.
             _pages.value = defaults()
             try {
-                Prefs.shared().edit().putBoolean(GRID_FLAG, true).putBoolean(SQUARE_FLAG, true)
-                    .putBoolean(COLS24_FLAG, true).putBoolean(HOME_FLAG, true).putBoolean(ALL_FLAG, true).apply()
+                // Bez příznaku by první vlastní úpravy ploch při dalším startu přepsalo výchozí rozložení.
+                Prefs.shared().edit().putBoolean(DEFAULTS_FLAG, true).apply()
             } catch (e: Exception) { }
             return
         }
@@ -109,16 +91,13 @@ object LayoutStore {
             // Chybějící plochy doplníme z výchozího rozložení.
             val merged = defaults().map { d -> list.firstOrNull { it.slot == d.slot } ?: d }
             _pages.value = merged.map { if (it.slot == Slot.CENTER) it.copy(enabled = true) else it }
-            migrateV2()
-            migrateGrid()
-            migrateSquare()
-            migrate24()
-            migrateHome()
-            migrateAll213()
+            migrateDefaults()
             migrateRemoved()
-            migrateAll601()
         } catch (e: Exception) {
+            // Poškozené rozložení: aplikace se ukáže s výchozím, původní text zůstane uložený stranou.
+            cz.kuba.dash407.data.Diag.log("rozložení ploch nejde načíst", e)
             _pages.value = defaults()
+            try { Prefs.shared().edit().putString(KEY + "_poskozene", raw).apply() } catch (e: Exception) { }
         }
     }
 
@@ -142,83 +121,16 @@ object LayoutStore {
         if (changed) save()
     }
 
-    /**
-     * Jednorázový převod na verzi 2.0: widgety Palubní počítač a Jízda se sloučily do jednoho.
-     * Na místě Palubního počítače bude sloučený widget, na místě Jízdy Rychlá volba
-     * (když se tam nevejde, Servis). Když je na ploše jen jeden z nich, nahradí se sloučeným.
-     */
-    private fun migrateV2() {
-        val flag = "layout_migrated_v2"
-        if (Prefs.shared().getBoolean(flag, false)) return
-        val comp = "CAR_COMPUTER" // odstraněno ve 3.0.4
-        val trip = "TRIP" // odstraněno ve 3.0.4
-        _pages.value = _pages.value.map { p ->
-            val hasComp = p.cells.any { it.type == comp }
-            val hasTrip = p.cells.any { it.type == trip }
-            if (!hasComp && !hasTrip) return@map p
-            val mergedId = (p.cells.firstOrNull { it.type == comp } ?: p.cells.first { it.type == trip }).id
-            p.copy(cells = p.cells.map { c ->
-                when {
-                    c.id == mergedId -> c.copy(type = WidgetType.TRIP_COMPUTER.name)
-                    c.type == trip -> c.copy(type = if (c.w >= 2 && c.h >= 3) WidgetType.PHONE_DIAL.name else WidgetType.SERVICE.name)
-                    else -> c
-                }
-            })
-        }
-        save()
-        Prefs.shared().edit().putBoolean(flag, true).apply()
-    }
-
-    /** Jednorázový převod uloženého rozložení z mřížky 4 × 12 rovnou na 16 × 32. */
-    private fun migrateGrid() {
-        if (Prefs.shared().getBoolean(GRID_FLAG, false)) return
-        _pages.value = _pages.value.map { p -> p.copy(cells = p.cells.map { Grid.cell(it) }) }
-        save()
-        Prefs.shared().edit().putBoolean(GRID_FLAG, true).putBoolean(SQUARE_FLAG, true).putBoolean(COLS24_FLAG, true).apply()
-    }
-
-    /** Jednorázový převod z 16 na 24 sloupců (hrany × 1,5), widgety zůstanou na místě. */
-    private fun migrate24() {
-        if (Prefs.shared().getBoolean(COLS24_FLAG, false)) return
-        _pages.value = _pages.value.map { p -> p.copy(cells = p.cells.map { scaleCols(it, 16) }) }
-        save()
-        Prefs.shared().edit().putBoolean(COLS24_FLAG, true).apply()
-    }
-
-    /** Jednorázově: plocha Domů podle vzoru (všech šest widgetů) pro skutečný tvar obrazovky rádia. */
-    /** Jednorázově: všech pět ploch podle rozložení ze sandboxu (názvy a zapnutí ploch zůstanou). */
-    private fun migrateAll213() {
-        if (Prefs.shared().getBoolean(ALL_FLAG, false)) return
-        val d = defaults()
-        _pages.value = _pages.value.map { p -> d.firstOrNull { it.slot == p.slot }?.let { p.copy(cells = it.cells) } ?: p }
-        save()
-        Prefs.shared().edit().putBoolean(ALL_FLAG, true).apply()
-    }
-
     /** 6.0.1: jednorázově všech pět ploch podle Kubova Sandboxu (19. 12. 2026); názvy a zapnutí ploch zůstanou. */
-    private fun migrateAll601() {
-        val flag = "layout_all_v601"
-        if (Prefs.shared().getBoolean(flag, false)) return
+    private fun migrateDefaults() {
+        if (Prefs.shared().getBoolean(DEFAULTS_FLAG, false)) return
         val d = defaults()
         _pages.value = _pages.value.map { p -> d.firstOrNull { it.slot == p.slot }?.let { p.copy(cells = it.cells) } ?: p }
         save()
-        Prefs.shared().edit().putBoolean(flag, true).apply()
-    }
-
-    private fun migrateHome() {
-        if (Prefs.shared().getBoolean(HOME_FLAG, false)) return
-        val home = defaults().first { it.slot == Slot.CENTER }
-        _pages.value = _pages.value.map { if (it.slot == Slot.CENTER) it.copy(cells = home.cells) else it }
-        save()
-        Prefs.shared().edit().putBoolean(HOME_FLAG, true).apply()
+        Prefs.shared().edit().putBoolean(DEFAULTS_FLAG, true).apply()
     }
 
     private fun edge(v: Int, from: Int, to: Int): Int = (v * to + from / 2) / from
-
-    private fun scaleCols(c: Cell, from: Int): Cell {
-        val x = edge(c.x, from, COLS)
-        return c.copy(x = x, w = (edge(c.x + c.w, from, COLS) - x).coerceAtLeast(1))
-    }
 
     private fun scaleRows(c: Cell, from: Int, to: Int): Cell {
         val y = edge(c.y, from, to)
@@ -236,14 +148,6 @@ object LayoutStore {
         _pages.value = _pages.value.map { p -> p.copy(cells = p.cells.map { scaleRows(it, old, rows) }) }
         save()
         try { Prefs.shared().edit().putInt(ROWS_KEY, rows).apply() } catch (e: Exception) { }
-    }
-
-    /** Jednorázový převod z 8 × 32 na 16 × 32: každý sloupec se rozdělí napůl, widgety zůstanou na místě. */
-    private fun migrateSquare() {
-        if (Prefs.shared().getBoolean(SQUARE_FLAG, false)) return
-        _pages.value = _pages.value.map { p -> p.copy(cells = p.cells.map { it.copy(x = it.x * 2, w = it.w * 2) }) }
-        save()
-        Prefs.shared().edit().putBoolean(SQUARE_FLAG, true).apply()
     }
 
     private fun save() {
@@ -280,14 +184,13 @@ object LayoutStore {
         save()
     }
 
-    /** Volné místo pro widget dané velikosti, nebo null. */
     /** 3.0.4: widgety „v pozadí“ (Rychlá volba): leží pod ostatními, ostatní se přes ně smí položit. */
     val BACK_TYPES = setOf("PHONE_DIAL", "PHONE_DIAL_METAL")
     fun isBack(c: Cell) = c.type in BACK_TYPES
-    /** Překážejí si dva widgety? Widget v pozadí nepřekáží nikomu a nikdo nepřekáží jemu. */
     /** 6.0 (Kuba 19. 12.): widgety „navrch“ (Počítač): průhledné, smí ležet přes jiné widgety a kreslí se nad nimi. */
     val OVER_TYPES = setOf("COMPUTER")
     fun isOver(c: Cell) = c.type in OVER_TYPES
+    /** Překážejí si dva widgety? Widget v pozadí nepřekáží nikomu a nikdo nepřekáží jemu. */
     private fun blocks(a: Cell, b: Cell) = !isBack(a) && !isBack(b) && isOver(a) == isOver(b) && a.overlaps(b)
 
     /** Volné místo pro widget dané velikosti, nebo null. Nejdřív úplně volné, pak i přes widgety v pozadí. */
@@ -309,9 +212,6 @@ object LayoutStore {
 
     private var counter = 0
     fun newId(): String = "w" + System.currentTimeMillis().toString(36) + (counter++)
-
-    // Výchozí rozložení je zapsané v původní mřížce 4 × 12 a převádí se.
-    private fun c(type: WidgetType, x: Int, y: Int, w: Int, h: Int) = Grid.cell(Cell(newId(), type.name, x, y, w, h))
 
     // Widget zapsaný v mřížce 24 × 21 (tvar plochy rádia s lištami); řádky se přepočítají na aktuální.
     private fun f(type: WidgetType, x: Int, y: Int, w: Int, h: Int) = scaleRows(Cell(newId(), type.name, x, y, w, h), 21, ROWS)

@@ -68,8 +68,9 @@ enum class WidgetType(
     MONITORS("Monitory", "Připravenost testů emisí a kontrolka motoru (OBD)", Category.DIAG, 3, 3, 2, 2);
 
     // Velikosti se počítají z aktuální mřížky (24 sloupců, řádků podle tvaru plochy).
-    val w: Int get() = Grid.col(baseW)
-    val h: Int get() = Grid.row(baseH)
+    /** Výchozí velikost je zapsaná v mřížce 4 × 12. */
+    val w: Int get() = baseW * LayoutStore.COLS / 4
+    val h: Int get() = ((baseH * LayoutStore.ROWS + 6) / 12).coerceAtLeast(1)
     /** Nejmenší šířka: fyzicky stejná jako dřív (minimum zapsané v 8 sloupcích). */
     val minW: Int get() = (baseMinW * LayoutStore.COLS / 8).coerceAtLeast(1)
     /** Nejmenší výška: minimum zapsané v 16 řádcích, přepočtené na aktuální mřížku. */

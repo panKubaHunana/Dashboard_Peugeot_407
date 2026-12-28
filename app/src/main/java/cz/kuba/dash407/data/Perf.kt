@@ -41,7 +41,7 @@ object Perf {
             PerfState.Phase.READY -> {
                 if (v >= 3f) {
                     // Start: odhad okamžiku rozjezdu z předchozího vzorku.
-                    startAt = prev?.time ?: f.time
+                    startAt = prev?.mono ?: f.mono
                     distance = 0.0
                     _state.value = PerfState(phase = PerfState.Phase.RUNNING)
                     step(prev, f)
@@ -68,7 +68,7 @@ object Perf {
         var s = _state.value
         fun cross(a: Double, b: Double, limit: Double): Double? =
             if (a < limit && b >= limit && b != a) (limit - a) / (b - a) else null
-        fun at(part: Double): Double = (prev.time + (f.time - prev.time) * part - startAt) / 1000.0
+        fun at(part: Double): Double = (prev.mono + (f.mono - prev.mono) * part - startAt) / 1000.0
         if (s.t50 == null) cross(v0.toDouble(), v1.toDouble(), 50.0)?.let { s = s.copy(t50 = at(it)) }
         if (s.t100 == null) cross(v0.toDouble(), v1.toDouble(), 100.0)?.let { s = s.copy(t100 = at(it)) }
         if (s.t400 == null) cross(d0, distance, 400.0)?.let { s = s.copy(t400 = at(it), speed400 = v1) }

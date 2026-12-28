@@ -112,7 +112,7 @@ fun TrackMap(
         Canvas(
             Modifier.fillMaxSize()
                 .background(if (look.darkMap) Color(0xFF1B2430) else Color(0xFFE8E4DA))
-                .pointerInput(Unit) {
+                .pointerInput(maxZoom, tilePx) {
                     detectTransformGestures { centroid, pan, zoomChange, _ ->
                         val w = size.width / 2f
                         val h = size.height / 2f

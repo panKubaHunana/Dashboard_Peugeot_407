@@ -91,16 +91,7 @@ fun FuelScreen() {
         item { Spacer(Modifier.height(12.dp)) }
     }
 
-    if (adding) {
-        AddRefuelDialog(
-            lastKm = refuels.firstOrNull()?.odometerKm,
-            onDismiss = { adding = false },
-            onSave = { km, litres, price, full ->
-                FuelLog.add(km, litres, price, full)
-                adding = false
-            }
-        )
-    }
+    if (adding) AddRefuelDialog(lastKm = refuels.firstOrNull()?.odometerKm) { adding = false }
     val toDelete = deleting
     if (toDelete != null) {
         AlertDialog(
@@ -153,68 +144,15 @@ private fun RefuelRow(r: Refuel, consumption: Double?, onDelete: () -> Unit) {
 }
 
 @Composable
-private fun AddRefuelDialog(
-    lastKm: Int?,
-    onDismiss: () -> Unit,
-    onSave: (km: Int, litres: Double, price: Double, full: Boolean) -> Unit
-) {
-    // Předvyplněno odhadem tachometru z Knihy jízd (stav při posledním zadání + km z GPS).
-    var km by remember { mutableStateOf(cz.kuba.dash407.data.Odometer.km()?.takeIf { lastKm == null || it > lastKm }?.toString() ?: "") }
-    var litres by remember { mutableStateOf("") }
-    var price by remember { mutableStateOf("") }
-    var full by remember { mutableStateOf(true) }
-
-    val kmValue = parseNumber(km)?.toInt()
-    val litresValue = parseNumber(litres)
-    val priceValue = parseNumber(price) ?: 0.0
-    val kmTooLow = kmValue != null && lastKm != null && kmValue <= lastKm
-    val valid = kmValue != null && kmValue > 0 && litresValue != null && litresValue > 0.0 && !kmTooLow
-    val numbers = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-
+private fun AddRefuelDialog(lastKm: Int?, onClose: () -> Unit) {
+    val form = remember { FuelForm(lastKm) }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = onClose,
         title = { Text(stringResource(R.string.fuel_add)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = km,
-                    onValueChange = { km = it },
-                    label = { Text(stringResource(R.string.fuel_field_km)) },
-                    supportingText = {
-                        if (kmTooLow) Text(stringResource(R.string.fuel_error_km, lastKm ?: 0))
-                        else if (lastKm != null) Text(stringResource(R.string.fuel_last_km, lastKm))
-                    },
-                    isError = kmTooLow,
-                    singleLine = true,
-                    keyboardOptions = numbers
-                )
-                OutlinedTextField(
-                    value = litres,
-                    onValueChange = { litres = it },
-                    label = { Text(stringResource(R.string.fuel_field_litres)) },
-                    singleLine = true,
-                    keyboardOptions = numbers
-                )
-                OutlinedTextField(
-                    value = price,
-                    onValueChange = { price = it },
-                    label = { Text(stringResource(R.string.fuel_field_price)) },
-                    singleLine = true,
-                    keyboardOptions = numbers
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = full, onCheckedChange = { full = it })
-                    Text(stringResource(R.string.fuel_field_full))
-                }
-                Text(stringResource(R.string.fuel_full_hint), color = Palette.Muted, fontSize = 13.sp)
-            }
-        },
+        text = { FuelFields(form, lastKm) },
         confirmButton = {
-            TextButton(
-                enabled = valid,
-                onClick = { if (kmValue != null && litresValue != null) onSave(kmValue, litresValue, priceValue, full) }
-            ) { Text(stringResource(R.string.action_save)) }
+            TextButton(enabled = form.valid, onClick = { if (form.save()) onClose() }) { Text(stringResource(R.string.action_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.action_cancel)) } }
     )
 }

@@ -92,7 +92,7 @@ fun SettingsScreen() {
     var homeText by remember { mutableStateOf(home) }
     var workText by remember { mutableStateOf(work) }
     var confirmReset by remember { mutableStateOf(false) }
-    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         Gps.start(context)
         DriveService.start(context)
     }
@@ -323,7 +323,7 @@ fun SettingsScreen() {
             }
         }
 
-        Card("Plochy", "Plochy tvoří kříž kolem střední plochy. Přecházíš mezi nimi tahem prstu, aktuální ukazuje kříž ve spodní liště.") {
+        Card("Plochy", "Plochy tvoří kříž kolem střední plochy. Přecházíš mezi nimi tahem prstu, název plochy se po přechodu na chvíli ukáže.") {
             for (slot in listOf(Slot.UP, Slot.LEFT, Slot.RIGHT, Slot.DOWN)) {
                 val page = pages.firstOrNull { it.slot == slot } ?: continue
                 SwitchLine("${page.name} (${slot.where})", page.enabled) {
@@ -346,7 +346,10 @@ fun SettingsScreen() {
             stringResource(R.string.settings_location_title),
             if (gpsAllowed) "Oprávnění k poloze je udělené. Poslední výpadek GPS: ${gpsOutage.ifBlank { "žádný" }}" else "Mapa, rychlost, palubní počítač z GPS a počasí potřebují oprávnění k poloze.",
             if (gpsAllowed) null else stringResource(R.string.settings_location_button)
-        ) { askLocation.launch(Manifest.permission.ACCESS_FINE_LOCATION) }
+        ) { 
+            // Android 12 a novější bere žádost o přesnou polohu jen spolu s přibližnou.
+            askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
 
         Card("Jízda na pozadí", "Palubní počítač Jízda počítá kilometry i ve chvíli, kdy je vpředu jiná aplikace (třeba navigace). V liště oznámení je pak tichá ikona.") {
             SwitchLine("Počítat jízdu i na pozadí", drive) {

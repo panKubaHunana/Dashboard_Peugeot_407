@@ -82,6 +82,8 @@ class MainActivity : ComponentActivity() {
         McuLink.start(packageName)
         AppsRepo.reload(this)
         if (Prefs.demo.value) Demo.start()
+        // Tlačítko lišty (Aplikace, Auto, Tankování) mohlo aplikaci teprve spustit.
+        if (savedInstanceState == null) handleGo(intent)
         setContent {
             Dash407Theme {
                 AppRoot()

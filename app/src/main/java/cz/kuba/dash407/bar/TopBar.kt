@@ -4,7 +4,6 @@ import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -318,8 +317,7 @@ object TopBar {
 
     private fun name(c: Context) = "${c.packageName}/${TopBarService::class.java.name}"
 
-    fun hasPermission(c: Context) =
-        c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == PackageManager.PERMISSION_GRANTED
+    fun hasPermission(c: Context) = cz.kuba.dash407.data.Bars.hasPermission(c)
 
     /** policy_control funguje do Androidu 10. */
     val supported: Boolean get() = Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q
@@ -410,7 +408,12 @@ class TopBarView(private val svc: TopBarService) : View(svc) {
     private var downY = 0f
     private var pulled = false
     /** 6.0.11: kontejnery oken rádio při zhaslém displeji o dotyk připraví, samotné View lišty ho dostane. */
-    private val hold = Runnable { if (pressed != 1) { pressed = -1; invalidate() }; svc.rescueScreen() }
+    private val hold = Runnable {
+        // Prst drží dál, ale po záchraně displeje se už nic jiného nespustí (dřív ještě vypnutí lišt u Domů).
+        pressed = -1
+        invalidate()
+        svc.rescueScreen()
+    }
     private val r = 43f
 
     init { setLayerType(LAYER_TYPE_SOFTWARE, null) } // software kvůli stínům (setShadowLayer)
@@ -453,8 +456,7 @@ class TopBarView(private val svc: TopBarService) : View(svc) {
             p.color = Color.rgb(0x10, 0x12, 0x15)
             c.drawCircle(x, cy, rr, p); p.clearShadowLayer()
             // stříbrný prstenec (kartáčovaný kov dokola)
-            val silver = intArrayOf(0xFFF7F8FA.toInt(), 0xFF8B929B.toInt(), 0xFFE6E9ED.toInt(), 0xFF5F656D.toInt(), 0xFFEEF0F3.toInt(), 0xFF7C838C.toInt(), 0xFFF7F8FA.toInt())
-            p.shader = android.graphics.SweepGradient(x, cy, silver, null)
+            p.shader = android.graphics.SweepGradient(x, cy, MetalDisc.RING, null)
             c.drawCircle(x, cy, rr, p); p.shader = null
             // tmavý lesklý střed
             p.shader = RadialGradient(x, cy - rr * 0.4f, rr, intArrayOf(if (on) Color.rgb(0x40, 0x46, 0x4E) else Color.rgb(0x30, 0x35, 0x3C), Color.rgb(0x12, 0x14, 0x17), Color.rgb(0x0A, 0x0B, 0x0D)), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)

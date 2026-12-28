@@ -68,11 +68,28 @@ import cz.kuba.dash407.ui.WidgetCard
 import cz.kuba.dash407.ui.decimal
 import cz.kuba.dash407.ui.formatDuration
 import cz.kuba.dash407.ui.formatKm
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+/** Rychlost pro ukazatele; [obd] = GPS právě rychlost nemá a údaj je z OBD. */
+data class ShownSpeed(val kmh: Int?, val obd: Boolean) {
+    val unit: String get() = if (obd) "km/h · OBD" else "km/h"
+}
+
+/** Rychlost z GPS, a když GPS mlčí (tunel, garáž), z OBD. Překreslí se jen při změně čísla. */
+@Composable
+fun rememberSpeed(): ShownSpeed {
+    val gps by Gps.speedKmh.collectAsState()
+    val obd by remember {
+        cz.kuba.dash407.car.Obd.live.map { if (it.connected) it.speedKmh else null }.distinctUntilChanged()
+    }.collectAsState(null)
+    return if (gps != null) ShownSpeed(gps, false) else ShownSpeed(obd, obd != null)
+}
 
 /**
  * Barva aktuální rychlosti podle povolené rychlosti, bez ní podle typu silnice (v obci / mimo obec / dálnice).
@@ -94,7 +111,8 @@ fun rememberSpeedColor(speed: Int?, fallback: Color = Palette.Text): Color {
  */
 @Composable
 fun SpeedGaugeWidget(modifier: Modifier) {
-    val speed by Gps.speedKmh.collectAsState()
+    val shown = rememberSpeed()
+    val speed = shown.kmh
     val car by CarRepo.state.collectAsState()
     val speedColor = rememberSpeedColor(speed)
     WidgetCard(null, modifier, padding = 12.dp, onClick = { UiBus.open(Panel.CAR) }) {
@@ -123,7 +141,7 @@ fun SpeedGaugeWidget(modifier: Modifier) {
                             speed?.toString() ?: DASH, color = speedColor,
                             fontSize = (side.value * 0.24f).coerceIn(28f, 80f).sp, fontWeight = FontWeight.Bold, maxLines = 1
                         )
-                        Text("km/h", color = Palette.Muted, fontSize = (side.value * 0.065f).coerceIn(12f, 18f).sp)
+                        Text(shown.unit, color = Palette.Muted, fontSize = (side.value * 0.065f).coerceIn(12f, 18f).sp)
                     }
                 }
                 if (showCar) {
@@ -312,7 +330,8 @@ private fun cardinal(deg: Float): String {
 fun CompassWidget(modifier: Modifier) {
     val look = LocalLook.current
     val fix by Gps.fix.collectAsState()
-    val speed by Gps.speedKmh.collectAsState()
+    val shown = rememberSpeed()
+    val speed = shown.kmh
     val bearing = fix?.bearing ?: 0f
     WidgetCard("Kompas", modifier) {
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -355,7 +374,7 @@ fun CompassWidget(modifier: Modifier) {
                 )
                 Text(fix?.altitude?.let { "${it.roundToInt()} m n. m." } ?: "výška –", color = Palette.Text, fontSize = 15.sp, maxLines = 1)
                 Text(
-                    speed?.let { "$it km/h" } ?: "– km/h",
+                    speed?.let { "$it ${shown.unit}" } ?: "– km/h",
                     color = rememberSpeedColor(speed, Palette.Muted), fontSize = 15.sp, maxLines = 1
                 )
                 Text(fix?.accuracy?.let { "±${it.roundToInt()} m" } ?: "", color = Palette.Muted, fontSize = 14.sp, maxLines = 1)
@@ -379,7 +398,9 @@ fun SpeedLimitWidget(modifier: Modifier, preview: Boolean) {
         onDispose { SpeedLimit.release() }
     }
     val limit by SpeedLimit.state.collectAsState()
-    val speed by Gps.speedKmh.collectAsState()
+    val speed = rememberSpeed().kmh
+    // Bez značky v mapě jen obvyklý limit podle typu silnice, s vlnovkou jako odhad.
+    val sign = limit.kmh?.toString() ?: limit.zone?.let { "~${it.orangeFrom}" } ?: "--"
     val over = limit.kmh != null && (speed ?: 0) > (limit.kmh ?: 0) + 3
     WidgetCard(null, modifier, padding = 8.dp) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -394,12 +415,12 @@ fun SpeedLimitWidget(modifier: Modifier, preview: Boolean) {
                             .background(if (over) Color(0xFFFFE0E0) else Color.White),
                         contentAlignment = Alignment.Center
                     ) {
-                        FitText(limit.kmh?.toString() ?: "--", Modifier.fillMaxSize().padding(side * 0.08f), color = Color.Black, weight = FontWeight.Bold, widthPerChar = 0.62f)
+                        FitText(sign, Modifier.fillMaxSize().padding(side * 0.08f), color = Color.Black, weight = FontWeight.Bold, widthPerChar = 0.62f)
                     }
                 }
             }
             Text(
-                limit.road ?: if (limit.known) "" else "Neznámé omezení",
+                limit.road ?: if (limit.known) "" else if (limit.zone != null) "Odhad podle silnice" else "Neznámé omezení",
                 color = Palette.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }

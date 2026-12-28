@@ -74,12 +74,18 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
-/** Aktuální čas, obnovovaný každou sekundu. */
+/**
+ * Aktuální čas. Bez [seconds] se mění jen jednou za 10 sekund (vždy i na začátku minuty),
+ * aby se kvůli hodinám nekreslil celý widget každou sekundu.
+ */
 @Composable
-fun rememberNow(): State<LocalDateTime> = produceState(initialValue = LocalDateTime.now()) {
+fun rememberNow(seconds: Boolean = false): State<LocalDateTime> = produceState(initialValue = LocalDateTime.now(), seconds) {
+    val step = if (seconds) 1_000L else 10_000L
     while (true) {
         value = LocalDateTime.now()
-        delay(1000L - System.currentTimeMillis() % 1000L)
+        // Nejvýš po sekundě se zkontroluje, jestli se neposunuly hodiny rádia.
+        val shown = System.currentTimeMillis() / step
+        do delay(1_000L - System.currentTimeMillis() % 1_000L) while (System.currentTimeMillis() / step == shown)
     }
 }
 
@@ -92,7 +98,7 @@ fun dateText(t: LocalDateTime): String = t.format(DateTimeFormatter.ofPattern("E
 @Composable
 fun ClockWidget(modifier: Modifier) {
     val look = LocalLook.current
-    val now by rememberNow()
+    val now by rememberNow(look.seconds)
     WidgetCard(null, modifier, padding = 10.dp) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             FitText(timeText(now, look.seconds), Modifier.fillMaxWidth().weight(1f), weight = FontWeight.Bold, maxSp = 140f)

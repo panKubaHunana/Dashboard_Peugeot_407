@@ -1,5 +1,6 @@
 package cz.kuba.dash407.car
 
+import cz.kuba.dash407.data.Clock
 import cz.kuba.dash407.data.Fix
 import cz.kuba.dash407.data.Gps
 import kotlinx.coroutines.CoroutineScope
@@ -41,7 +42,7 @@ object Demo {
                     demoAlong += speed / 3.6
                     val pb = cz.kuba.dash407.nav.NavEngine.pointAt(demoAlong)
                     if (pb != null) {
-                        Gps.demoFix(Fix(pb.first.lat, pb.first.lon, speed.toFloat(), pb.second, 240.0, 5f, System.currentTimeMillis()))
+                        Gps.demoFix(Fix(pb.first.lat, pb.first.lon, speed.toFloat(), pb.second, 240.0, 5f, System.currentTimeMillis(), Clock.mono()))
                     }
                 } else {
                     // Vymyšlená jízda po kruhu kolem centra Hradce Králové.
@@ -49,13 +50,12 @@ object Demo {
                     val lat = 50.2092 + 0.0135 * cos(angle)
                     val lon = 15.8328 + 0.021 * sin(angle)
                     val bearing = ((Math.toDegrees(angle) + 90.0) % 360.0).toFloat()
-                    Gps.demoFix(Fix(lat, lon, speed.toFloat(), bearing, 240.0, 5f, System.currentTimeMillis()))
+                    Gps.demoFix(Fix(lat, lon, speed.toFloat(), bearing, 240.0, 5f, System.currentTimeMillis(), Clock.mono()))
                 }
                 Gps.demoSpeed(speed)
                 CarRepo.update {
                     it.copy(
                         linked = true,
-                        lastMessageAt = System.currentTimeMillis(),
                         instantL100 = (instant * 10).roundToInt() / 10f,
                         rangeKm = 640 - t % 600,
                         trip1 = TripPage(6.1f, 62, 348 + t / 20),
@@ -78,7 +78,6 @@ object Demo {
         job = null
         McuLink.setPaused(false)
         Gps.demoFix(null)
-        Gps.demoSpeed(null)
         CarRepo.reset()
         CarRepo.update { it.copy(linked = McuLink.isLinked) }
     }

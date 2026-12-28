@@ -342,7 +342,8 @@ private const val KEY_COMPUTER_TRIP = "computer_trip"
 @Composable
 fun ComputerWidget(modifier: Modifier, preview: Boolean) {
     val car by CarRepo.state.collectAsState()
-    val speed by Gps.speedKmh.collectAsState()
+    val shown = rememberSpeed()
+    val speed = shown.kmh
     val speedColor = rememberSpeedColor(speed)
     val now by rememberNow()
     var trip by remember { mutableIntStateOf(try { Prefs.shared().getInt(KEY_COMPUTER_TRIP, 1) } catch (e: Exception) { 1 }) }
@@ -369,6 +370,7 @@ fun ComputerWidget(modifier: Modifier, preview: Boolean) {
             val v = minOf(lab * 2.1f, cw / 3f / 3.2f).coerceAtLeast(lab)
             val teal = Color(0xFF2EC4C9)
             val blue = Color(0xFF8DB3E2)
+            if (shown.obd) Text("OBD", Modifier.align(Alignment.TopEnd), color = MetalLabel, fontSize = dpSp(lab), maxLines = 1)
             Column(Modifier.fillMaxSize()) {
                 FitText(
                     speed?.toString() ?: DASH, Modifier.fillMaxWidth().weight(1f),
@@ -447,7 +449,7 @@ fun CarBookWidget(modifier: Modifier, preview: Boolean) {
     val service by cz.kuba.dash407.data.ServiceBook.entries.collectAsState()
     val intervals by cz.kuba.dash407.data.ServiceBook.intervals.collectAsState()
     val now by rememberNow()
-    val km = now.let { cz.kuba.dash407.data.ServiceBook.currentKm(fuel) }
+    val km = now.let { Odometer.km() }
     val dayStart = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
     val today = drives.filter { it.start >= dayStart }
     val todayText = "${today.size} ${jizdWord(today.size)} · ${decimal(today.sumOf { it.distanceM } / 1000.0)} km"

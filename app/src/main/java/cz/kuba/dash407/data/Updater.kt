@@ -77,7 +77,10 @@ object Updater {
         scope.launch {
             try {
                 val r = parse(JSONObject(Net.getText(LATEST, 15_000)))
-                if (r != null && isNewer(r.version, currentVersion)) {
+                val busy = _state.value is UpdateState.Downloading || _state.value is UpdateState.Installing
+                if (busy) {
+                    // Stahování už běží, kontrola ho nesmí přepsat.
+                } else if (r != null && isNewer(r.version, currentVersion)) {
                     _state.value = UpdateState.Available(r)
                 } else if (manual) {
                     _info.value = "Máš nejnovější verzi $currentVersion."

@@ -15,15 +15,15 @@ object Net {
     /** Nominatim povoluje nejvýš jeden dotaz za sekundu – hlídá se tady pro celou aplikaci. */
     private const val NOMINATIM = "nominatim.openstreetmap.org"
     private const val NOMINATIM_GAP_MS = 1_100L
-    private var nominatimAt = 0L
+    private var nominatimAt = -NOMINATIM_GAP_MS
     private val nominatimLock = Any()
 
     private fun throttle(url: String) {
         if (!url.contains(NOMINATIM)) return
         synchronized(nominatimLock) {
-            val wait = nominatimAt + NOMINATIM_GAP_MS - System.currentTimeMillis()
+            val wait = nominatimAt + NOMINATIM_GAP_MS - Clock.mono()
             if (wait > 0) Thread.sleep(wait)
-            nominatimAt = System.currentTimeMillis()
+            nominatimAt = Clock.mono()
         }
     }
 
@@ -45,7 +45,13 @@ object Net {
 
     fun getText(url: String, timeoutMs: Int = 10_000): String = String(getBytes(url, timeoutMs), Charsets.UTF_8)
 
-    fun postJson(url: String, body: String, timeoutMs: Int = 15_000): String {
+    fun postJson(url: String, body: String, timeoutMs: Int = 15_000): String =
+        post(url, body, "application/json", timeoutMs)
+
+    fun postForm(url: String, body: String, timeoutMs: Int = 15_000): String =
+        post(url, body, "application/x-www-form-urlencoded", timeoutMs)
+
+    private fun post(url: String, body: String, type: String, timeoutMs: Int): String {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = timeoutMs
@@ -53,31 +59,13 @@ object Net {
             c.requestMethod = "POST"
             c.doOutput = true
             c.setRequestProperty("User-Agent", AGENT)
-            c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            c.setRequestProperty("Content-Type", "$type; charset=utf-8")
             c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val code = c.responseCode
             if (code !in 200..299) {
                 val err = try { c.errorStream?.use { String(it.readBytes(), Charsets.UTF_8) } } catch (e: Exception) { null }
                 throw HttpError(code, err)
             }
-            return c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }
-        } finally {
-            c.disconnect()
-        }
-    }
-
-    fun postForm(url: String, body: String, timeoutMs: Int = 15_000): String {
-        val c = URL(url).openConnection() as HttpURLConnection
-        try {
-            c.connectTimeout = timeoutMs
-            c.readTimeout = timeoutMs
-            c.requestMethod = "POST"
-            c.doOutput = true
-            c.setRequestProperty("User-Agent", AGENT)
-            c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=utf-8")
-            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            val code = c.responseCode
-            if (code !in 200..299) throw HttpError(code)
             return c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }
         } finally {
             c.disconnect()

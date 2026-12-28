@@ -80,8 +80,7 @@ object ClimateLink {
         if (Settings.Global.getString(r, key) != "1") Settings.Global.putString(r, key, "1")
     }
 
-    private fun allowed(c: Context) =
-        c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED
+    private fun allowed(c: Context) = cz.kuba.dash407.data.Bars.hasPermission(c)
 
     /** Teplota je v půlstupních; krajní hodnoty jsou LO (nejchladnější) a HI (nejteplejší). */
     private fun temperature(raw: Int): String? = when (raw) {

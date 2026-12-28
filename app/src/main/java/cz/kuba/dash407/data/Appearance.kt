@@ -35,6 +35,8 @@ const val METAL_BACKGROUND = 7
 
 object AppearanceStore {
     private const val KEY = "appearance_v1"
+    /** Příznaky jednorázových převodů vzhledu v [init]. */
+    private val MIGRATIONS = listOf("map_migrated_v22", "map_esri_v304", "kov_v304", "vzhled_v601")
     private val _state = MutableStateFlow(Appearance())
     val state: StateFlow<Appearance> = _state
     private var loaded = false
@@ -44,8 +46,13 @@ object AppearanceStore {
         loaded = true
         val raw = try { Prefs.shared().getString(KEY, null) } catch (e: Exception) { null }
         if (raw == null) {
-            // Nová instalace: výchozí vzhled už je kovový, převod 3.0.4 není potřeba.
-            try { Prefs.shared().edit().putBoolean("kov_v304", true).apply() } catch (e: Exception) { }
+            // Nová instalace: výchozí vzhled je nejnovější. Všechny převody se označí za hotové,
+            // jinak by po restartu přepsaly první vlastní nastavení.
+            try {
+                val e = Prefs.shared().edit()
+                for (f in MIGRATIONS) e.putBoolean(f, true)
+                e.apply()
+            } catch (e: Exception) { }
             return
         }
         try {

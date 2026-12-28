@@ -16,17 +16,13 @@ import org.json.JSONObject
 data class DialContact(val name: String, val number: String)
 
 /**
- * Rychlá volba: pět vlastních kontaktů (uložených jen v rádiu), nebo oblíbené kontakty
- * z databáze kontaktů v rádiu (hvězdička). Číslo se volá přes systém, takže záleží, co v rádiu
- * volání obsluhuje (SIM, nebo aplikace pro Bluetooth telefon).
+ * Rychlá volba: pět vlastních kontaktů uložených jen v rádiu. Volá se přes mobil spárovaný s rádiem ([CallState]);
+ * jen na zařízení bez telefonu rádia (tablet) přes Android.
  */
 object QuickDial {
     const val SLOTS = 5
     private const val KEY = "quickdial_v1"
 
-    private val _mode = MutableStateFlow("mine")
-    /** "mine" = pět vlastních kontaktů, "starred" = oblíbené kontakty. */
-    val mode: StateFlow<String> = _mode
     private val _slots = MutableStateFlow<List<DialContact?>>(List(SLOTS) { null })
     val slots: StateFlow<List<DialContact?>> = _slots
     private var loaded = false
@@ -37,7 +33,6 @@ object QuickDial {
         val raw = try { Prefs.shared().getString(KEY, null) } catch (e: Exception) { null } ?: return
         try {
             val o = JSONObject(raw)
-            _mode.value = o.optString("mode", "mine").let { if (it == "starred") it else "mine" }
             val a = o.optJSONArray("slots") ?: JSONArray()
             _slots.value = List(SLOTS) { i ->
                 a.optJSONObject(i)?.let { c ->
@@ -54,13 +49,11 @@ object QuickDial {
         val a = JSONArray()
         for (c in _slots.value) a.put(if (c == null) JSONObject() else JSONObject().put("name", c.name).put("number", c.number))
         try {
-            Prefs.shared().edit().putString(KEY, JSONObject().put("mode", _mode.value).put("slots", a).toString()).apply()
+            Prefs.shared().edit().putString(KEY, JSONObject().put("slots", a).toString()).apply()
         } catch (e: Exception) {
             // Neuloženo.
         }
     }
-
-    fun setMode(m: String) { _mode.value = m; save() }
 
     private const val KEY_PHONE_APP = "quickdial_phone_app"
 
@@ -124,33 +117,6 @@ object QuickDial {
     fun canCall(context: Context) =
         context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
 
-    /** Oblíbené kontakty (s hvězdičkou) a jejich hlavní číslo, podle abecedy. Volat mimo hlavní vlákno. */
-    fun starred(context: Context): List<DialContact> {
-        if (!canRead(context)) return emptyList()
-        val byContact = LinkedHashMap<Long, Pair<DialContact, Boolean>>()
-        try {
-            context.contentResolver.query(
-                Phone.CONTENT_URI,
-                arrayOf(Phone.CONTACT_ID, Phone.DISPLAY_NAME, Phone.NUMBER, Phone.IS_PRIMARY),
-                ContactsContract.Contacts.STARRED + "=1", null,
-                Phone.DISPLAY_NAME + " COLLATE LOCALIZED ASC"
-            )?.use { c ->
-                while (c.moveToNext()) {
-                    val id = c.getLong(0)
-                    val number = c.getString(2) ?: continue
-                    val primary = c.getInt(3) != 0
-                    val old = byContact[id]
-                    if (old == null || (primary && !old.second)) {
-                        byContact[id] = DialContact(c.getString(1) ?: number, number) to primary
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            return emptyList()
-        }
-        return byContact.values.map { it.first }
-    }
-
     /** Přečte jméno a číslo z výsledku výběru kontaktu (bez nutnosti oprávnění číst všechny kontakty). */
     fun fromPick(context: Context, uri: Uri): DialContact? = try {
         context.contentResolver.query(uri, arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER), null, null, null)?.use { c ->
@@ -206,8 +172,12 @@ object QuickDial {
     private var calledAt = 0L
 
     fun call(context: Context, number: String, direct: Boolean) {
-        val now = android.os.SystemClock.elapsedRealtime()
+        val now = Clock.mono()
         if (calledAt > 0L && now - calledAt < AGAIN_MS) return
+        if (!CallSession.canDial(CallState.state.value)) {
+            Toast.makeText(context, "Už probíhá hovor, nejdřív ho ukonči", Toast.LENGTH_LONG).show()
+            return
+        }
         calledAt = now
         if (CallState.hasRadioPhone(context)) {
             CallState.dial(context, nameFor(number), number)

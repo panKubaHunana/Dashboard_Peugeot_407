@@ -61,6 +61,8 @@ object CallState {
 
     /** Jak dlouho ukazovat „Vytáčím…“, když rádio hovor nepotvrdí. */
     const val UNCONFIRMED_MS = 30_000L
+    /** Jak dlouho pak nechat okno „Stav neznámý“ s tlačítkem Zavěsit. */
+    private const val UNKNOWN_MS = 5 * 60_000L
     /** Jak dlouho čekat, než rádio potvrdí zavěšení nebo přijetí. */
     const val COMMAND_MS = 4_000L
 
@@ -76,13 +78,21 @@ object CallState {
     private var bound = false
     private var lastMessage = "zatím žádná"
 
-    private val dialTimeout = Runnable {
-        // Rádio o hovoru nic neposlalo: okno nesmí viset s neověřeným stavem.
-        if (_state.value.active && !_state.value.confirmed) {
-            CallLog.add("rádio vytočení nepotvrdilo")
-            set(CallInfo())
-        }
+    private val dialTimeout: Runnable = Runnable { dialUnconfirmed() }
+
+    /**
+     * Rádio o hovoru nic neposlalo. Hovor ale může běžet, proto okno s tlačítkem Zavěsit zůstane a stav
+     * přizná jako neznámý; samo zmizí až po [UNKNOWN_MS]. Bez telefonu rádia se zavře hned (není čím zavěsit).
+     */
+    private fun dialUnconfirmed() {
+        val c = _state.value
+        if (!c.active || c.confirmed) return
+        if (c.unknown || app?.let { hasRadioPhone(it) } != true) { set(CallInfo()); return }
+        CallLog.add("rádio vytočení nepotvrdilo")
+        set(c.copy(unknown = true))
+        main.postDelayed(dialTimeout, UNKNOWN_MS)
     }
+
     /** Číslo čekající na připojení služby telefonu rádia. */
     private var waiting: Pair<String, String>? = null
     private val serviceTimeout = Runnable {
@@ -111,6 +121,8 @@ object CallState {
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            // Zprávu smí poslat jakákoli aplikace; bez telefonu rádia hovor hlásit nemá kdo.
+            if (!hasRadioPhone(context)) return
             val time = SimpleDateFormat("H:mm:ss", Locale("cs")).format(Date())
             if (intent.action == ACTION_SCREEN_END) {
                 lastMessage = "$time konec hovoru"

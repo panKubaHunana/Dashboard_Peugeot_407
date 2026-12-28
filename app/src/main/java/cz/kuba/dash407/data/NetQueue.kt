@@ -131,6 +131,8 @@ object NetQueue {
             val a = JSONArray()
             for (j in _jobs.value) a.put(JSONObject().put("type", j.type).put("arg", j.arg).put("at", j.at))
             f.writeText(a.toString())
-        } catch (e: Exception) { }
+        } catch (e: Exception) {
+            Diag.log("Uložení odložených úkolů", e)
+        }
     }
 }

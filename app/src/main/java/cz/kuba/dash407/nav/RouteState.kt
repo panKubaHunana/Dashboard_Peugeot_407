@@ -3,12 +3,12 @@ package cz.kuba.dash407.nav
 import cz.kuba.dash407.data.Fix
 import cz.kuba.dash407.data.Gps
 import cz.kuba.dash407.data.Prefs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -49,6 +49,7 @@ object RouteState {
     val error: StateFlow<String?> = _error
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val request = Latest(scope)
     private var lastIndex = 0
 
     /** Naplánuje trasu z aktuální polohy. Bez polohy nebo klíče vrátí chybu. */
@@ -61,7 +62,7 @@ object RouteState {
         }
         _busy.value = true
         _error.value = null
-        scope.launch {
+        request.run {
             try {
                 val r = withContext(Dispatchers.IO) {
                     if (key.isNotBlank()) Mapy.route(from, place, key)
@@ -73,16 +74,20 @@ object RouteState {
                 }
                 set(r)
                 Recent.add(place)
+                _busy.value = false
                 onDone(true)
+            } catch (e: CancellationException) {
+                // Zrušeno, nebo už běží novější požadavek – ten si stav řídí sám.
+                throw e
             } catch (e: Exception) {
+                _busy.value = false
                 _error.value = "Trasu se nepodařilo naplánovat (${e.message})"
                 onDone(false)
-            } finally {
-                _busy.value = false
             }
         }
     }
 
+    @Synchronized
     fun set(r: Route) {
         lastIndex = 0
         _route.value = r
@@ -90,13 +95,17 @@ object RouteState {
         Gps.fix.value?.let { onFix(it) }
     }
 
+    @Synchronized
     fun clear() {
+        request.cancel()
+        _busy.value = false
         _route.value = null
         _progress.value = null
         _error.value = null
     }
 
     /** Najde nejbližší bod trasy (hledá jen dopředu od minula) a spočítá zbytek. */
+    @Synchronized
     fun onFix(f: Fix) {
         val r = _route.value ?: return
         val pts = r.points

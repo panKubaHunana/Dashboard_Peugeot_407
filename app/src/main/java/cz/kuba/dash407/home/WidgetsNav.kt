@@ -360,7 +360,7 @@ fun NavBanner(nav: cz.kuba.dash407.nav.NavState, modifier: Modifier) {
                         color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1
                     )
                     Text(
-                        next.street ?: next.instruction, color = Color.White, fontSize = 17.sp,
+                        nav.error ?: next.street ?: next.instruction, color = Color.White, fontSize = 17.sp,
                         maxLines = 2, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -400,11 +400,11 @@ fun MapWidget(modifier: Modifier, preview: Boolean) {
     val error by Tiles.error.collectAsState()
     val fix by Gps.fix.collectAsState()
     var zoom by rememberSaveable { mutableIntStateOf(15) }
-    var manualAt by remember { mutableStateOf(0L) }
+    var manualAt by remember { mutableStateOf(-60_000L) }
     val navigating = nav.active
     // Při navigaci se přiblížení řídí rychlostí, dokud ho ručně nezměníš (pak 20 s platí tvoje).
     val speed = fix?.speedKmh ?: 0f
-    val shownZoom = if (navigating && System.currentTimeMillis() - manualAt > 20_000) {
+    val shownZoom = if (navigating && cz.kuba.dash407.data.Clock.mono() - manualAt > 20_000) {
         when {
             speed > 95 -> 14
             speed > 55 -> 15
@@ -435,7 +435,7 @@ fun MapWidget(modifier: Modifier, preview: Boolean) {
             ) {
                 Icon(Icons.Filled.Map, null, tint = look.accent, modifier = Modifier.size(36.dp))
                 Text("Podklad ${src.group} potřebuje API klíč", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                Text("Klepni a zadej ho v Nastavení, nebo ve Vzhledu přepni na CARTO či Esri (bez klíče).", color = Palette.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
+                Text("Klepni a zadej ho v Nastavení, nebo ve Vzhledu přepni na Esri (bez klíče).", color = Palette.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
             }
         }
         // Povinné označení podkladů: u Mapy.com logo, u všech autorská práva s odkazem.
@@ -477,10 +477,10 @@ fun MapWidget(modifier: Modifier, preview: Boolean) {
         }
         Column(Modifier.align(Alignment.CenterEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             RoundButton(Icons.Filled.Add, "Přiblížit", size = 46.dp) {
-                if (!preview) { zoom = (shownZoom + 1).coerceAtMost(18); manualAt = System.currentTimeMillis() }
+                if (!preview) { zoom = (shownZoom + 1).coerceAtMost(18); manualAt = cz.kuba.dash407.data.Clock.mono() }
             }
             RoundButton(Icons.Filled.Remove, "Oddálit", size = 46.dp) {
-                if (!preview) { zoom = (shownZoom - 1).coerceAtLeast(5); manualAt = System.currentTimeMillis() }
+                if (!preview) { zoom = (shownZoom - 1).coerceAtLeast(5); manualAt = cz.kuba.dash407.data.Clock.mono() }
             }
             if (navigating) {
                 RoundButton(if (voice) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff, "Hlas", size = 46.dp) {
@@ -691,9 +691,7 @@ fun NavQuickWidget(modifier: Modifier, preview: Boolean) {
                 ) {
                     Box(
                         Modifier.size(ring.dp).clip(CircleShape).background(
-                            androidx.compose.ui.graphics.Brush.sweepGradient(
-                                listOf(Color(0xFFF7F8FA), Color(0xFF8B929B), Color(0xFFE6E9ED), Color(0xFF5F656D), Color(0xFFEEF0F3), Color(0xFF7C838C), Color(0xFFF7F8FA))
-                            )
+                            androidx.compose.ui.graphics.Brush.sweepGradient(cz.kuba.dash407.bar.MetalDisc.RING.map { Color(it) })
                         ).padding((ring * 0.07f).dp).clip(CircleShape).background(
                             androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFF24282E), Color(0xFF0B0D10), Color(0xFF030405)))
                         ),

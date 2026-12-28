@@ -29,7 +29,10 @@ data class Fix(
     val bearing: Float?,
     val altitude: Double?,
     val accuracy: Float?,
-    val time: Long
+    /** Kdy poloha přišla podle hodin rádia (můžou poskočit – jen pro zápis data a času). */
+    val time: Long,
+    /** Kdy ji GPS změřila, v čase od zapnutí rádia: pro všechny rozdíly času. */
+    val mono: Long = time
 )
 
 /** Počet satelitů: použité pro výpočet polohy / viditelné. */
@@ -123,7 +126,8 @@ object Gps {
         bearing = if (l.hasBearing()) l.bearing else null,
         altitude = if (l.hasAltitude()) l.altitude else null,
         accuracy = if (l.hasAccuracy()) l.accuracy else null,
-        time = time
+        time = time,
+        mono = l.elapsedRealtimeNanos / 1_000_000
     )
 
     /**
@@ -138,6 +142,7 @@ object Gps {
             val now = SystemClock.elapsedRealtime()
             val silent = now - heardAt >= STALE_MS
             if (!silent && !asking) return
+            SpeedLimit.expire(now)
             if (!fromSystem(now) && silent) _speedKmh.value = null
             if (now >= renewAt) {
                 renew()
@@ -167,10 +172,19 @@ object Gps {
             m.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, fresh, Looper.getMainLooper())
             listener = fresh
             m.removeUpdates(old)
+            // Zamrznout může i počet satelitů, objedná se znovu stejně.
+            m.unregisterGnssStatusCallback(gnss)
+            registerGnss(m)
             renewed++
         } catch (e: Exception) {
             android.util.Log.w("Gps", "polohu nejde objednat znovu", e)
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun registerGnss(m: LocationManager) {
+        @Suppress("DEPRECATION")
+        m.registerGnssStatusCallback(gnss, main)
     }
 
     private fun noteOutage(ms: Long, way: String) {
@@ -196,16 +210,25 @@ object Gps {
     private fun publish(f: Fix, fake: Boolean = false) {
         _fix.value = f
         _speedKmh.value = shown(f.speedKmh)
-        if (!fake) {
-            f.speedKmh?.let { cz.kuba.dash407.car.Engine.onSpeed(it) }
-            Trip.onFix(f)
-            FuelStops.onFix(f)
-        }
-        Perf.onFix(f)
         SpeedLimit.onFix(f)
-        RouteState.onFix(f)
-        cz.kuba.dash407.nav.NavEngine.onFix(f)
+        // Jízda, tankování a navigace se počítají mimo vlákno, které kreslí displej; po jedné a popořadě.
+        worker.execute {
+            try {
+                if (!fake) {
+                    f.speedKmh?.let { cz.kuba.dash407.car.Engine.onSpeed(it) }
+                    Trip.onFix(f)
+                    FuelStops.onFix(f)
+                }
+                Perf.onFix(f)
+                RouteState.onFix(f)
+                cz.kuba.dash407.nav.NavEngine.onFix(f)
+            } catch (e: Exception) {
+                Diag.log("Zpracování polohy", e)
+            }
+        }
     }
+
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "dash407-poloha").apply { isDaemon = true } }
 
     private var moving = false
 
@@ -244,8 +267,7 @@ object Gps {
                 main.postDelayed(guard, TICK_MS)
             }
             if (_outage.value.isEmpty()) _outage.value = try { Prefs.shared().getString(KEY_OUTAGE, "") ?: "" } catch (e: Exception) { "" }
-            @Suppress("DEPRECATION")
-            m.registerGnssStatusCallback(gnss, Handler(Looper.getMainLooper()))
+            registerGnss(m)
             // Poslední známá poloha, aby mapa a počasí nečekaly na první fix. Může být hodiny stará, proto
             // bez rychlosti, se skutečným časem a nikdy do Knihy jízd, tankování ani typu silnice.
             if (_fix.value == null) {
@@ -277,6 +299,13 @@ object Gps {
 
     /** Ukázkový režim: vymyšlená poloha místo skutečné. */
     fun demoFix(f: Fix?) {
+        if (f == null && demo) {
+            // Vymyšlená poloha po vypnutí ukázky nesmí zůstat (počasí, start navigace, zápis tankování).
+            _fix.value = null
+            _speedKmh.value = null
+            _satellites.value = Satellites()
+            worker.execute { Perf.reset() }
+        }
         demo = f != null
         if (f != null) {
             publish(f, fake = true)

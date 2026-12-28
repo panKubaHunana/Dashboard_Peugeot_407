@@ -42,8 +42,8 @@ object FuelStops {
     private var areaLat = 0.0
     private var areaLon = 0.0
     private var areaLoaded = false
-    private var loading = false
-    private var lastFailAt = 0L
+    @Volatile private var loading = false
+    @Volatile private var lastFailAt = 0L
 
     private var firstFix = true
     private var stillSince = 0L
@@ -74,7 +74,7 @@ object FuelStops {
         val speed = f.speedKmh ?: 0f
         if (speed < 3f) {
             // Po zapnutí rádia u pumpy (motor byl vypnutý) se rovnou počítá jako zastávka.
-            if (stillSince == 0L) stillSince = if (firstFix) f.time - STOP_MS else f.time
+            if (stillSince == 0L) stillSince = if (firstFix) f.mono - STOP_MS else f.mono
         } else {
             stillSince = 0L
             if (speed > 15f) waitForMove = false
@@ -86,7 +86,7 @@ object FuelStops {
         }
         firstFix = false
         if (stillSince == 0L || _prompt.value != null) return
-        val still = f.time - stillSince
+        val still = f.mono - stillSince
         if (still >= 20_000) ensureArea(f.lat, f.lon)
 
         // Skrytá nabídka z pumpy: ukázat ještě jednou při další zastávce (nejdéle hodinu).

@@ -78,7 +78,12 @@ object Trip {
     private var last: Fix? = null
     private var trackLat: Double? = null
     private var trackLon: Double? = null
+    /** Kdy se naposledy ukládalo (čas od zapnutí rádia). */
     private var lastSave = 0L
+    /** Rozdíl mezi hodinami a časem od zapnutí rádia; když poskočí, posunuly se hodiny. */
+    private var clock: Long? = null
+    /** Menší posun hodin (doladění podle GPS) ničemu nevadí. */
+    private const val CLOCK_JUMP_MS = 30_000L
     private var loaded = false
 
     @Synchronized
@@ -122,6 +127,7 @@ object Trip {
             val lastSeen = max(s.lastFixAt, s.startedAt)
             if (now - lastSeen > RESUME_MS) finish(s, lastSeen)
         }
+        clock = now - Clock.mono()
         rollDay(now)
         // Motor už běží (Engine se vyhodnotil dřív): jízda začne hned.
         if (Engine.state.value.running && !_state.value.active) begin(_state.value, now)
@@ -131,6 +137,7 @@ object Trip {
     @Synchronized
     fun onEngine(running: Boolean, at: Long) {
         if (!loaded) return
+        checkClock(System.currentTimeMillis() - Clock.mono())
         rollDay(at)
         val s = _state.value
         if (running) {
@@ -160,9 +167,30 @@ object Trip {
         save()
     }
 
+    /**
+     * Rádio si po startu srovná hodiny klidně o hodiny až roky. Začátek probíhající jízdy se posune
+     * s nimi, jinak by jízda měla nesmyslnou délku a datum.
+     */
+    private fun checkClock(offset: Long) {
+        val by = offset - (clock ?: offset)
+        clock = offset
+        if (kotlin.math.abs(by) < CLOCK_JUMP_MS) return
+        last = last?.let { it.copy(time = it.time + by) }
+        val s = _state.value
+        if (!s.active) return
+        // Trasa se ukládá až při ukončení, takže nové číslo jízdy (= začátek) ničemu nevadí.
+        _state.value = s.copy(
+            startedAt = s.startedAt + by,
+            lastMovingAt = if (s.lastMovingAt > 0) s.lastMovingAt + by else 0L,
+            lastFixAt = if (s.lastFixAt > 0) s.lastFixAt + by else 0L
+        )
+        save()
+    }
+
     @Synchronized
     fun onFix(f: Fix) {
         if (SafeFile.frozen) return
+        checkClock(f.time - f.mono)
         rollDay(f.time)
         // Nepřesná poloha (garáž, vysoké domy, po tunelu) se vůbec nepoužije – ani jako předchozí bod,
         // jinak by se další vzdálenost měřila od ní a skok by se přičetl do ujetých km.
@@ -184,7 +212,7 @@ object Trip {
         s = s.copy(lastFixAt = f.time)
         _state.value = s
         if (prev == null) return
-        val dt = f.time - prev.time
+        val dt = f.mono - prev.mono
         if (dt <= 0 || dt > GAP_MS) return
         val d = Gps.distance(prev.lat, prev.lon, f.lat, f.lon)
         val average = d / dt * 3600.0
@@ -214,14 +242,15 @@ object Trip {
             dayDistanceM = s.dayDistanceM + d,
             totalM = s.totalM + d
         )
-        if (f.time - lastSave > 30_000) save()
+        if (f.mono - lastSave !in 0..30_000) save()
     }
 
     /** Ruční ukončení jízdy (podržení widgetu). Když motor dál běží, hned začne nová jízda. */
     @Synchronized
     fun endDriveNow() {
-        val s = _state.value
         val now = System.currentTimeMillis()
+        checkClock(now - Clock.mono())
+        val s = _state.value
         if (s.active) finish(s, now)
         if (Engine.state.value.running) begin(_state.value, now)
     }
@@ -229,7 +258,7 @@ object Trip {
     @Synchronized
     fun save() {
         if (SafeFile.frozen) return
-        lastSave = System.currentTimeMillis()
+        lastSave = Clock.mono()
         val s = _state.value
         try {
             val o = JSONObject()
@@ -245,7 +274,7 @@ object Trip {
             s.odoStart?.let { o.put("odoStart", it) }
             Prefs.shared().edit().putString(KEY, o.toString()).apply()
         } catch (e: Exception) {
-            // Úložiště ještě není připravené.
+            Diag.log("Uložení jízdy", e)
         }
     }
 

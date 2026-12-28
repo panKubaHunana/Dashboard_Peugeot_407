@@ -33,22 +33,22 @@ enum class RoadZone(val label: String, val orangeFrom: Int, val redFrom: Int) {
 
 object SpeedZone {
     val Green = Color(0xFF04A439)
-    val Orange = Color(0xFFD1E308)
+    val Orange = Color(0xFFFF9800)
     val Red = Color(0xFFC00404)
 
     /**
      * 6.0.12: když je známá povolená rychlost, počítá se barva od ní, jinak od obvyklého limitu podle typu silnice.
-     * Tolerance do červené zůstávají: +4 (v obci a všude do 50), +9 (mimo obec), +15 (dálnice).
-     * Bez známého typu silnice platí pravidlo „mimo obec“.
+     * Oranžová začíná až nad limitem (51, 91, 131), tolerance do červené zůstávají: +4 (v obci a všude do 50),
+     * +9 (mimo obec), +15 (dálnice). Na neznámé silnici se nehádá a barva zůstane neutrální.
      */
     fun color(speedKmh: Int?, limitKmh: Int?, zone: RoadZone?, fallback: Color): Color {
         val v = speedKmh ?: return fallback
-        val z = zone ?: RoadZone.RURAL
+        val z = zone ?: if (limitKmh != null) RoadZone.RURAL else return fallback
         val limit = limitKmh ?: z.orangeFrom
         val band = if (limit <= RoadZone.TOWN.orangeFrom) RoadZone.TOWN else z
         return when {
             v >= limit + (band.redFrom - band.orangeFrom) -> Red
-            v >= limit -> Orange
+            v > limit -> Orange
             else -> Green
         }
     }

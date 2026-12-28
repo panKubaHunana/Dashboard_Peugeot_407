@@ -218,7 +218,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.DrivesTab(
                     Text(
                         if (ref == null) "Zadej stav tachometru, nebo zapiš tankování – pak se počítá sám."
                         else if (cz.kuba.dash407.car.CanOdometer.fresh() != null) "Přímo z CAN boxu"
-                        else "Podle: ${ref.source} ${DateTimeFormatter.ofPattern("d. M. yyyy", Czech).format(local(ref.at))} (${odo(ref.km)} km) + km z GPS",
+                        else "Podle: ${ref.source} ${DateTimeFormatter.ofPattern("d. M. yyyy", Czech).format(local(ref.at))} (${odo(ref.km)} km) + ujeté km",
                         color = Palette.Muted, fontSize = 13.sp
                     )
                 }
@@ -458,6 +458,7 @@ internal fun OdometerDialog(onClose: () -> Unit) {
     val value = parseNumber(text)?.toInt()
     val field by cz.kuba.dash407.car.CanOdometer.field.collectAsState()
     val canKm by cz.kuba.dash407.car.CanOdometer.km.collectAsState()
+    val check = rememberOdoCheck()
     var result by remember { mutableStateOf<String?>(null) }
     var searching by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -470,6 +471,8 @@ internal fun OdometerDialog(onClose: () -> Unit) {
                 OutlinedTextField(
                     value = text, onValueChange = { text = it.filter { c -> c.isDigit() }.take(7) },
                     label = { Text("km") }, singleLine = true,
+                    isError = check.warning(value) != null,
+                    supportingText = check.warning(value)?.let { w -> { Text(w) } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
                 Text("Tachometr z CAN boxu", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -519,7 +522,7 @@ internal fun OdometerDialog(onClose: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(enabled = value != null && value > 0, onClick = { value?.let { Odometer.calibrate(it, "ručně") }; onClose() }) { Text("Uložit") }
+            TextButton(enabled = value != null && value > 0, onClick = { if (value != null && check.confirm(value)) { Odometer.calibrate(value, "ručně"); onClose() } }) { Text("Uložit") }
         },
         dismissButton = { TextButton(onClick = onClose) { Text("Zavřít") } }
     )

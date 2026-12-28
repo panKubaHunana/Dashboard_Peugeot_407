@@ -63,7 +63,8 @@ object Weather {
         job = scope.launch {
             while (isActive) {
                 val s = _state.value
-                val old = System.currentTimeMillis() - s.at > 15 * 60_000
+                // Záporné stáří = hodiny rádia se posunuly zpět; počasí načíst znovu.
+                val old = System.currentTimeMillis() - s.at !in 0..15 * 60_000L
                 val betterPosition = s.approximate && Gps.fix.value != null
                 if (old || betterPosition) load()
                 delay(30_000)
@@ -160,31 +161,5 @@ object Weather {
         } catch (e: Exception) {
             cached
         }
-    }
-
-    /** Český popis podle kódu WMO. */
-    fun describe(code: Int?): String = when (code) {
-        null -> "Bez údajů"
-        0 -> "Jasno"
-        1 -> "Skoro jasno"
-        2 -> "Polojasno"
-        3 -> "Zataženo"
-        45, 48 -> "Mlha"
-        51, 53, 55 -> "Mrholení"
-        56, 57 -> "Mrznoucí mrholení"
-        61 -> "Slabý déšť"
-        63 -> "Déšť"
-        65 -> "Silný déšť"
-        66, 67 -> "Mrznoucí déšť"
-        71 -> "Slabé sněžení"
-        73 -> "Sněžení"
-        75 -> "Silné sněžení"
-        77 -> "Sněhová zrna"
-        80, 81 -> "Přeháňky"
-        82 -> "Silné přeháňky"
-        85, 86 -> "Sněhové přeháňky"
-        95 -> "Bouřka"
-        96, 99 -> "Bouřka s kroupami"
-        else -> "Počasí"
     }
 }

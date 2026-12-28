@@ -464,7 +464,7 @@ fun DestinationPanel() {
 
     fun search() {
         val q = query.trim()
-        if (q.isEmpty()) return
+        if (q.isEmpty() || searching) return
         searching = true
         info = null
         scope.launch {

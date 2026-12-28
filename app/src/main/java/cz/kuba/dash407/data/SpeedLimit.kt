@@ -14,7 +14,9 @@ import java.net.URLEncoder
 
 /** Nejvyšší povolená rychlost a typ silnice, po které auto jede (OpenStreetMap). */
 data class LimitState(
-    val kmh: Int? = null, val road: String? = null, val known: Boolean = false, val at: Long = 0L,
+    val kmh: Int? = null, val road: String? = null, val known: Boolean = false,
+    /** Kdy byl údaj určen (čas od zapnutí rádia). */
+    val at: Long = 0L,
     /** Typ silnice pro barvu rychlosti; po krátkém výpadku se drží poslední známý, pak null. */
     val zone: RoadZone? = null,
 )
@@ -35,6 +37,8 @@ object SpeedLimit {
     /** Jak dlouho a jak daleko od poslední známé silnice ještě platí její typ. */
     private const val KEEP_MS = 30_000L
     private const val KEEP_M = 500.0
+    /** Bez přesné polohy se limit po této době smaže, aby nesvítil starý (tunel, garáž, výpadek GPS). */
+    private const val LOST_MS = 12_000L
 
     private val _state = MutableStateFlow(LimitState())
     val state: StateFlow<LimitState> = _state
@@ -68,7 +72,7 @@ object SpeedLimit {
         if (users == 0 || busy) return
         if ((f.accuracy ?: 0f) > 60f) {
             // Nepřesná poloha silnici neurčí; starý limit nesmí platit donekonečna.
-            if (_state.value.zone != null && f.time - _state.value.at > KEEP_MS) _state.value = LimitState(at = f.time)
+            expire(f.mono)
             return
         }
         busy = true
@@ -83,20 +87,28 @@ object SpeedLimit {
         }
     }
 
+    /** Bez nové přesné polohy (volá i hlídač v [Gps]) starý limit po chvíli zmizí. */
+    fun expire(now: Long) {
+        val s = _state.value
+        if (s.zone == null || now - s.at <= LOST_MS) return
+        _state.value = LimitState(at = now)
+        _source.value = "čekám na přesnou polohu"
+    }
+
     private fun update(f: Fix) {
         val m = openMap()
         val area = onlineAt?.takeIf { Gps.distance(it.lat, it.lon, f.lat, f.lon) < AREA_USABLE }
         val road = matcher.match(f, m?.around(f.lat, f.lon).orEmpty() + if (area != null) online else emptyList())
         if (road != null) {
             found = f
-            _state.value = LimitState(road.kmh, road.name, road.kmh != null, f.time, road.zone)
+            _state.value = LimitState(road.kmh, road.name, road.kmh != null, f.mono, road.zone)
             _source.value = "${road.name ?: "silnice bez názvu"} · ${road.zone.label}" +
                 (if (road.kmh != null) " · ${road.kmh} km/h podle OSM" else " · bez značky v OSM") + (if (road in online) " · z internetu" else "")
             return
         }
         val last = found
-        if (last == null || f.time - last.time > KEEP_MS || Gps.distance(last.lat, last.lon, f.lat, f.lon) > KEEP_M) {
-            _state.value = LimitState(at = f.time)
+        if (last == null || f.mono - last.mono > KEEP_MS || Gps.distance(last.lat, last.lon, f.lat, f.lon) > KEEP_M) {
+            _state.value = LimitState(at = f.mono)
             _source.value = "tady žádnou silnici neznám"
         }
         // Stahování běží vedle (až 25 s), aby mezitím nestálo určování silnice z offline mapy.
@@ -139,8 +151,7 @@ object SpeedLimit {
     fun mapInfo(): String = map?.let { "offline mapa ČR z ${it.date}" } ?: if (opened) "offline mapa nejde otevřít" else "offline mapa se otevře s první polohou"
 
     private fun download(f: Fix) {
-        val now = System.currentTimeMillis()
-        if (now < nextQuery) return
+        if (Clock.mono() < nextQuery) return
         try {
             val q = "[out:json][timeout:20];way(around:$AREA,${f.lat},${f.lon})[\"highway\"~\"^(${RoadZone.CAR_ROADS.joinToString("|")})$\"];out tags geom;"
             online = parse(Net.postForm(SERVER, "data=" + URLEncoder.encode(q, "UTF-8"), 25_000))
@@ -149,7 +160,7 @@ object SpeedLimit {
         } catch (e: Exception) {
             pause = (pause * 2).coerceAtMost(600_000L)
         }
-        nextQuery = System.currentTimeMillis() + pause
+        nextQuery = Clock.mono() + pause
     }
 
     internal fun parse(text: String): List<Road> {

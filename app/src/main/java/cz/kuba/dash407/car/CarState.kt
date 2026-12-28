@@ -22,7 +22,6 @@ data class TripPage(val avgL100: Float?, val avgKmh: Int?, val distanceKm: Int?)
 /** Všechno, co o autě právě víme. Hodnota null znamená „zatím nepřišlo“. */
 data class CarState(
     val linked: Boolean = false,
-    val lastMessageAt: Long = 0L,
     val instantL100: Float? = null,
     val rangeKm: Int? = null,
     val trip1: TripPage? = null,

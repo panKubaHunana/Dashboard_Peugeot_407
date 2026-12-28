@@ -7,10 +7,8 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.SweepGradient
 import android.graphics.Typeface
 import android.os.SystemClock
 import android.text.TextPaint
@@ -153,15 +151,7 @@ class CallBarView(context: Context) : View(context) {
         }
     }
 
-    /** Lesklé kolečko se stříbrným prstencem jako tlačítka lišt. */
-    private fun disc(c: Canvas, x: Float, y: Float, r: Float, top: Int, bottom: Int) {
-        p.style = Paint.Style.FILL
-        p.shader = SweepGradient(x, y, SILVER, null)
-        c.drawCircle(x, y, r, p)
-        p.shader = RadialGradient(x, y - r * 0.5f, r * 1.4f, top, bottom, Shader.TileMode.CLAMP)
-        c.drawCircle(x, y, r - 4f * d, p)
-        p.shader = null
-    }
+    private fun disc(c: Canvas, x: Float, y: Float, r: Float, top: Int, bottom: Int) = MetalDisc.draw(c, p, x, y, r, 4f * d, top, bottom)
 
     /** Sluchátko; [turn] 135° = zavěšené. */
     private fun handset(c: Canvas, x: Float, y: Float, scale: Float, turn: Float, color: Int) {
@@ -202,7 +192,6 @@ class CallBarView(context: Context) : View(context) {
         const val HEIGHT = 124
         private const val SIDE = 10f
         private val GREEN = Color.rgb(0x2F, 0xB4, 0x55)
-        private val SILVER = intArrayOf(0xFFF7F8FA.toInt(), 0xFF8B929B.toInt(), 0xFFE6E9ED.toInt(), 0xFF5F656D.toInt(), 0xFFEEF0F3.toInt(), 0xFF7C838C.toInt(), 0xFFF7F8FA.toInt())
         /** Sluchátko v mřížce 24 × 24. */
         private val HANDSET: Path = Path().apply {
             moveTo(6.6f, 10.8f)

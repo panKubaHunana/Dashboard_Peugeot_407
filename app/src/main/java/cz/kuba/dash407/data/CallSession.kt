@@ -20,6 +20,8 @@ data class CallInfo(
     val failed: Boolean = false,
     /** Zvoní druhý hovor a první dál běží: kdy se první spojil (0 = jiný hovor není). */
     val otherAt: Long = 0L,
+    /** Rádio vytočení dlouho nepotvrdilo: hovor možná běží, možná ne. Zavěsit jde pořád. */
+    val unknown: Boolean = false,
 ) {
     val active: Boolean get() = phase != CallPhase.IDLE
     val visible: Boolean get() = active && !hidden
@@ -38,6 +40,9 @@ object CallSession {
     fun dialed(old: CallInfo, name: String?, number: String): CallInfo =
         if (old.confirmed && old.active) old.copy(name = old.name ?: name, number = old.number ?: number)
         else CallInfo(CallPhase.DIALING, name, number)
+
+    /** Jde teď vytočit další hovor? Ne během hovoru ani dokud se předchozí vytáčí. */
+    fun canDial(c: CallInfo): Boolean = !c.active || c.unknown
 
     /** Zpráva rádia. Neznámá hodnota stav nemění. */
     fun radio(old: CallInfo, state: Int, name: String?, number: String?, now: Long): CallInfo {
@@ -80,6 +85,7 @@ object CallSession {
     fun status(c: CallInfo, now: Long): String = when {
         c.failed -> "Rádio nereaguje, zkus to v telefonu rádia"
         c.pending -> if (c.phase == CallPhase.RINGING) "Čekám na rádio…" else "Ukončuji hovor…"
+        c.unknown -> "Stav neznámý, rádio hovor nepotvrdilo"
         c.phase == CallPhase.RINGING -> "Příchozí hovor"
         c.phase == CallPhase.DIALING -> "Vytáčím…"
         c.phase == CallPhase.ACTIVE -> "Hovor  " + duration(now - c.connectedAt)

@@ -199,7 +199,8 @@ private fun DrawScope.gauge(g: Gauge, v: Double?, hist: List<Float>, col: Color)
             drawRoundRect(col, Offset(x0 + 6.dp.toPx(), 7.dp.toPx()), Size(maxOf(8.dp.toPx(), (bw - 12.dp.toPx()) * p), h - 14.dp.toPx()), CornerRadius(5.dp.toPx()))
         }
         Gauge.LINE, Gauge.WAVE -> {
-            val src = if (hist.size >= 3) hist else if (g == Gauge.WAVE) List(24) { sin(it * 1.3).toFloat() } else emptyList()
+            // Bez naměřených hodnot jen rovná čára, ne vymyšlená vlna.
+            val src = if (hist.size >= 3) hist else emptyList()
             val mn = src.minOrNull() ?: 0f; val mx = src.maxOrNull() ?: 0f
             if (src.isEmpty() || mx - mn < 1e-6f) {
                 drawLine(col, Offset(0f, h / 2), Offset(w, h / 2), 2.6.dp.toPx(), StrokeCap.Round)
@@ -316,6 +317,7 @@ fun CarCheckWidget(modifier: Modifier, preview: Boolean) {
         when {
             v == null -> Triple("Dobíjení", "bez dat", ChkLv.NONE)
             v < 12.2 -> Triple("Dobíjení", "${decimal(v)} V – slabé (běžně 13,5–14,6 V)", ChkLv.WARN)
+            v > 14.8 -> Triple("Dobíjení", "${decimal(v)} V – přebíjení (běžně 13,5–14,6 V)", ChkLv.WARN)
             else -> Triple("Dobíjení", "Napětí ${decimal(v)} V", ChkLv.OK)
         },
         run {

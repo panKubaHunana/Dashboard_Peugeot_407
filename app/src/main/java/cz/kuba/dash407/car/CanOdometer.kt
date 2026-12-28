@@ -87,7 +87,7 @@ object CanOdometer {
         }
         oddValue = -1
         oddCount = 0
-        kmAt = System.currentTimeMillis()
+        kmAt = cz.kuba.dash407.data.Clock.mono()
         if (old != v) {
             _km.value = v
             Odometer.calibrate(v, Odometer.SOURCE_CAN)
@@ -98,7 +98,7 @@ object CanOdometer {
     fun fresh(): Int? {
         load()
         val v = _km.value ?: return null
-        return if (System.currentTimeMillis() - kmAt <= FRESH_MS) v else null
+        return if (cz.kuba.dash407.data.Clock.mono() - kmAt <= FRESH_MS) v else null
     }
 
     /** Kolik různých rámců z CAN boxu zatím přišlo. */

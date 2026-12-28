@@ -6,10 +6,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.SweepGradient
 import android.graphics.Typeface
 import android.os.SystemClock
 import android.text.TextPaint
@@ -134,15 +132,8 @@ class BrightnessView(context: Context, private val onClose: () -> Unit) : View(c
         }
     }
 
-    /** Lesklé kolečko se stříbrným prstencem jako tlačítka lišt. */
-    private fun disc(c: Canvas, x: Float, y: Float, r: Float, on: Boolean) {
-        p.style = Paint.Style.FILL
-        p.shader = SweepGradient(x, y, SILVER, null)
-        c.drawCircle(x, y, r, p)
-        p.shader = RadialGradient(x, y - r * 0.5f, r * 1.4f, if (on) Color.rgb(0x40, 0x46, 0x4E) else Color.rgb(0x30, 0x35, 0x3C), Color.rgb(0x0A, 0x0B, 0x0D), Shader.TileMode.CLAMP)
-        c.drawCircle(x, y, r - 4 * d, p)
-        p.shader = null
-    }
+    private fun disc(c: Canvas, x: Float, y: Float, r: Float, on: Boolean) =
+        MetalDisc.draw(c, p, x, y, r, 4 * d, if (on) Color.rgb(0x40, 0x46, 0x4E) else Color.rgb(0x30, 0x35, 0x3C), Color.rgb(0x0A, 0x0B, 0x0D))
 
     private fun hit(x: Float, y: Float): Zone = when {
         !allowed -> if (allowBox().contains(x, y)) Zone.ALLOW else Zone.NONE
@@ -204,6 +195,5 @@ class BrightnessView(context: Context, private val onClose: () -> Unit) : View(c
         private const val IDLE_MS = 6_000L
         private const val SLIDE_MS = 180f
         private val YELLOW = Color.rgb(0xF3, 0xD4, 0x6B)
-        private val SILVER = intArrayOf(0xFFF7F8FA.toInt(), 0xFF8B929B.toInt(), 0xFFE6E9ED.toInt(), 0xFF5F656D.toInt(), 0xFFEEF0F3.toInt(), 0xFF7C838C.toInt(), 0xFFF7F8FA.toInt())
     }
 }

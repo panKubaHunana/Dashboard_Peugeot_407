@@ -11,8 +11,10 @@ import android.content.pm.ServiceInfo
 import android.os.IBinder
 import cz.kuba.dash407.MainActivity
 import cz.kuba.dash407.R
+import cz.kuba.dash407.data.FuelLog
 import cz.kuba.dash407.data.Gps
 import cz.kuba.dash407.data.Prefs
+import cz.kuba.dash407.data.ServiceBook
 import cz.kuba.dash407.data.Trip
 
 /**
@@ -25,6 +27,10 @@ class DriveService : Service() {
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
+        // Služba může běžet i bez otevřené aplikace: tankování a tachometr potřebují načtená data.
+        FuelLog.init(this)
+        ServiceBook.init(this)
+        cz.kuba.dash407.car.Obd.init()
         Trip.init(this)
         cz.kuba.dash407.car.Engine.init(this)
         try {
@@ -43,6 +49,7 @@ class DriveService : Service() {
             startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
             Gps.start(this, "service")
         } catch (e: Exception) {
+            cz.kuba.dash407.data.Diag.log("služba Jízda se nespustila", e)
             stopSelf()
         }
         // 6.0.2: po rozsvícení displeje (rádio se probouzí ze spánku) otevřít Dash 407.

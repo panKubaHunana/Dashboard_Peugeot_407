@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.PowerManager
+import cz.kuba.dash407.data.Clock
 import cz.kuba.dash407.data.Trip
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,7 +66,7 @@ object Engine {
     private var lastAnswerAt = 0L
     /** První dotaz po připojení OBD – od něj se počítá mlčení řídicí jednotky. */
     private var firstAskAt = 0L
-    /** Kdy obrazovka zhasla (0 = svítí) a kolik odpovědí OBD od té doby přišlo. */
+    /** Kdy obrazovka zhasla (0 = svítí) a kolik odpovědí OBD od té doby přišlo. Časy tady jsou od zapnutí rádia. */
     private var darkSince = 0L
     private var darkAnswers = 0
     private var registered = false
@@ -91,7 +92,7 @@ object Engine {
                     val pm = context.applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
                     if (pm != null && !pm.isInteractive) {
                         accOn = false
-                        darkSince = System.currentTimeMillis()
+                        darkSince = Clock.mono()
                     }
                 } catch (e: Exception) { }
                 val f = IntentFilter().apply {
@@ -114,7 +115,7 @@ object Engine {
     fun onAcc(on: Boolean, shuttingDown: Boolean = false) {
         var splitAt = 0L
         synchronized(this) {
-            val now = System.currentTimeMillis()
+            val now = Clock.mono()
             if (!on) {
                 if (accOn) {
                     darkSince = now
@@ -125,7 +126,7 @@ object Engine {
             } else if (!accOn) {
                 // Obrazovka se rozsvítila. Jízda držená přes OBD: dělila se, jestli rádio mezitím spalo?
                 val gap = if (darkSince > 0) now - darkSince else 0L
-                if (_state.value.running && gap > DARK_SPLIT_MS && darkAnswers * DARK_ANSWER_MS < gap) splitAt = darkSince
+                if (_state.value.running && gap > DARK_SPLIT_MS && darkAnswers * DARK_ANSWER_MS < gap) splitAt = System.currentTimeMillis() - gap
                 accOn = true
                 shutdown = false
                 obdSaidOff = false
@@ -142,7 +143,7 @@ object Engine {
 
     /** Otáčky z OBD po každém dotazu; null = řídicí jednotka neodpověděla. */
     fun onObdRpm(rpm: Int?) {
-        val now = System.currentTimeMillis()
+        val now = Clock.mono()
         synchronized(this) {
             if (firstAskAt == 0L) firstAskAt = now
             if (rpm != null) {
@@ -173,7 +174,7 @@ object Engine {
                 movingAt = 0L
                 return
             }
-            val now = System.currentTimeMillis()
+            val now = Clock.mono()
             if (movingSince == 0L) movingSince = now
             movingAt = now
             if (now - movingSince < MOVING_CONFIRM_MS || !(obdSaidOff || obdSilent)) return

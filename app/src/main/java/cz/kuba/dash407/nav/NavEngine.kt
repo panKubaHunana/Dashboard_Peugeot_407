@@ -4,10 +4,12 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
+import cz.kuba.dash407.data.Clock
 import cz.kuba.dash407.data.Fix
 import cz.kuba.dash407.data.Gps
 import cz.kuba.dash407.data.HttpError
 import cz.kuba.dash407.data.Prefs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -49,6 +51,7 @@ object NavEngine {
     val state: StateFlow<NavState> = _state
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val request = Latest(scope)
     private var app: Context? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -57,6 +60,12 @@ object NavEngine {
     private var lastIndex = 0
     private var offCount = 0
     private var lastReroute = 0L
+    /** Kolikrát se přepočet po sjetí z trasy nepovedl: ohlásí se jen první a další pokusy se prodlužují. */
+    private var rerouteTries = 0
+    private const val REROUTE_MS = 12_000L
+    private const val REROUTE_MAX_MS = 120_000L
+    /** Čas první trasy téhle navigace; k němu patří čas trasy z Mapy.com s dopravou. */
+    private var firstTimeS = 0.0
     private var spokenAlert = -1
     private var spokenPre = -1
     private var spokenFar = -1
@@ -100,6 +109,7 @@ object NavEngine {
     }
 
     /** Spustí navigaci z aktuální polohy do cíle. */
+    @Synchronized
     fun start(context: Context, place: Place) {
         init(context)
         ensureTts()
@@ -111,24 +121,20 @@ object NavEngine {
         _state.value = NavState(active = true, loading = true)
         Recent.add(place)
         // Trasa Mapy.com (s dopravou) pro přesnější čas příjezdu, pokud je klíč.
-        if (Prefs.mapyKey.value.isNotBlank()) RouteState.plan(place)
+        if (Prefs.mapyKey.value.isNotBlank()) RouteState.plan(place) else RouteState.clear()
         load(from, place, first = true)
     }
 
     private fun load(from: Fix, place: Place, first: Boolean) {
-        scope.launch {
+        request.run {
             try {
                 val r = withContext(Dispatchers.IO) { Valhalla.route(from, place) }
-                lastIndex = 0
-                offCount = 0
-                spokenAlert = -1
-                spokenPre = -1
-                spokenFar = -1
-                arrivedAt = 0L
-                _state.value = NavState(active = true, route = r, remainingM = r.lengthM, remainingS = r.timeS.toInt())
+                begin(r, first)
                 if (first) say(r.maneuvers.firstOrNull()?.pre ?: r.maneuvers.firstOrNull()?.instruction)
                 else say("Trasa přepočítána.")
                 Gps.fix.value?.let { onFix(it) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val msg = when {
                     e is HttpError && e.code == 400 -> "Trasu se nepodařilo najít (cíl mimo silnice?)"
@@ -139,13 +145,37 @@ object NavEngine {
                     _state.value = NavState(active = false, error = msg)
                     app?.let { Toast.makeText(it, msg, Toast.LENGTH_LONG).show() }
                 } else {
-                    _state.value = _state.value.copy(rerouting = false, error = msg)
+                    rerouteFailed(msg)
                 }
             }
         }
     }
 
+    @Synchronized
+    private fun begin(r: NavRoute, first: Boolean) {
+        lastIndex = 0
+        offCount = 0
+        rerouteTries = 0
+        spokenAlert = -1
+        spokenPre = -1
+        spokenFar = -1
+        arrivedAt = 0L
+        if (first) firstTimeS = r.timeS
+        _state.value = NavState(active = true, route = r, remainingM = r.lengthM, remainingS = r.timeS.toInt())
+    }
+
+    @Synchronized
+    private fun rerouteFailed(msg: String) {
+        rerouteTries++
+        lastReroute = Clock.mono()
+        _state.value = _state.value.copy(rerouting = false, error = msg)
+    }
+
+    @Synchronized
     fun stop() {
+        request.cancel()
+        rerouteTries = 0
+        lastReroute = 0L
         _state.value = NavState()
         tts?.stop()
         RouteState.clear()
@@ -212,15 +242,17 @@ object NavEngine {
         val along = c[bestI] + (c[bestI + 1] - c[bestI]) * bestT
         val remaining = (r.total - along).coerceAtLeast(0.0)
 
-        // Mimo trasu: po třech polohách za sebou přepočítat (nejvýš jednou za 12 s).
+        // Mimo trasu: po třech polohách za sebou přepočítat (nejvýš jednou za 12 s, po nezdaru čím dál řidčeji).
         val tolerance = 45.0 + (f.accuracy ?: 10f).toDouble()
         offCount = if (bestD > tolerance) offCount + 1 else 0
-        val now = System.currentTimeMillis()
-        if (offCount >= 3 && now - lastReroute > 12_000 && !s.rerouting) {
+        if (offCount == 0) rerouteTries = 0
+        val now = Clock.mono()
+        val wait = (REROUTE_MS shl rerouteTries.coerceAtMost(4)).coerceAtMost(REROUTE_MAX_MS)
+        if (offCount >= 3 && (lastReroute == 0L || now - lastReroute > wait) && !s.rerouting) {
             lastReroute = now
             offCount = 0
             _state.value = s.copy(rerouting = true)
-            say("Přepočítávám trasu.")
+            if (rerouteTries == 0) say("Přepočítávám trasu.")
             load(f, r.dest, first = false)
             return
         }
@@ -233,14 +265,16 @@ object NavEngine {
 
         // Čas do cíle: podíl zbývající vzdálenosti, zpřesněný trasou Mapy.com s dopravou.
         val mapy = RouteState.route.value
-        val factor = if (mapy != null && r.timeS > 0 && mapy.dest.lat == r.dest.lat && mapy.dest.lon == r.dest.lon)
-            (mapy.durationS / r.timeS).coerceIn(0.8, 1.6) else 1.0
+        val factor = if (mapy != null && firstTimeS > 0 && mapy.dest.lat == r.dest.lat && mapy.dest.lon == r.dest.lon)
+            (mapy.durationS / firstTimeS).coerceIn(0.8, 1.6) else 1.0
         val remainingS = (r.timeS * remaining / r.total * factor).toInt()
 
         val arrived = remaining < 30 || Gps.distance(f.lat, f.lon, r.dest.lat, r.dest.lon) < 35
         _state.value = s.copy(
             next = next, after = after, distToNextM = dist, alongM = along, shapeIndex = bestI,
-            remainingM = remaining, remainingS = remainingS, arrived = arrived, rerouting = false, error = null
+            remainingM = remaining, remainingS = remainingS, arrived = arrived,
+            // Nepovedený přepočet zůstane napsaný, dokud se auto nevrátí na trasu nebo se nepovede další.
+            error = if (rerouteTries > 0) s.error else null
         )
 
         // Hlasové pokyny.
@@ -250,7 +284,7 @@ object NavEngine {
                 say(r.maneuvers.lastOrNull()?.pre ?: "Jste v cíli.")
                 scope.launch {
                     delay(20_000)
-                    if (_state.value.arrived) stop()
+                    if (_state.value.let { it.arrived && it.route === r }) stop()
                 }
             }
             return

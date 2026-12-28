@@ -111,6 +111,8 @@ fun HomeRoot() {
     val editing = UiBus.editing
     val undo = remember { mutableStateListOf<Pair<Slot, List<Cell>>>() }
     val currentPages by rememberUpdatedState(pages)
+    // Kroky zpět platí jen pro právě probíhající úpravy (konec i tlačítkem Zpět nebo Domů).
+    androidx.compose.runtime.LaunchedEffect(editing) { if (!editing) undo.clear() }
 
     fun go(dx: Int, dy: Int) {
         val now = UiBus.slot
@@ -191,7 +193,7 @@ private fun pageTransition(from: Slot, to: Slot, animate: Boolean): ContentTrans
     }
 }
 
-/** Mřížka 16 × 32 s widgety jedné plochy. V režimu úprav jde widget posunout a roztáhnout. */
+/** Mřížka s widgety jedné plochy. V režimu úprav jde widget posunout a roztáhnout. */
 @Composable
 fun PageGrid(page: Page, editing: Boolean, undo: MutableList<Pair<Slot, List<Cell>>>) {
     val look = LocalLook.current
@@ -411,8 +413,8 @@ private fun CellBox(
                             detectDragGestures(
                                 onDragEnd = {
                                     val c = current
-                                    val nw = ((c.w * cwPx + grow.x) / cwPx).roundToInt().coerceIn(type.minW, LayoutStore.COLS - c.x)
-                                    val nh = ((c.h * chPx + grow.y) / chPx).roundToInt().coerceIn(type.minH, LayoutStore.ROWS - c.y)
+                                    val nw = ((c.w * cwPx + grow.x) / cwPx).roundToInt().coerceAtLeast(type.minW).coerceAtMost(LayoutStore.COLS - c.x)
+                                    val nh = ((c.h * chPx + grow.y) / chPx).roundToInt().coerceAtLeast(type.minH).coerceAtMost(LayoutStore.ROWS - c.y)
                                     commit(c.copy(w = nw, h = nh))
                                     grow = Offset.Zero
                                 },
@@ -579,7 +581,6 @@ fun EditBar(pages: List<Page>, undo: MutableList<Pair<Slot, List<Cell>>>) {
                     .clickable {
                         UiBus.editing = false
                         UiBus.selected = null
-                        undo.clear()
                     }
                     .padding(horizontal = 18.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically

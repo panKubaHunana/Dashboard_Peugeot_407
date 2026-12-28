@@ -133,7 +133,8 @@ object McuLink {
             "MCU " + cmd
         }
         CarRepo.logRaw(key, m)
-        CarRepo.update { it.copy(lastMessageAt = System.currentTimeMillis()) }
+        unanswered = 0
+        if (!CarRepo.state.value.linked) CarRepo.update { it.copy(linked = true) }
         when (cmd) {
             MSG_CAN -> assembler.accept(m, 1)
             MSG_HEADLIGHTS -> if (m.size > 1) {
@@ -151,9 +152,21 @@ object McuLink {
         }
     }
 
+    /**
+     * Kolikrát se aplikace zeptala a od poslední zprávy nepřišlo vůbec nic. CAN box smí mlčet, když se
+     * nic nemění, na dotaz ale odpovídá – po [UNANSWERED_MAX] dotazech (2 minuty) už data neplatí.
+     */
+    @Volatile private var unanswered = 0
+    private const val UNANSWERED_MAX = 4
+
     /** Požádá CAN box o stránky palubního počítače a o výstrahy. */
     fun askTripPages() {
         worker.post {
+            if (!paused && remote != null && unanswered++ == UNANSWERED_MAX) {
+                Log.w(TAG, "CAN box neodpovídá, stará data mizí")
+                // Dveře, brzda, napětí i palubní počítač: lepší pomlčka než starý údaj.
+                CarRepo.update { CarState() }
+            }
             val types = intArrayOf(RZC_TRIP_NOW, RZC_TRIP_1, RZC_TRIP_2, RZC_WARNINGS).toMutableList()
             // Naučený tachometr: zeptat se i na jeho rámec (kdyby ho CAN box sám neposílal).
             CanOdometer.field.value?.type?.let { if (it !in types && it in 0x30..0x3F) types.add(it) }

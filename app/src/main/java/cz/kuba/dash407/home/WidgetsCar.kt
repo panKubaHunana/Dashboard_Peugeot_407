@@ -61,8 +61,9 @@ fun FuelWidget(modifier: Modifier, preview: Boolean) {
 fun ServiceWidget(modifier: Modifier, preview: Boolean = false) {
     val entries by cz.kuba.dash407.data.ServiceBook.entries.collectAsState()
     val intervals by cz.kuba.dash407.data.ServiceBook.intervals.collectAsState()
-    val fuel by FuelLog.entries.collectAsState()
-    val km = cz.kuba.dash407.data.ServiceBook.currentKm(fuel)
+    // odo jen spouští překreslení po zadání stavu tachometru.
+    val odo by cz.kuba.dash407.data.Odometer.ref.collectAsState()
+    val km = odo.let { cz.kuba.dash407.data.Odometer.km() }
     // entries a intervals jen spouštějí překreslení po změně v knížce.
     val due = remember(entries, intervals, km) { cz.kuba.dash407.data.ServiceBook.mostUrgent(km) }
     WidgetCard("Servis", modifier, onClick = if (preview) null else ({ UiBus.open(Panel.SERVICE) })) {

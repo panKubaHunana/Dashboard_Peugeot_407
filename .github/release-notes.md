@@ -1,3 +1,14 @@
+## Dash 407 – verze 7.0
+
+- Rychloměr: oranžová začíná až nad limitem, na neznámé silnici je číslo bez barvy, odhad limitu má vlnovku (~90)
+- Rychloměr: při výpadku GPS ukáže rychlost z OBD s označením
+- Tankování a tachometr: společné okno zápisu, upozorní na nejspíš překlep ve stavu km
+- Servisní knížka: stav tachometru se ukládá tlačítkem, mazání záznamu se potvrzuje
+- Data: náhlé vypnutí rádia nepoškodí uložené záznamy ani obnovu ze zálohy
+- Telefon: během hovoru nejde omylem vytočit další, nepotvrzený hovor jde pořád zavěsit
+- Navigace: ukončená se sama nezapne, přepočet bez internetu se ohlásí jen jednou
+- OBD: rychlejší otáčky a rychlost, teploty se čtou méně často
+
 ## Dash 407 – verze 6.6.1
 
 - Lišty: na spodní liště jsou zpět zkratky aplikací, ovládání klimatizace je odebrané (auto na příkazy nereaguje)

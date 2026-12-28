@@ -117,7 +117,7 @@ object Mapy {
      * aplikace je může zapnout znovu. Potřebuje WRITE_SECURE_SETTINGS (ADB); úplně se projeví po restartu rádia.
      */
     fun freeformOff(context: Context) {
-        if (context.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        if (!cz.kuba.dash407.data.Bars.hasPermission(context)) return
         try {
             val cr = context.contentResolver
             var changed = false
@@ -139,7 +139,7 @@ object Mapy {
         val at = Prefs.shared().getLong("freeform_off_at", 0L)
         when {
             on.isNotEmpty() -> "Plovoucí okna jsou v systému ZAPNUTÁ (" + on.joinToString() + ")" +
-                (if (context.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != android.content.pm.PackageManager.PERMISSION_GRANTED) " – chybí oprávnění z ADB" else "")
+                (if (!cz.kuba.dash407.data.Bars.hasPermission(context)) " – chybí oprávnění z ADB" else "")
             at > 0 -> "Plovoucí okna vypnuta " + java.text.SimpleDateFormat("d. M. H:mm", java.util.Locale("cs")).format(java.util.Date(at)) + " – projeví se po restartu rádia"
             else -> "Plovoucí okna jsou v systému vypnutá"
         }

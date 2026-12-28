@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.content.Context
+import cz.kuba.dash407.data.Clock
 import cz.kuba.dash407.data.Prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -94,6 +95,8 @@ object Obd {
     private const val KEEP_MS = 10_000L
     /** Totéž u hodnot, na které se ptá jen každé páté kolo. */
     private const val SLOW_KEEP_MS = 60_000L
+    /** Teploty, tlak v railu a okolní vzduch se čtou jednou za tolik kol. */
+    private const val SLOW_ROUNDS = 5
     private val RETRY_S = intArrayOf(10, 30, 60)
 
     fun init() {
@@ -254,13 +257,20 @@ object Obd {
                 for (c in listOf("ATE0", "ATL0", "ATS0", "ATH0", "ATSP0")) log("$c → ${clean(port.ask(c, 1500))}")
                 _live.value = ObdLive(connected = true, status = "Připojeno · hledám řídicí jednotku…", adapter = adapterName)
                 var linked = false
+                var known: Set<Int>? = null
                 var silent = 0
                 var round = 0
                 val held = Held()
                 odoSupported = null
                 while (isActive) {
                     // Vyhledání řídicí jednotky, dokud neodpoví (třeba se zapalování zapne až později).
-                    if (!linked) linked = findEcu(port)
+                    if (!linked) {
+                        linked = findEcu(port)
+                        if (linked) known = supported(port)
+                    }
+                    // Na hodnotu, kterou řídicí jednotka sama označila za neznámou, se neptá – jen by zdržovala.
+                    fun ask(cmd: String, bytes: Int): IntArray? =
+                        if (known?.contains(cmd.substring(2).toInt(16)) == false) null else pid(port, cmd, bytes)
                     var l = _live.value
                     var answered = false
                     if (linked) {
@@ -268,20 +278,22 @@ object Obd {
                         // Start a stop motoru pro Knihu jízd.
                         Engine.onObdRpm(rpmNow)
                         val speedNow = pid(port, "010D", 1)?.get(0)
-                        val coolantNow = pid(port, "0105", 1)?.let { it[0] - 40 }
+                        // Otáčky a rychlost v každém kole, teploty se mění pomalu a stačí jednou za pět kol.
+                        val slow = round % SLOW_ROUNDS == 0 || (rpmNow == null && speedNow == null)
+                        val coolantNow = if (slow) pid(port, "0105", 1)?.let { it[0] - 40 } else null
                         answered = rpmNow != null || speedNow != null || coolantNow != null
                         l = l.copy(
                             rpm = held.keep("010C", rpmNow, l.rpm),
                             speedKmh = held.keep("010D", speedNow, l.speedKmh),
-                            coolantC = held.keep("0105", coolantNow, l.coolantC)
+                            coolantC = held.keep("0105", coolantNow, l.coolantC, SLOW_KEEP_MS)
                         )
                         // Když auto mlčí, na zbytek se neptá: každý dotaz by čekal až 2,5 s.
                         if (answered) l = l.copy(
-                            intakeC = held.keep("010F", pid(port, "010F", 1)?.let { it[0] - 40 }, l.intakeC),
-                            mapKpa = held.keep("010B", pid(port, "010B", 1)?.get(0), l.mapKpa),
-                            loadPct = held.keep("0104", pid(port, "0104", 1)?.let { it[0] * 100 / 255 }, l.loadPct),
-                            throttlePct = held.keep("0111", pid(port, "0111", 1)?.let { it[0] * 100 / 255 }, l.throttlePct),
-                            mafGs = held.keep("0110", pid(port, "0110", 2)?.let { (it[0] * 256 + it[1]) / 100.0 }, l.mafGs),
+                            intakeC = held.keep("010F", if (slow) ask("010F", 1)?.let { it[0] - 40 } else null, l.intakeC, SLOW_KEEP_MS),
+                            mapKpa = held.keep("010B", ask("010B", 1)?.get(0), l.mapKpa),
+                            loadPct = held.keep("0104", ask("0104", 1)?.let { it[0] * 100 / 255 }, l.loadPct),
+                            throttlePct = held.keep("0111", ask("0111", 1)?.let { it[0] * 100 / 255 }, l.throttlePct),
+                            mafGs = held.keep("0110", ask("0110", 2)?.let { (it[0] * 256 + it[1]) / 100.0 }, l.mafGs),
                             updatedAt = System.currentTimeMillis()
                         )
                     } else {
@@ -294,11 +306,11 @@ object Obd {
                     if (silent >= SILENT_ROUNDS) throw java.io.IOException("adaptér neodpovídá")
                     l = l.copy(volts = held.keep("ATRV", parseVolts(rv), l.volts))
                     // Pomalé hodnoty jen každé páté kolo (adaptér ELM327 je pomalý).
-                    if (answered && round % 5 == 0) {
+                    if (answered && round % SLOW_ROUNDS == 0) {
                         l = l.copy(
-                            ambientC = held.keep("0146", pid(port, "0146", 1)?.let { it[0] - 40 }, l.ambientC, SLOW_KEEP_MS),
-                            railBar = held.keep("0123", pid(port, "0123", 2)?.let { (it[0] * 256 + it[1]) * 10 / 100 }, l.railBar, SLOW_KEEP_MS),
-                            baroKpa = held.keep("0133", pid(port, "0133", 1)?.get(0), l.baroKpa, SLOW_KEEP_MS)
+                            ambientC = held.keep("0146", ask("0146", 1)?.let { it[0] - 40 }, l.ambientC, SLOW_KEEP_MS),
+                            railBar = held.keep("0123", ask("0123", 2)?.let { (it[0] * 256 + it[1]) * 10 / 100 }, l.railBar, SLOW_KEEP_MS),
+                            baroKpa = held.keep("0133", ask("0133", 1)?.get(0), l.baroKpa, SLOW_KEEP_MS)
                         )
                     }
                     // 3.0.4: tachometr z OBD (PID A6). Starší řídicí jednotky ho neznají – po první
@@ -309,7 +321,7 @@ object Obd {
                         else {
                             odoSupported = true
                             val km = ((b[0].toLong() shl 24) or (b[1].toLong() shl 16) or (b[2].toLong() shl 8) or b[3].toLong()) / 10
-                            if (km in 1..2_000_000) { l = l.copy(odoKm = km.toInt()); odoAt = System.currentTimeMillis() }
+                            if (km in 1..2_000_000) { l = l.copy(odoKm = km.toInt()); odoAt = Clock.mono() }
                         }
                     }
                     if (answered) round++
@@ -332,6 +344,8 @@ object Obd {
                 retry = false
                 fail("Chybí oprávnění Bluetooth. Povol ho v nastavení aplikace.")
             } catch (e: kotlinx.coroutines.CancellationException) {
+                // Odpojeno ručně: nové připojení si řídí nová úloha, tahle už další pokus neplánuje.
+                retry = false
                 throw e
             } catch (e: Exception) {
                 fail(explain(e, cfg))
@@ -370,7 +384,7 @@ object Obd {
     @Volatile private var odoAt = 0L
 
     /** Stav tachometru z OBD, pokud přišel v posledních 5 minutách. */
-    fun freshOdoKm(): Int? = _live.value.odoKm?.takeIf { System.currentTimeMillis() - odoAt <= 300_000L }
+    fun freshOdoKm(): Int? = _live.value.odoKm?.takeIf { Clock.mono() - odoAt <= 300_000L }
 
     /** Zná řídicí jednotka tachometr (PID A6)? null = zatím nezjištěno. */
     fun odoSupported(): Boolean? = odoSupported
@@ -396,6 +410,39 @@ object Obd {
         return ok
     }
 
+    /**
+     * Které hodnoty řídicí jednotka umí (dotazy 0100, 0120 a 0140 vracejí po 32 bitech).
+     * Null = nezjištěno, pak se zkouší všechno jako dřív.
+     */
+    private fun supported(port: Port): Set<Int>? {
+        val out = HashSet<Int>()
+        for (base in intArrayOf(0x00, 0x20, 0x40)) {
+            // Další stovku jednotka zná, jen když ji sama ohlásila posledním bitem předchozí.
+            if (base > 0 && base !in out) break
+            val found = supportedPids(port.ask(String.format("01%02X", base), 2500), base)
+            if (found == null) { if (base == 0) return null else break }
+            out.addAll(found)
+        }
+        log("Umí hodnot: ${out.size}")
+        return out
+    }
+
+    /** Rozluští odpověď „41 00 BE 3E B8 11“; odpoví-li víc jednotek, platí všechno, co umí aspoň jedna. */
+    internal fun supportedPids(raw: String, base: Int): Set<Int>? {
+        val head = String.format("41%02X", base)
+        val out = HashSet<Int>()
+        var any = false
+        for (line in raw.uppercase().split('\r', '\n', '>')) {
+            val s = line.filter { !it.isWhitespace() }
+            val i = s.indexOf(head)
+            if (i < 0 || s.length < i + 12) continue
+            val bits = s.substring(i + 4, i + 12).toLongOrNull(16) ?: continue
+            any = true
+            for (b in 0 until 32) if (bits shr (31 - b) and 1L == 1L) out.add(base + b + 1)
+        }
+        return if (any) out else null
+    }
+
     /** Protokol: u CAN (ISO 15765, čísla 6–9) má odpověď režimu 03 navíc bajt s počtem kódů. */
     private fun readProtocol(port: Port) {
         clean(port.ask("ATDPN", 1500)).trimStart('A').firstOrNull()?.let { can = it in '6'..'9' }
@@ -405,7 +452,7 @@ object Obd {
     private class Held {
         private val at = HashMap<String, Long>()
         fun <T : Any> keep(key: String, new: T?, old: T?, ms: Long = KEEP_MS): T? {
-            val now = System.currentTimeMillis()
+            val now = Clock.mono()
             if (new != null) { at[key] = now; return new }
             return old?.takeIf { now - (at[key] ?: 0L) <= ms }
         }
@@ -444,8 +491,8 @@ object Obd {
             output.write((cmd + "\r").toByteArray())
             output.flush()
             val sb = StringBuilder()
-            val end = System.currentTimeMillis() + timeoutMs
-            while (System.currentTimeMillis() < end) {
+            val end = Clock.mono() + timeoutMs
+            while (Clock.mono() < end) {
                 if (input.available() > 0) {
                     val c = input.read()
                     if (c < 0) break

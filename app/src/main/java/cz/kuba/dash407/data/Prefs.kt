@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** Drobná nastavení: dok, ukázkový režim, Mapy.com, adresy, jízda na pozadí. */
 object Prefs {
+    const val STORE = "dash407"
     private const val KEY_FAVORITES = "favorites"
     private const val KEY_DEMO = "demo"
     private const val KEY_MAPY = "mapy_key"
@@ -92,7 +93,7 @@ object Prefs {
 
     fun init(context: Context) {
         if (::store.isInitialized) return
-        store = context.applicationContext.getSharedPreferences("dash407", Context.MODE_PRIVATE)
+        store = context.applicationContext.getSharedPreferences(STORE, Context.MODE_PRIVATE)
         _favorites.value = (store.getString(KEY_FAVORITES, "") ?: "").split('|').filter { it.isNotBlank() }
         _demo.value = store.getBoolean(KEY_DEMO, false)
         _mapyKey.value = store.getString(KEY_MAPY, "") ?: ""

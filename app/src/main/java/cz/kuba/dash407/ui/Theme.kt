@@ -132,10 +132,6 @@ val AccentChoices = listOf(
 val BackgroundNames = listOf("Noc", "Polární záře", "Grafit", "Černá", "Půlnoční modrá", "Západ slunce", "Les", "Broušený kov")
 
 /**
- * 3.0.4: pozadí Broušený kov = obrázek res/drawable-nodpi/kov_pozadi.jpg (768 × 1024, stejný jako v Sandboxu),
- * roztažený přes celý displej. Načte se jednou a sdílí ho plocha, panely i lišty Dash 407.
- */
-/**
  * 6.0.3: skutečná velikost displeje (768 × 1024 v rádiu) i se systémovými lištami.
  * displayMetrics služby i aktivity v rádiu vrací menší výšku (bez lišty rádia s klimatizací),
  * proto kov končil nad spodní lištou a pod ní bylo šedé pozadí.
@@ -153,6 +149,10 @@ fun realScreenSize(ctx: android.content.Context): Pair<Float, Float> {
     }
 }
 
+/**
+ * 3.0.4: pozadí Broušený kov = obrázek res/drawable-nodpi/kov_pozadi.jpg (768 × 1024, stejný jako v Sandboxu),
+ * roztažený přes celý displej. Načte se jednou a sdílí ho plocha, panely i lišty Dash 407.
+ */
 object MetalBackground {
     @Volatile private var bmp: android.graphics.Bitmap? = null
     @Volatile private var failed = false

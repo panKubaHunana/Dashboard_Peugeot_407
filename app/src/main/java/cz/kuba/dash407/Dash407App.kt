@@ -14,6 +14,8 @@ class Dash407App : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        // Obnova ze zálohy přerušená vypnutím rádia se dokončí dřív, než se cokoli načte.
+        Backup.finishRestore(this)
         Prefs.init(this)
         NetQueue.init(this)
         Backup.init()

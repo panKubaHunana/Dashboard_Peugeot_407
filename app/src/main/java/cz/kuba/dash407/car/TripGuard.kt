@@ -46,6 +46,8 @@ class TripGuard(
                 if (!pkg.startsWith(VENDOR) && pkg != tripPackage) previous = pkg
             }
             if (pkg != null && !ignored(pkg)) lastScreen = pkg + "/" + cls.substringAfterLast('.')
+            // Vlastní okna Dashe a systémové lišty palubní počítač být nemohou; okna výrobce se ohlásí sama.
+            if (pkg != null && ignored(pkg)) return
         }
         if (!enabled.value || closing) return
         main.removeCallbacksAndMessages(null)

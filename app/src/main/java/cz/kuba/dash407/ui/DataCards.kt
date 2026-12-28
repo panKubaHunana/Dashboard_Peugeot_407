@@ -181,6 +181,11 @@ fun CrashCard() {
                 TextButton(onClick = { CrashLog.deleteAll(); message = "Záznamy smazány." }) { Text("Smazat vše") }
             }
         }
+        val notes by cz.kuba.dash407.data.Diag.lines.collectAsState()
+        if (notes.isNotEmpty()) {
+            Text("Chyby, které aplikace ustála (od startu)", color = Palette.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+            for (n in notes) Text(n, color = Palette.Muted, fontSize = 13.sp)
+        }
         message?.let { Text(it, color = Palette.Text, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp)) }
     }
 }

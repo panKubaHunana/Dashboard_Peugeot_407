@@ -118,7 +118,10 @@ object CrashLog {
             _offer.value = null
             return "Rádio není připojené k internetu. Hlášení se nabídne znovu, až bude připojení."
         }
-        open(context, c)
+        if (!open(context, c)) {
+            _offer.value = null
+            return "Rádio nemá prohlížeč. Záznam je ve schránce. " + saveToDownloads(context, c)
+        }
         mark(c, ".sent.txt")
         _offer.value = null
         return "Otevřel se GitHub s předvyplněným hlášením. Zkontroluj ho a klepni na Create (Vytvořit). Celý záznam je i ve schránce."
@@ -130,16 +133,17 @@ object CrashLog {
         _crashes.value.firstOrNull { it.file.name == fileName }?.let { _offer.value = it }
     }
 
-    private fun open(context: Context, c: Crash) {
+    private fun open(context: Context, c: Crash): Boolean {
         val title = "Pád aplikace: " + c.title
         // Adresa nesmí být moc dlouhá: posíláme začátek záznamu (to důležité), celý je ve schránce.
         val body = "Dash 407 spadl. Záznam z rádia:\n\n```\n" + c.text.take(5000) + "\n```\n"
         val url = "https://github.com/${BuildConfig.REPO}/issues/new?title=" + enc(title) + "&body=" + enc(body)
-        try {
+        return try {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
         } catch (e: Exception) {
             // Bez prohlížeče: zbývá schránka a soubor ve Stažených souborech.
-            saveToDownloads(context, c)
+            false
         }
     }
 

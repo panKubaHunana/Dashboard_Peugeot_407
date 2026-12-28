@@ -64,22 +64,8 @@ object DriveLog {
         if (file != null) return
         val f = File(context.applicationContext.filesDir, FILE)
         file = f
-        try {
-            if (f.exists()) {
-                val a = JSONArray(f.readText())
-                _entries.value = (0 until a.length()).mapNotNull { fromJson(a.getJSONObject(it)) }.sortedByDescending { it.start }
-            }
-        } catch (e: Exception) {
-            // Poškozený soubor necháme být (nepřepisujeme ho prázdným seznamem) a zkusíme
-            // dočasný soubor z přerušeného zápisu.
-            val tmp = SafeFile.quarantine(f)
-            try {
-                if (tmp != null) {
-                    val a = JSONArray(tmp)
-                    _entries.value = (0 until a.length()).mapNotNull { fromJson(a.getJSONObject(it)) }.sortedByDescending { it.start }
-                }
-            } catch (x: Exception) { }
-        }
+        _entries.value = SafeFile.load(f) { text -> SafeFile.records(f, JSONArray(text)) { fromJson(it) } }
+            ?.sortedByDescending { it.start } ?: emptyList()
         fillPlaces()
     }
 
@@ -105,18 +91,10 @@ object DriveLog {
 
     private fun persist() {
         val f = file ?: return
-        scope.launch {
-            synchronized(this@DriveLog) {
-                try {
-                    // Vždy aktuální stav (ne kopie z okamžiku změny): když se dva zápisy
-                    // na pozadí prohodí, poslední stejně zapíše nejnovější data.
-                    val a = JSONArray()
-                    for (r in _entries.value) a.put(toJson(r))
-                    SafeFile.write(f, a.toString())
-                } catch (e: Exception) {
-                    // Neuloženo; zkusí se při další změně.
-                }
-            }
+        SafeFile.writeLater(f) {
+            val a = JSONArray()
+            for (r in _entries.value) a.put(toJson(r))
+            a.toString()
         }
     }
 
@@ -188,7 +166,7 @@ object DriveLog {
         .put("from", r.from ?: JSONObject.NULL).put("to", r.to ?: JSONObject.NULL).put("note", r.note)
         .put("odoStart", r.odoStart ?: JSONObject.NULL).put("odoEnd", r.odoEnd ?: JSONObject.NULL)
 
-    private fun fromJson(o: JSONObject): DriveRecord? = try {
+    private fun fromJson(o: JSONObject): DriveRecord =
         DriveRecord(
             id = o.getLong("id"), start = o.getLong("start"), end = o.getLong("end"),
             startLat = o.getDouble("startLat"), startLon = o.getDouble("startLon"),
@@ -201,9 +179,6 @@ object DriveLog {
             odoStart = if (o.isNull("odoStart")) null else o.optInt("odoStart"),
             odoEnd = if (o.isNull("odoEnd")) null else o.optInt("odoEnd")
         )
-    } catch (e: Exception) {
-        null
-    }
 
     // --- Palivo a náklady (propojení s Tankováním) -------------------------------------------
 

@@ -23,6 +23,8 @@ object Odometer {
     private val _ref = MutableStateFlow<OdoRef?>(null)
     val ref: StateFlow<OdoRef?> = _ref
     private var loaded = false
+    /** Větší rozdíl proti známému stavu je nejspíš překlep, a proto se potvrzuje. */
+    const val JUMP_KM = 2_000
 
     private fun load() {
         if (loaded) return
@@ -73,18 +75,28 @@ object Odometer {
         }
     }
 
-    /** Počitadlo Trip 2 z CAN boxu (km), pokud auto je připojené. */
+    /** O kolik se zadaný stav liší od známého, když je to podezřele moc (jinak null). */
+    fun jump(km: Int): Int? = km()?.let { km - it }?.takeIf { kotlin.math.abs(it) > JUMP_KM }
+
+    /** Počitadlo Trip 2 z CAN boxu (km), pokud auto je připojené. Ukázková čísla se nepočítají. */
     private fun tripNow(): Int? {
+        if (Prefs.demo.value) return null
         val c = cz.kuba.dash407.car.CarRepo.state.value
         return if (c.linked) c.trip2?.distanceKm else null
     }
 
-    /** Bez zadání: nejvyšší stav ze servisní knížky nebo z tankování se vezme jako výchozí. */
+    /**
+     * Bez zadání: vezme se nejnovější zapsaný stav (servisní knížka, tankování, servis).
+     * Ne nejvyšší – jeden překlep by jinak platil navždy.
+     */
     private fun fallback(): OdoRef? {
-        val car = ServiceBook.car.value.odoKm
-        val fuel = FuelLog.entries.value.maxOfOrNull { it.odometerKm }
-        val km = listOfNotNull(car, fuel).maxOrNull() ?: return null
-        calibrate(km, if (fuel != null && fuel >= (car ?: 0)) "tankování" else "servisní knížka")
+        val car = ServiceBook.car.value
+        val seen = ArrayList<Triple<Long, Int, String>>()
+        car.odoKm?.let { seen.add(Triple(car.odoAt, it, "servisní knížka")) }
+        FuelLog.entries.value.maxByOrNull { it.at }?.let { seen.add(Triple(it.at, it.odometerKm, "tankování")) }
+        ServiceBook.entries.value.firstOrNull { it.km != null }?.let { seen.add(Triple(it.dateMs, it.km!!, "servisní knížka")) }
+        val (_, km, source) = seen.maxByOrNull { it.first } ?: return null
+        calibrate(km, source)
         return _ref.value
     }
 }

@@ -33,7 +33,7 @@ object DriveTracks {
         if (SafeFile.frozen) return
         buffer.setLength(0)
         buffered = 0
-        try { current()?.writeText(line(lat, lon)) } catch (e: Exception) { }
+        try { current()?.writeText(line(lat, lon)) } catch (e: Exception) { Diag.log("Zápis trasy jízdy", e) }
     }
 
     @Synchronized
@@ -46,7 +46,7 @@ object DriveTracks {
     @Synchronized
     private fun flush() {
         if (buffer.isEmpty() || SafeFile.frozen) return
-        try { current()?.appendText(buffer.toString()) } catch (e: Exception) { }
+        try { current()?.appendText(buffer.toString()) } catch (e: Exception) { Diag.log("Zápis trasy jízdy", e) }
         buffer.setLength(0)
         buffered = 0
     }
@@ -79,7 +79,8 @@ object DriveTracks {
         return try {
             f.readLines().mapNotNull { l ->
                 val i = l.indexOf(',')
-                if (i < 0) null else {
+                // Řádek useknutý náhlým vypnutím by ukázal na úplně jiné místo, proto jen celé (6 desetin).
+                if (i < 0 || l.length - l.lastIndexOf('.') != 7) null else {
                     val lat = l.substring(0, i).toDoubleOrNull()
                     val lon = l.substring(i + 1).toDoubleOrNull()
                     if (lat == null || lon == null) null else GeoPt(lat, lon)

@@ -43,44 +43,28 @@ object FuelLog {
     fun init(context: Context) {
         if (::file.isInitialized) return
         file = File(context.applicationContext.filesDir, "tankovani.json")
-        _entries.value = read()
+        _entries.value = SafeFile.load(file) { parse(it) } ?: emptyList()
     }
 
-    private fun read(): List<Refuel> {
-        if (!file.exists()) return emptyList()
-        return try {
-            parse(file.readText())
-        } catch (e: Exception) {
-            // Poškozený soubor (např. výpadek proudu při zápisu): nepřepsat ho prázdným seznamem,
-            // odložit stranou a zkusit dočasný soubor z přerušeného zápisu.
-            val tmp = SafeFile.quarantine(file)
-            try { if (tmp != null) parse(tmp) else emptyList() } catch (x: Exception) { emptyList() }
-        }
+    private fun parse(text: String): List<Refuel> = SafeFile.records(file, JSONArray(text)) { o ->
+        Refuel(
+            id = o.getLong("id"),
+            at = o.getLong("at"),
+            odometerKm = o.getInt("km"),
+            litres = o.getDouble("litres"),
+            price = o.optDouble("price", 0.0),
+            full = o.optBoolean("full", true),
+            lat = if (o.has("lat")) o.getDouble("lat") else null,
+            lon = if (o.has("lon")) o.getDouble("lon") else null,
+            station = o.optString("station").takeIf { it.isNotBlank() }
+        )
+    }.sortedByDescending { it.odometerKm }
+
+    private fun save() {
+        if (::file.isInitialized) SafeFile.writeLater(file) { text(_entries.value) }
     }
 
-    private fun parse(text: String): List<Refuel> {
-        val array = JSONArray(text)
-        val list = ArrayList<Refuel>()
-        for (i in 0 until array.length()) {
-            val o = array.getJSONObject(i)
-            list.add(
-                Refuel(
-                    id = o.getLong("id"),
-                    at = o.getLong("at"),
-                    odometerKm = o.getInt("km"),
-                    litres = o.getDouble("litres"),
-                    price = o.getDouble("price"),
-                    full = o.optBoolean("full", true),
-                    lat = if (o.has("lat")) o.getDouble("lat") else null,
-                    lon = if (o.has("lon")) o.getDouble("lon") else null,
-                    station = o.optString("station").takeIf { it.isNotBlank() }
-                )
-            )
-        }
-        return list.sortedByDescending { it.odometerKm }
-    }
-
-    private fun write(list: List<Refuel>) {
+    private fun text(list: List<Refuel>): String {
         val array = JSONArray()
         for (r in list) {
             array.put(
@@ -94,16 +78,12 @@ object FuelLog {
                     .also { o -> r.lat?.let { o.put("lat", it) }; r.lon?.let { o.put("lon", it) }; r.station?.let { o.put("station", it) } }
             )
         }
-        try {
-            SafeFile.write(file, array.toString())
-        } catch (e: Exception) {
-            // Zápis se nepovedl: záznam zůstane aspoň v paměti do konce běhu.
-        }
+        return array.toString()
     }
 
     fun add(odometerKm: Int, litres: Double, price: Double, full: Boolean, station: Station? = null) {
         val now = System.currentTimeMillis()
-        val fix = Gps.fix.value?.takeIf { now - it.time < 10 * 60_000 }
+        val fix = Gps.fix.value?.takeIf { !Prefs.demo.value && Clock.mono() - it.mono < 10 * 60_000 }
         val newest = odometerKm >= (_entries.value.maxOfOrNull { it.odometerKm } ?: 0)
         // U automatického tankování se uloží poloha stanice, jinak poloha auta.
         val lat = station?.lat ?: fix?.lat
@@ -111,15 +91,14 @@ object FuelLog {
         val next = (_entries.value + Refuel(now, now, odometerKm, litres, price, full, lat, lon, station?.name))
             .sortedByDescending { it.odometerKm }
         _entries.value = next
-        write(next)
+        save()
         // Tankování se stavem tachometru opraví odhad tachometru v Knize jízd.
         if (newest) Odometer.calibrate(odometerKm, "tankování")
     }
 
     fun remove(id: Long) {
-        val next = _entries.value.filter { it.id != id }
-        _entries.value = next
-        write(next)
+        _entries.value = _entries.value.filter { it.id != id }
+        save()
     }
 
     /**

@@ -72,72 +72,59 @@ object ServiceBook {
     fun init(context: Context) {
         if (::file.isInitialized) return
         file = File(context.applicationContext.filesDir, "servisni_knizka.json")
-        if (!file.exists()) return
-        try {
-            load(file.readText())
-        } catch (e: Exception) {
-            // Poškozený soubor: odložit stranou (nepřepíše se prázdnou knížkou) a zkusit
-            // dočasný soubor z přerušeného zápisu.
-            val tmp = SafeFile.quarantine(file)
-            try { if (tmp != null) load(tmp) } catch (x: Exception) { }
-        }
+        SafeFile.load(file) { load(it) }
     }
 
     private fun load(text: String) {
-        run {
-            val root = JSONObject(text)
-            root.optJSONObject("car")?.let {
-                _car.value = CarInfo(
-                    plate = it.optString("plate"), vin = it.optString("vin"), engine = it.optString("engine"),
-                    odoKm = if (it.has("odoKm")) it.optInt("odoKm") else null, odoAt = it.optLong("odoAt")
-                )
-            }
-            root.optJSONObject("intervals")?.let { o ->
-                _intervals.value = ServiceKind.values().associateWith { k ->
-                    o.optJSONObject(k.name)?.let { Interval(it.optInt("km", k.defKm), it.optInt("months", k.defMonths)) }
-                        ?: Interval(k.defKm, k.defMonths)
-                }
-            }
-            val arr = root.optJSONArray("entries") ?: JSONArray()
-            _entries.value = (0 until arr.length()).mapNotNull { i ->
-                val o = arr.getJSONObject(i)
-                val kind = ServiceKind.values().firstOrNull { it.name == o.optString("kind") } ?: return@mapNotNull null
-                ServiceEntry(
-                    o.getLong("id"), kind, o.getLong("date"),
-                    if (o.has("km")) o.optInt("km") else null,
-                    if (o.has("price")) o.optDouble("price") else null,
-                    o.optString("note")
-                )
-            }.sortedByDescending { it.dateMs }
+        val root = JSONObject(text)
+        root.optJSONObject("car")?.let {
+            _car.value = CarInfo(
+                plate = it.optString("plate"), vin = it.optString("vin"), engine = it.optString("engine"),
+                odoKm = if (it.has("odoKm")) it.optInt("odoKm") else null, odoAt = it.optLong("odoAt")
+            )
         }
+        root.optJSONObject("intervals")?.let { o ->
+            _intervals.value = ServiceKind.values().associateWith { k ->
+                o.optJSONObject(k.name)?.let { Interval(it.optInt("km", k.defKm), it.optInt("months", k.defMonths)) }
+                    ?: Interval(k.defKm, k.defMonths)
+            }
+        }
+        _entries.value = SafeFile.records(file, root.optJSONArray("entries") ?: JSONArray()) { o ->
+            ServiceEntry(
+                o.getLong("id"), ServiceKind.valueOf(o.getString("kind")), o.getLong("date"),
+                if (o.has("km")) o.optInt("km") else null,
+                if (o.has("price")) o.optDouble("price") else null,
+                o.optString("note")
+            )
+        }.sortedByDescending { it.dateMs }
     }
 
     private fun save() {
-        if (!::file.isInitialized) return
-        try {
-            val c = _car.value
-            val car = JSONObject().put("plate", c.plate).put("vin", c.vin).put("engine", c.engine).put("odoAt", c.odoAt)
-            c.odoKm?.let { car.put("odoKm", it) }
-            val iv = JSONObject()
-            for ((k, v) in _intervals.value) iv.put(k.name, JSONObject().put("km", v.km).put("months", v.months))
-            val arr = JSONArray()
-            for (e in _entries.value) {
-                val o = JSONObject().put("id", e.id).put("kind", e.kind.name).put("date", e.dateMs).put("note", e.note)
-                e.km?.let { o.put("km", it) }
-                e.price?.let { o.put("price", it) }
-                arr.put(o)
-            }
-            SafeFile.write(file, JSONObject().put("car", car).put("intervals", iv).put("entries", arr).toString())
-        } catch (e: Exception) {
-            // Neuloženo.
+        if (::file.isInitialized) SafeFile.writeLater(file) { text() }
+    }
+
+    private fun text(): String {
+        val c = _car.value
+        val car = JSONObject().put("plate", c.plate).put("vin", c.vin).put("engine", c.engine).put("odoAt", c.odoAt)
+        c.odoKm?.let { car.put("odoKm", it) }
+        val iv = JSONObject()
+        for ((k, v) in _intervals.value) iv.put(k.name, JSONObject().put("km", v.km).put("months", v.months))
+        val arr = JSONArray()
+        for (e in _entries.value) {
+            val o = JSONObject().put("id", e.id).put("kind", e.kind.name).put("date", e.dateMs).put("note", e.note)
+            e.km?.let { o.put("km", it) }
+            e.price?.let { o.put("price", it) }
+            arr.put(o)
         }
+        return JSONObject().put("car", car).put("intervals", iv).put("entries", arr).toString()
     }
 
     fun setCar(change: (CarInfo) -> CarInfo) { _car.value = change(_car.value); save() }
 
-    fun setOdometer(km: Int?) {
+    /** Skutečný stav opsaný ze štítu (volá se až po potvrzení, ne po každé číslici). */
+    fun setOdometer(km: Int) {
         setCar { it.copy(odoKm = km, odoAt = System.currentTimeMillis()) }
-        if (km != null) Odometer.calibrate(km, "servisní knížka")
+        Odometer.calibrate(km, "servisní knížka")
     }
 
     fun setInterval(kind: ServiceKind, interval: Interval) {
@@ -148,24 +135,13 @@ object ServiceBook {
     fun add(kind: ServiceKind, date: LocalDate, km: Int?, price: Double?, note: String) {
         val e = ServiceEntry(System.currentTimeMillis(), kind, date.atStartOfDay(zone).toInstant().toEpochMilli(), km, price, note.trim())
         _entries.value = (_entries.value + e).sortedByDescending { it.dateMs }
-        // Záznam s kilometry je i čerstvý údaj o tachometru.
-        if (km != null && km > (_car.value.odoKm ?: 0)) _car.value = _car.value.copy(odoKm = km, odoAt = System.currentTimeMillis())
-        save()
+        // Dnešní záznam s kilometry je i čerstvý údaj o tachometru; starší (dopsaný zpětně) ne.
+        if (km != null && km > 0 && date == LocalDate.now()) setOdometer(km) else save()
     }
 
     fun remove(id: Long) {
         _entries.value = _entries.value.filterNot { it.id == id }
         save()
-    }
-
-    /** Nejlepší odhad stavu tachometru: nejvyšší z ručního zadání, tankování a záznamů servisu. */
-    fun currentKm(fuel: List<Refuel>): Int? {
-        val c = _car.value.odoKm
-        val f = fuel.maxOfOrNull { it.odometerKm }
-        val s = _entries.value.mapNotNull { it.km }.maxOrNull()
-        // Odhad z Knihy jízd (poslední stav + km z GPS) bývá nejčerstvější.
-        val o = if (_car.value.odoKm != null || f != null) Odometer.km() else null
-        return listOfNotNull(c, f, s, o).maxOrNull()
     }
 
     fun dateOf(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
