@@ -81,5 +81,6 @@ object Demo {
         Gps.demoSpeed(null)
         CarRepo.reset()
         CarRepo.update { it.copy(linked = McuLink.isLinked) }
+        BodySignals.publish()
     }
 }

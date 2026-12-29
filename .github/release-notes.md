@@ -1,3 +1,9 @@
+## Dash 407 – verze 6.7
+
+- Stav vozu: ruční brzda a světla se čtou přímo z CAN boxu, zdroje ukazuje Auto a signály
+- Lišty: nové ukazatele vnitřní cirkulace a venkovního vzduchu
+- Lišty: vyhřívání čelního a zadního skla má každé vlastní ikonu
+
 ## Dash 407 – verze 6.6.1
 
 - Lišty: na spodní liště jsou zpět zkratky aplikací, ovládání klimatizace je odebrané (auto na příkazy nereaguje)

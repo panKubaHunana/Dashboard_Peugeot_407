@@ -1,5 +1,6 @@
 # DASH 407 – stav
 
+- Verze 6.7 (29. 12. 2026, základ 6.6.1, bez oprav z `navrh-7.0`): světla a ruční brzda ze zprávy typu 2 aplikace `com.qf.vehicle` (`car/CarBody.kt`), vodiče rádia zůstávají jako záloha. Spodní lišta má devět ukazatelů (`bar/BottomBar.kt`). V autě neověřeno: jestli CAN box Raise ruční brzdu, světla a cirkulaci posílá. Další krok: test v autě, zdroje ukazuje Auto a signály › Signály.
 - Verze 6.6.1 (návrh, 26. 12. 2026): spodní lišta má zpět zkratky aplikací, ovládání klimatizace z 6.6 odstraněno. Piktogramy a teploty zůstávají.
 - Verze 6.6 (vydána 26. 12. 2026): ovládání klimatizace příkazem CAN boxu Raise 0x8A. V autě bez reakce, nefunguje ani z původní lišty rádia.
 - Verze 6.5.1 (vydána 26. 12. 2026): Rychlá volba vytáčí službou telefonu rádia `com.qf.bluetooth` (příkaz 4 dialing, `data/CallState.kt` dial), dřív ji ACTION_CALL poslal přes SIM v rádiu. Po hovoru ze SIM protokol ukázal, že displej vypnul Android a buzení nepomohlo. Bez připojeného mobilu se jen ukáže hláška, na SIM se nepřechází. V autě neověřeno.

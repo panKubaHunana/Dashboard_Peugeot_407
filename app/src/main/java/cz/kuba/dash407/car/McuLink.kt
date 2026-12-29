@@ -43,6 +43,9 @@ object McuLink {
     private var waitMs = 2_000L
     @Volatile private var paused = false
 
+    val isPaused: Boolean
+        get() = paused
+
     val isLinked: Boolean
         get() = remote != null
 
@@ -137,12 +140,10 @@ object McuLink {
         when (cmd) {
             MSG_CAN -> assembler.accept(m, 1)
             MSG_HEADLIGHTS -> if (m.size > 1) {
-                val on = m[1].toInt() == 0
-                CarRepo.update { it.copy(headlights = on) }
+                BodySignals.onWireLights(m[1].toInt() == 0)
             }
             MSG_HANDBRAKE -> if (m.size > 1) {
-                val on = m[1].toInt() == 1
-                CarRepo.update { it.copy(handbrake = on) }
+                BodySignals.onWireBrake(m[1].toInt() == 1)
             }
             MSG_VOLTAGE -> if (m.size > 1) {
                 val volts = (m[1].toInt() and 0xFF) / 10.0

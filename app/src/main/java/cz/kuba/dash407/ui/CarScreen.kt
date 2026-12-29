@@ -128,6 +128,10 @@ fun CarScreen() {
                     color = Palette.Muted,
                     fontSize = 14.sp
                 )
+                // 6.7: odkud se berou světla a ruční brzda a o kolik se zdroje liší.
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val rows = remember(nowMs / 1000, raw) { cz.kuba.dash407.car.BodySignals.diagnostics(context) }
+                for (row in rows) Text(row, color = Palette.Text, fontSize = 14.sp)
             }
         }
         items(raw, key = { it.key }) { entry ->

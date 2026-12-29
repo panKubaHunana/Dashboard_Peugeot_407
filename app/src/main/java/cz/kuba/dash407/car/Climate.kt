@@ -21,6 +21,9 @@ data class Climate(
     val airUp: Boolean,
     val airFace: Boolean,
     val airDown: Boolean,
+    /** Vnitřní cirkulace; venkovní vzduch = klimatizace běží a vnitřní cirkulace je vypnutá. */
+    val inside: Boolean,
+    val outside: Boolean,
     /** Nastavená teplota vlevo a vpravo, jak se ukazuje na liště; null = auto ji neposlalo. */
     val left: String? = null,
     val right: String? = null,
@@ -37,7 +40,8 @@ object ClimateLink {
     private const val ACTION = "com.qf.vehicle.action.DATA_SHARE"
     private const val EXTRA = "extra_DATA_SHARE"
     private const val LAUNCHERS = "KeyAllPackages"
-    private const val WANT_CLIMATE = "KeyShareAcState"
+    /** Klimatizace a (6.7) karoserie: světla a ruční brzda. */
+    private val WANTED = listOf("KeyShareAcState", "KeyShareCarbodyState")
     private const val MAGIC = 0x2E
     private const val TYPE_CLIMATE = 1
 
@@ -64,6 +68,10 @@ object ClimateLink {
         override fun onReceive(context: Context, intent: Intent) {
             val d = try { intent.getByteArrayExtra(EXTRA) } catch (e: Exception) { null } ?: return
             heard++
+            if (McuLink.isPaused) return
+            // Do přehledu Auto a signály, aby šel význam bajtů ověřit z fotky.
+            if (d.size > 1) CarRepo.logRaw("QF " + (d[1].toInt() and 0xFF), d)
+            if (BodySignals.onShare(d)) return
             val c = decode(d) ?: return
             lastHex = d.take(12).joinToString(" ") { String.format("%02X", it.toInt() and 0xFF) }
             _state.value = c
@@ -76,8 +84,10 @@ object ClimateLink {
         val r = c.contentResolver
         val listed = Settings.Global.getString(r, LAUNCHERS).orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() && it != "null" }
         if (c.packageName !in listed) Settings.Global.putString(r, LAUNCHERS, (listed + c.packageName).joinToString(","))
-        val key = c.packageName + WANT_CLIMATE
-        if (Settings.Global.getString(r, key) != "1") Settings.Global.putString(r, key, "1")
+        for (want in WANTED) {
+            val key = c.packageName + want
+            if (Settings.Global.getString(r, key) != "1") Settings.Global.putString(r, key, "1")
+        }
     }
 
     private fun allowed(c: Context) =
@@ -91,7 +101,7 @@ object ClimateLink {
         else -> "${raw / 2}${if (raw % 2 == 1) ",5" else ""}°"
     }
 
-    /** Zpráva typu 1: příznaky v bajtech 2 a 3, směr vzduchu a ventilátor v bajtu 4, teploty v bajtech 7 a 8. */
+    /** Zpráva typu 1: bajt 2 = 0x80 zapnuto, 0x40 A/C, 0x10 vnitřní cirkulace. Další příznaky v bajtech 2 a 3, směr vzduchu a ventilátor v bajtu 4, teploty v bajtech 7 a 8. */
     fun decode(d: ByteArray): Climate? {
         fun u(i: Int) = d[i].toInt() and 0xFF
         if (d.size < 11 || u(0) != MAGIC || u(1) != TYPE_CLIMATE) return null
@@ -103,6 +113,8 @@ object ClimateLink {
             airUp = u(4) and 0x80 != 0,
             airFace = u(4) and 0x40 != 0,
             airDown = u(4) and 0x20 != 0,
+            inside = u(2) and 0x10 != 0,
+            outside = u(2) and 0x80 != 0 && u(2) and 0x10 == 0,
             left = temperature(u(7)),
             right = temperature(u(8)),
         )

@@ -52,7 +52,7 @@ object BarBackground {
 /**
  * 5.3: spodní lišta Dash 407 (768 × 170 px). Leží přesně na místě lišty rádia s klimatizací
  * a překrývá ji. 3.0.4: hlasitost +/− a pět velkých tlačítek mají funkci (YouTube Music, Mapy.com,
- * Auto a signály, Claude, Tankování); šest tlačítek klimatizace je zatím jen obrázek.
+ * Auto a signály, Claude, Tankování); devět ukazatelů klimatizace je zatím jen obrázek.
  * Dotyk se vždy zachytí, aby neprošel na lištu rádia pod ní.
  * Obrázek res/drawable-nodpi/spodni_lista.png je stejný jako v náhledu v Sandboxu.
  */
@@ -74,8 +74,11 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
         // 3.0.4: tlačítka jsou kulatá s chromovým rámečkem (spodni_lista.png podle Kubovy předlohy).
         // 6.0.6: hlasitost je vpravo, ostatní tlačítka se posunula doleva.
         Key(688f, 39f, 66f, 66f, true), Key(688f, 118f, 66f, 66f, true),
-        Key(157f, 28f, 58f, 40f), Key(232.8f, 28f, 58f, 40f), Key(308.6f, 28f, 58f, 40f),
-        Key(384.4f, 28f, 58f, 40f), Key(460.2f, 28f, 58f, 40f), Key(536f, 28f, 58f, 40f),
+        // 6.7: devět ukazatelů klimatizace – A/C, nohy, tělo + nohy, tělo, čelní sklo, zadní sklo,
+        // vnitřní cirkulace, venkovní vzduch, ventilátor.
+        Key(108f, 28f, 48f, 40f), Key(164.75f, 28f, 48f, 40f), Key(221.5f, 28f, 48f, 40f),
+        Key(278.25f, 28f, 48f, 40f), Key(335f, 28f, 48f, 40f), Key(391.75f, 28f, 48f, 40f),
+        Key(448.5f, 28f, 48f, 40f), Key(505.25f, 28f, 48f, 40f), Key(562f, 28f, 48f, 40f),
         Key(126f, 101f, 88f, 88f, true), Key(239f, 101f, 88f, 88f, true), Key(352f, 101f, 88f, 88f, true),
         Key(465f, 101f, 88f, 88f, true), Key(578f, 101f, 88f, 88f, true)
     )
@@ -112,8 +115,7 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
     }
 
     /**
-     * 6.0.4: co je v autě zapnuté, má zelený rámeček. U odmlžování písmeno P (přední) a Z (zadní sklo),
-     * u ventilátoru číslo stupně.
+     * 6.0.4: co je v autě zapnuté, má zelený rámeček, ventilátor k tomu číslo stupně.
      */
     private fun drawClimate(c: Canvas, s: cz.kuba.dash407.car.Climate) {
         val u = unit()
@@ -140,17 +142,20 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
         light(3, s.airDown && !s.airFace)
         light(4, s.airDown && s.airFace)
         light(5, s.airFace && !s.airDown)
-        light(6, s.frontDefrost || s.rearDefrost, (if (s.frontDefrost) "P" else "") + (if (s.rearDefrost) "Z" else ""))
-        light(7, s.fan > 0, s.fan.toString())
+        light(6, s.frontDefrost)
+        light(7, s.rearDefrost)
+        light(8, s.inside)
+        light(9, s.outside)
+        light(10, s.fan > 0, s.fan.toString())
         // 6.0.5: nastavená teplota – vlevo vedle A/C, vpravo vedle ventilátoru.
         fun temperature(text: String?, cx: Float) {
             if (text == null) return
             p.shader = null; p.style = Paint.Style.FILL; p.color = Color.WHITE
-            p.textSize = 24f * u; p.typeface = android.graphics.Typeface.DEFAULT_BOLD; p.textAlign = Paint.Align.CENTER
+            p.textSize = 22f * u; p.typeface = android.graphics.Typeface.DEFAULT_BOLD; p.textAlign = Paint.Align.CENTER
             c.drawText(text, cx * u, 36.5f * u, p)
         }
-        temperature(s.left, 84f)
-        temperature(s.right, 614f)
+        temperature(s.left, 46f)
+        temperature(s.right, 620f)
     }
 
     /** 6.0.4: při držení se hlasitost mění dál, jako na tlačítkách rádia. */
@@ -170,17 +175,17 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
         return -1
     }
 
-    /** Funkce tlačítek (pořadí jako [keys]). Klimatizace (2–7) zatím nic nedělá. */
+    /** Funkce tlačítek (pořadí jako [keys]). Klimatizace (2–10) zatím nic nedělá. */
     private fun action(i: Int) {
         when (i) {
             0, 1 -> Unit // hlasitost reaguje už při stisku (viz repeat)
             // 6.0.3: klimatizace zatím nejde ovládat – aspoň říct proč, místo tichého klepnutí.
-            in 2..7 -> android.widget.Toast.makeText(svc, "Klimatizaci Dash 407 neovládá, zeleně jen ukazuje, co je zapnuté", android.widget.Toast.LENGTH_SHORT).show()
-            8 -> svc.app(cz.kuba.dash407.data.Prefs.YT_MUSIC, "YouTube Music")
-            9 -> cz.kuba.dash407.nav.Mapy.openApp(svc)
-            10 -> svc.dash("car")
-            11 -> svc.app(CLAUDE, "Claude", "https://claude.ai/new")
-            12 -> svc.dash("fuel")
+            in 2..10 -> android.widget.Toast.makeText(svc, "Klimatizaci Dash 407 neovládá, zeleně jen ukazuje, co je zapnuté", android.widget.Toast.LENGTH_SHORT).show()
+            11 -> svc.app(cz.kuba.dash407.data.Prefs.YT_MUSIC, "YouTube Music")
+            12 -> cz.kuba.dash407.nav.Mapy.openApp(svc)
+            13 -> svc.dash("car")
+            14 -> svc.app(CLAUDE, "Claude", "https://claude.ai/new")
+            15 -> svc.dash("fuel")
         }
     }
 

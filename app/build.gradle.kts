@@ -18,7 +18,7 @@ android {
         minSdk = 29
         targetSdk = 34
         versionCode = ciVersion
-        versionName = "6.6.1"
+        versionName = "6.7"
         // GitHub Actions dodá přesné označení vydání (např. 2.7 nebo 2.7.23),
         // aby aplikace při kontrole aktualizací poznala, kterou verzi má.
         System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() }?.let { versionName = it }
@@ -70,6 +70,14 @@ android {
     lint {
         abortOnError = false
     }
+    // Trvalé testy: gradle :app:testDebugUnitTest. Android v nich nahrazuje Robolectric, rádio není potřeba.
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            // Stav aplikace drží objekty, proto má každá třída testů čistý proces.
+            all { it.setForkEvery(1) }
+        }
+    }
 }
 
 dependencies {
@@ -81,4 +89,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }
