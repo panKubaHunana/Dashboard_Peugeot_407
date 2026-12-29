@@ -1,5 +1,6 @@
 # DASH 407 – stav
 
+- Verze 6.8 (návrh ve větvi `navrh-6.8`, 29. 12. 2026, NEVYDÁNO, základ 6.7): spodní lišta podle nové Kubovy předlohy (`bar/BottomBar.kt`, obrázky vyrábí `tools/spodni-lista.js` v repu Sandboxu): hodiny a počasí místo zkratek aplikací, hlasitost po obou stranách, čtyři směry vzduchu, okna P/Z, jedna ikona okruhu, barevná teplota. Počítač má pro Trip 1 a Trip 2 vlastní trojici hodnot. Neověřeno v rádiu: čitelnost barev, význam bitu vzduchu na okno (0x80). Další krok: schválení v Sandboxu.
 - Verze 6.7 (29. 12. 2026, základ 6.6.1, bez oprav z `navrh-7.0`): světla a ruční brzda ze zprávy typu 2 aplikace `com.qf.vehicle` (`car/CarBody.kt`), vodiče rádia zůstávají jako záloha. Spodní lišta má devět ukazatelů (`bar/BottomBar.kt`). V autě neověřeno: jestli CAN box Raise ruční brzdu, světla a cirkulaci posílá. Další krok: test v autě, zdroje ukazuje Auto a signály › Signály.
 - Verze 6.6.1 (návrh, 26. 12. 2026): spodní lišta má zpět zkratky aplikací, ovládání klimatizace z 6.6 odstraněno. Piktogramy a teploty zůstávají.
 - Verze 6.6 (vydána 26. 12. 2026): ovládání klimatizace příkazem CAN boxu Raise 0x8A. V autě bez reakce, nefunguje ani z původní lišty rádia.

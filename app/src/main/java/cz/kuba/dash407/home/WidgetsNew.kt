@@ -338,7 +338,7 @@ fun ClockWeatherWidget(modifier: Modifier) {
 
 private const val KEY_COMPUTER_TRIP = "computer_trip"
 
-/** Počítač: velká rychlost, tachometr, přepínač Trip 1 / Trip 2 a dole dojezd, průměrná spotřeba a rychlost. */
+/** Počítač: velká rychlost, tachometr, přepínač Trip 1 / Trip 2 a dole tři hodnoty podle zvoleného Tripu (6.8). */
 @Composable
 fun ComputerWidget(modifier: Modifier, preview: Boolean) {
     val car by CarRepo.state.collectAsState()
@@ -359,6 +359,7 @@ fun ComputerWidget(modifier: Modifier, preview: Boolean) {
           androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(
                 lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified,
+                letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified,
                 platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
             )
           ) {
@@ -366,7 +367,8 @@ fun ComputerWidget(modifier: Modifier, preview: Boolean) {
             val ch = maxHeight.value
             val lab = minOf(cw / 22f, ch / 18f).coerceIn(9f, 40f)
             // 6.0.2: hodnota dole se musí vejít do třetiny šířky, jinak přetékala do sousedního sloupce.
-            val v = minOf(lab * 2.1f, cw / 3f / 3.2f).coerceAtLeast(lab)
+            // 6.8: nejdelší hodnoty jsou „11,8 l/100km“ a „12 485 km“, obě i s jednotkou.
+            val v = minOf(lab * 2.1f, (cw / 3f - lab * 3.6f) / 1.95f, (cw / 3f - lab * 1.9f) / 3.1f).coerceAtLeast(lab)
             val teal = Color(0xFF2EC4C9)
             val blue = Color(0xFF8DB3E2)
             Column(Modifier.fillMaxSize()) {
@@ -375,46 +377,58 @@ fun ComputerWidget(modifier: Modifier, preview: Boolean) {
                     color = if (speed == null) Palette.Muted else speedColor,
                     maxSp = 999f, weight = FontWeight.Bold, widthPerChar = 0.6f, heightPart = 0.98f
                 )
-                Row(
-                    Modifier.fillMaxWidth(),
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     // Trip 1 / Trip 2 v řádku s číslem tachometru jako na předloze.
-                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom
-                ) {
                     for (n in listOf(1, 0, 2)) {
-                        if (n == 0) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Tachometr", color = MetalText, fontSize = dpSp(lab), fontWeight = FontWeight.Medium, maxLines = 1)
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            if (n == 0) {
                                 Text(
                                     odo?.let { String.format(Czech, "%,d", it) } ?: DASH, color = MetalText,
-                                    fontSize = dpSp(v * 0.95f), lineHeight = dpSp(v * 0.95f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false
+                                    fontSize = dpSp(v), fontWeight = FontWeight.Light, maxLines = 1, softWrap = false
+                                )
+                            } else {
+                                val on = n == trip
+                                val shape = RoundedCornerShape((lab * 0.6f).dp)
+                                var m = Modifier.clip(shape)
+                                if (on) {
+                                    if (n == 2) m = m.background(Color(0xBF142240))
+                                    m = m.border(1.5.dp, if (n == 1) teal else Color(0xFF3F8FD0), shape)
+                                }
+                                m = m.clickable(enabled = !preview) {
+                                    trip = n
+                                    try { Prefs.shared().edit().putInt(KEY_COMPUTER_TRIP, n).apply() } catch (e: Exception) { }
+                                }
+                                Text(
+                                    "Trip $n", color = if (n == 1) teal else if (on) Color(0xFF8CC6FF) else blue,
+                                    fontSize = dpSp(lab * 1.05f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                                    modifier = m.padding(horizontal = (lab * 0.9f).dp, vertical = (lab * 0.35f).dp)
                                 )
                             }
-                        } else {
-                            val on = n == trip
-                            val shape = RoundedCornerShape((lab * 0.6f).dp)
-                            var m = Modifier.clip(shape)
-                            if (on) m = m.border(1.5.dp, teal, shape)
-                            m = m.clickable(enabled = !preview) {
-                                trip = n
-                                try { Prefs.shared().edit().putInt(KEY_COMPUTER_TRIP, n).apply() } catch (e: Exception) { }
-                            }
-                            Text(
-                                "Trip $n", color = if (on) teal else blue, fontSize = dpSp(lab * 1.05f), fontWeight = FontWeight.Bold, maxLines = 1,
-                                modifier = m.padding(horizontal = (lab * 0.9f).dp, vertical = (lab * 0.35f).dp)
-                            )
                         }
                     }
                 }
                 Spacer(Modifier.height((lab * 0.8f).dp))
                 Row(Modifier.fillMaxWidth()) {
-                    val items = listOf(
+                    fun l100(x: Float?) = x?.let { decimal(it.toDouble()) } ?: DASH
+                    val average = Triple("Průměrná\nspotřeba", l100(t?.avgL100), "l/100km")
+                    val items = if (trip == 2) listOf(
+                        average,
+                        Triple("Vzdálenost\nTrip 2", t?.distanceKm?.let { String.format(Czech, "%,d", it) } ?: DASH, "km"),
+                        Triple("Průměrná\nrychlost", t?.avgKmh?.toString() ?: DASH, "km/h")
+                    ) else listOf(
+                        Triple("Aktuální\nspotřeba", l100(car.instantL100), "l/100km"),
                         Triple("Dojezd", car.rangeKm?.toString() ?: DASH, "km"),
-                        Triple("Průměr", t?.avgL100?.let { decimal(it.toDouble()) } ?: DASH, "l/100"),
-                        Triple("Rychlost", t?.avgKmh?.toString() ?: DASH, "km/h")
+                        average
                     )
                     for ((label, value, unit) in items) {
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(label, color = MetalLabel, fontSize = dpSp(lab), maxLines = 1)
+                            Box(Modifier.height((lab * 2.4f).dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    label, color = MetalText, fontSize = dpSp(lab), lineHeight = dpSp(lab * 1.2f), maxLines = 2, softWrap = false,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                            }
+                            Spacer(Modifier.height((lab * 0.4f).dp))
                             val big = dpSp(v)
                             val small = dpSp(lab * 0.9f)
                             Text(

@@ -8,6 +8,7 @@ import android.os.Looper
 import android.view.View
 import cz.kuba.dash407.bar.BarMode
 import cz.kuba.dash407.bar.BarModes
+import cz.kuba.dash407.bar.ClimateIcons
 import cz.kuba.dash407.bar.TopBarService
 import cz.kuba.dash407.car.BodySignals
 import cz.kuba.dash407.car.CarRepo
@@ -78,20 +79,33 @@ class CarToScreenTest {
         shadowOf(Looper.getMainLooper()).idle()
         val v = service.javaClass.getDeclaredField("bottomBar").apply { isAccessible = true }.get(service) as View
         v.layout(0, 0, 768, 170)
-        for ((name, d) in listOf("vnitrni-celni" to climate(0xD0, 0x80, 0x24), "venkovni-zadni" to climate(0x80, 0x40, 0x67), "vse" to climate(0xD0, 0xC0, 0x64), "vypnuto" to climate(0))) {
+        val weather = cz.kuba.dash407.data.Weather.javaClass.getDeclaredField("_state").apply { isAccessible = true }.get(cz.kuba.dash407.data.Weather)
+        @Suppress("UNCHECKED_CAST")
+        (weather as kotlinx.coroutines.flow.MutableStateFlow<cz.kuba.dash407.data.WeatherState>).value =
+            cz.kuba.dash407.data.WeatherState(tempC = 7.0, code = 0, at = System.currentTimeMillis())
+        for ((name, d) in listOf("vnitrni-celni" to climate(0xD0, 0x80, 0x24), "venkovni-zadni" to climate(0x80, 0x40, 0x67), "vse" to climate(0xD0, 0xC0, 0x64), "okno-nohy" to climate(0xC0, 0, 0xE7), "vypnuto" to climate(0))) {
             share(d)
             val image = Bitmap.createBitmap(1536, 340, Bitmap.Config.ARGB_8888)
             v.draw(Canvas(image).apply { scale(2f, 2f) })
             System.getenv("SNIMKY")?.let { dir -> File(dir).mkdirs(); File(dir, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         }
-        // Funkce tlačítek zůstaly na svých místech i po přidání ukazatelů.
+        // 6.8: políčka obrázku podle stavu; skutečná zpráva z auta 26. 12. (tělo + nohy) svítí ve dvou ikonách.
+        fun cells(b2: Int, b3: Int = 0, b4: Int = 0) = ClimateIcons.cells(ClimateLink.decode(climate(b2, b3, b4)))
+        assertEquals(listOf(0 to 0, 8 to 0, 1 to 0, 2 to 0, 3 to 0, 4 to 0, 5 to 0, 6 to 0, 7 to 0), ClimateIcons.cells(null))
+        assertEquals(listOf(2 to 1, 3 to 1, 4 to 0), cells(0x88, 4, 0x60).subList(3, 6))
+        assertEquals(listOf(1 to 0, 2 to 0, 3 to 0, 4 to 1), cells(0x80, 0, 0xE0).subList(2, 6))
+        assertEquals(listOf(1 to 1, 2 to 0, 3 to 0, 4 to 0), cells(0x80, 0, 0x80).subList(2, 6))
+        assertEquals(listOf(5 to 1, 6 to 0, 3 to 2), cells(0x90, 0x80).subList(6, 9))
+        assertEquals(listOf(5 to 0, 6 to 1, 7 to 1), cells(0x80, 0x40).subList(6, 9))
+        assertEquals(listOf(8 to 0, 8 to 1, 8 to 1, 0 to 2, 2 to 2, 2 to 2), listOf(0, 1, 2, 3, 7, 15).map { cells(0x80, 0, it)[1] })
+        assertEquals(listOf(true, true, true, false, false, false), listOf("LO", "20°", "20,5°", "21°", "28°", "HI").map { ClimateIcons.cold(it) })
+
+        // Hlasitost je po obou stranách, klepnutí na ukazatele jen vysvětlí, že klimatizaci neovládá.
         val action = v.javaClass.getDeclaredMethod("action", Int::class.java).apply { isAccessible = true }
         val hit = v.javaClass.getDeclaredMethod("hit", Float::class.java, Float::class.java).apply { isAccessible = true }
-        assertEquals(listOf(11, 12, 13, 14, 15), listOf(126f, 239f, 352f, 465f, 578f).map { hit.invoke(v, it, 101f) })
-        assertEquals((2..10).toList(), (0..8).map { hit.invoke(v, 108f + 56.75f * it, 28f) })
+        assertEquals(listOf(0, 1, 2, 3), listOf(44f to 52f, 44f to 118f, 724f to 52f, 724f to 118f).map { hit.invoke(v, it.first, it.second) })
+        assertEquals((4..12).toList(), listOf(144f, 202f, 297f, 355f, 413f, 471f, 537f, 595f, 653f).map { hit.invoke(v, it, 32f) })
+        assertEquals(-1, hit.invoke(v, 384f, 100f))
         action.invoke(v, 10); assertTrue(ShadowToast.getTextOfLatestToast().contains("neovládá"))
-        action.invoke(v, 13)
-        val go = generateSequence { shadowOf(app).nextStartedActivity }.last()
-        assertTrue("prostřední tlačítko otevře Auto a signály", go.extras!!.keySet().any { go.extras!!.getString(it) == "car" })
     }
 }

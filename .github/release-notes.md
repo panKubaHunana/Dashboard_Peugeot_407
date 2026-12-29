@@ -1,3 +1,10 @@
+## Dash 407 – verze 6.8
+
+- Lišty: spodní lišta má nový vzhled, místo zkratek aplikací ukazuje hodiny a počasí a hlasitost je po obou stranách
+- Lišty: čtyři směry proudění vzduchu, vyhřívání oken P a Z, jedna ikona pro vnější a vnitřní okruh
+- Lišty: teplota je do 20° modrá, od 21° červená
+- Počítač: Trip 1 ukazuje aktuální spotřebu, dojezd a průměr, Trip 2 průměr, vzdálenost a průměrnou rychlost
+
 ## Dash 407 – verze 6.7
 
 - Stav vozu: ruční brzda a světla se čtou přímo z CAN boxu, zdroje ukazuje Auto a signály
