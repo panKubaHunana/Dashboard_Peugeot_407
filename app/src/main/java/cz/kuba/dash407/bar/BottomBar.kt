@@ -237,18 +237,18 @@ class BottomBarView(private val svc: TopBarService) : View(svc) {
 
 /** Které políčko obrázku spodni_lista_ikony.png patří ke kterému stavu (stejně jako v Sandboxu, js/lista.js). */
 internal object ClimateIcons {
-    /** Devět ukazatelů zleva: A/C, ventilátor, okno, hlava + tělo, nohy, vše, okno P, okno Z, cirkulace. */
+    /** Devět ukazatelů zleva: A/C, ventilátor, okno, hlava + tělo, nohy, kombinace, okno P, okno Z, cirkulace. */
     fun cells(s: cz.kuba.dash407.car.Climate?): List<Pair<Int, Int>> {
         fun on(v: Boolean?) = if (v == true) 1 else 0
         val up = s?.airUp == true; val face = s?.airFace == true; val down = s?.airDown == true
-        val all = up && face && down
+        // Jakákoli kombinace směrů (i tělo + nohy) = jen čtvrtá ikona, tak to chce Kuba.
+        val mix = listOf(up, face, down).count { it } > 1
         // Rádio hlásí 0–15, auta mívají 7 nebo 8 stupňů; ikona má čtyři dílky.
         val fan = (((s?.fan ?: 0) + 1) / 2).coerceAtMost(4)
         return listOf(
             0 to on(s?.ac),
             if (fan >= 2) fan - 2 to 2 else 8 to fan,
-            // Kombinace, na kterou není vlastní ikona (např. tělo + nohy), rozsvítí obě části.
-            1 to on(up && !all), 2 to on(face && !all), 3 to on(down && !all), 4 to on(all),
+            1 to on(up && !mix), 2 to on(face && !mix), 3 to on(down && !mix), 4 to on(mix),
             5 to on(s?.frontDefrost), 6 to on(s?.rearDefrost),
             if (s?.inside == true) 3 to 2 else 7 to on(s?.outside)
         )

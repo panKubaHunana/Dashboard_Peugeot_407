@@ -89,10 +89,14 @@ class CarToScreenTest {
             v.draw(Canvas(image).apply { scale(2f, 2f) })
             System.getenv("SNIMKY")?.let { dir -> File(dir).mkdirs(); File(dir, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         }
-        // 6.8: políčka obrázku podle stavu; skutečná zpráva z auta 26. 12. (tělo + nohy) svítí ve dvou ikonách.
+        // 6.8: políčka obrázku podle stavu; skutečná zpráva z auta 26. 12. (tělo + nohy) je kombinace, svítí jen čtvrtá ikona.
         fun cells(b2: Int, b3: Int = 0, b4: Int = 0) = ClimateIcons.cells(ClimateLink.decode(climate(b2, b3, b4)))
         assertEquals(listOf(0 to 0, 8 to 0, 1 to 0, 2 to 0, 3 to 0, 4 to 0, 5 to 0, 6 to 0, 7 to 0), ClimateIcons.cells(null))
-        assertEquals(listOf(2 to 1, 3 to 1, 4 to 0), cells(0x88, 4, 0x60).subList(3, 6))
+        assertEquals(listOf(1 to 0, 2 to 0, 3 to 0, 4 to 1), cells(0x88, 4, 0x60).subList(2, 6))
+        assertEquals(listOf(1 to 0, 2 to 0, 3 to 0, 4 to 1), cells(0x80, 0, 0xA0).subList(2, 6))
+        assertEquals(listOf(1 to 0, 2 to 0, 3 to 0, 4 to 1), cells(0x80, 0, 0xC0).subList(2, 6))
+        assertEquals(listOf(1 to 0, 2 to 1, 3 to 0, 4 to 0), cells(0x80, 0, 0x40).subList(2, 6))
+        assertEquals(listOf(1 to 0, 2 to 0, 3 to 1, 4 to 0), cells(0x80, 0, 0x20).subList(2, 6))
         assertEquals(listOf(1 to 0, 2 to 0, 3 to 0, 4 to 1), cells(0x80, 0, 0xE0).subList(2, 6))
         assertEquals(listOf(1 to 1, 2 to 0, 3 to 0, 4 to 0), cells(0x80, 0, 0x80).subList(2, 6))
         assertEquals(listOf(5 to 1, 6 to 0, 3 to 2), cells(0x90, 0x80).subList(6, 9))
